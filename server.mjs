@@ -1,3 +1,6 @@
+import {updater} from './updates.mjs'
+import {appRoot} from './profile.mjs'
+import {version as releaseVersion} from './storage.mjs'
 import {cacheDir,appFile,profile} from './locations.mjs'
 import {resourceManager} from './resources.mjs'
 import {forecast} from './forecast.mjs'
@@ -21,7 +24,9 @@ import fs from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
 const dir=cacheDir
 fs.mkdirSync(dir,{recursive:true})
-const port=process.argv[3]==='preview'?4794:process.env.GRACE_LIFECYCLE_TEST==='1'?4793:process.argv[3]==='test'?4792:4791
+const development=process.env.GRACE_DEVELOPMENT==='1'&&process.argv[3]==='open'
+const updates=profile&&!development&&process.argv[3]==='open'?updater(profile.root,appRoot,releaseVersion):null
+const port=development?4796:process.argv[3]==='preview'?4794:process.env.GRACE_LIFECYCLE_TEST==='1'?4793:process.argv[3]==='test'?4792:4791
 const origin='http://127.0.0.1:'+port
 async function data(key,url,refresh){
  const file=dir+key+'.json'
@@ -130,6 +135,19 @@ export async function handle(request){
   return secContact(request.email,process.argv[3]==='test'||process.env.GRACE_LIFECYCLE_TEST==='1'?cacheDir+'store-test-'+process.pid+'/sec-contact.txt':undefined)
  }
  if(kind==='profileLocations')return profile?{data:profile.data,cache:profile.cache,voice:profile.voice,app:appFile('.')}:{test:true}
+ if(kind==='updates'){
+  if(!updates)return {version:releaseVersion,disabled:true,development}
+  if(request.action==='check'){
+   if(resources.paused)throw Error('Resume Grace before checking GitHub.')
+   const offer=await updates.check()
+   return {...updates.status(),offer}
+  }
+  if(request.action){
+   storage().guard(request.epoch)
+   updates.request(request.action,request.hash)
+  }
+  return updates.status()
+ }
  if(kind==='resources')return resources.snapshot()
  if(kind==='gaming'){
   const result=resources.set(request.paused)
@@ -295,7 +313,7 @@ export async function handle(request){
  const saved=doc?fs.statSync(dir+cik+'.json').mtime.toISOString().slice(0,10):Object.values(row.sources)[0].slice(-10)
  return {ticker,cik,...row,saved,issue,flags:warnings(row,doc)}
 }
-if(process.argv[2]==='serve')http.createServer(async(req,res)=>{
+export const dashboard=http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port)return res.writeHead(403).end()
  if(req.method==='GET'&&req.url==='/session'&&(req.headers.origin===origin||req.headers['sec-fetch-site']==='same-origin'))return connect(req,res)
  if(req.method==='GET'&&['/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
@@ -315,7 +333,10 @@ if(process.argv[2]==='serve')http.createServer(async(req,res)=>{
  }
  console.error('Cannot start MyAgent. Check local port 4791.',err.message)
  process.exitCode=1
-}).listen(port,'127.0.0.1',ready)
+})
+export function openStore(){storage()}
+export function startDashboard(){dashboard.listen(port,'127.0.0.1',ready)}
+if(process.argv[2]==='serve'&&process.env.GRACE_HANDOFF!=='1')startDashboard()
 function ready(){
  storage()
  scheduleExit(90000)

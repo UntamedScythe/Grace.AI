@@ -140,9 +140,9 @@ Browser checks use a synthetic microphone and simulated permission denial. Repea
 
 Finance data and cache live in distinct Windows profile directories. Speech resources have a dedicated directory. Ollama continues to manage its own model storage. Existing local files remain available for recovery.
 
-## 0.9.9.2 · Updates and rollback
+## 0.9.9.2 · Updates and rollback (implemented)
 
-Check GitHub releases on request, present changes before installation, back up profile data, verify the package and test rollback with a matching database version. Keep development and stable profiles independent.
+Check GitHub version tags on request, show tagged release notes and stage verified files after approval. Keep a matching code and database snapshot for rollback. Development uses a separate profile and port.
 
 ## 0.9.9.3 · Windows application and installer
 

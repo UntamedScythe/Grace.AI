@@ -29,4 +29,14 @@ Under `%LOCALAPPDATA%\Grace\Stable` you will find
 
 Ollama manages its own language model installations. View active paths from **Memory → Local data & backups → Where Grace stores files**. The old installation’s data is a snapshot and will not receive updates. Do not start an earlier release against the upgraded database. Portable exports exclude the contact, downloaded research and models.
 
-For an isolated development installation set GRACE_PROFILE_ROOT to a separate absolute folder before launching, using a clean source checkout without personal data. Test servers use workspace fixtures.
+## Development and releases
+
+Use **Start Development.cmd** to run this checkout on port 4796 with its own empty profile under %LOCALAPPDATA%\Grace\Development. This profile has separate settings, cache, database and voice resources. Ollama is shared. Configure its SEC contact separately if needed. The development dashboard cannot install releases. Test servers use workspace fixtures.
+
+**Start MyAgent.cmd** launches the stable dashboard on port 4791. Until a tagged update is installed, it uses the checkout itself, so source edits are visible to that launcher. After an installation it runs the selected snapshot under Stable\Updates and leaves the working tree untouched. Use the development launcher for new edits.
+
+In **Memory → Updates & rollback**, choose **Check GitHub**. This uses Git with your existing credentials to read numeric tags such as v0.9.9.3 from UntamedScythe/Grace.AI. GitHub Desktop's bundled Git is a fallback. No tokens are stored by Grace. The checker fetches the candidate tag to a separate bare repository, checks its commit and file contents, and previews CHANGELOG.md. This verifies consistency with the GitHub tag, not the identity of the author. Only approve a trusted release.
+
+To publish a candidate, commit the version change in storage.mjs and index.html with a matching changelog heading. Test it and push the commit. Publish a matching Git version tag separately when ready. Use the existing flat source layout and keep application entry points compatible with launch.mjs. Ordinary pushes do not create releases.
+
+Close every stable tab and wait five seconds before restarting to apply an approved change. Export a portable backup first. Grace saves the previous application files and a verified SQLite snapshot under Stable\Updates. Rollback replaces the entire current database with the saved version, including its conversations and transactions. The displaced version becomes the next recovery option. A startup failure before database verification triggers recovery, which may require another launch if the database is busy. Keep the Updates directory private.

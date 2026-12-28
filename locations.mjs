@@ -9,7 +9,7 @@ if(script==='server.mjs'&&process.argv[3]==='preview'&&!process.env.GRACE_PROFIL
 const stable=process.env.GRACE_LIFECYCLE_TEST!=='1'&&(
  (script==='server.mjs'&&process.argv[2]==='serve'&&process.argv[3]!=='test')||
  ['setup-voice.mjs','bench.mjs','check-sources957.mjs'].includes(script))
-export const profile=stable?prepareProfile(appRoot,stableRoot()):null
+export const profile=stable?prepareProfile(process.env.GRACE_DEVELOPMENT==='1'?path.join(stableRoot(),'empty-source'):appRoot,stableRoot()):null
 export const cacheDir=(profile?.cache||path.resolve('cache'))+path.sep
 export const dataDir=profile?.data||path.resolve('private')
 export const voiceDir=(profile?.voice||path.resolve('cache/voice'))+path.sep

@@ -112,6 +112,7 @@ async function restore(data){
  location.reload()
 }
 function initHistory(data){
+ initUpdates()
  const showContact=r=>{$('secConfigured').textContent=r.configured?'Configured':'Setup needed'}
  $('secSettings').ontoggle=async()=>{
   if(!$('secSettings').open)return
@@ -198,4 +199,43 @@ async function startGrace(){
   $('messages').scrollTop=$('messages').scrollHeight
   setInterval(()=>vault('maintenance').then(r=>showBackups(r.backups)).catch(e=>saveStatus(e.message,true)),3600000)
  }catch(e){saveStatus('Grace could not load your data · '+e.message,true)}
+}
+
+function initUpdates(){
+ const check=$('updateCheck'),install=$('updateInstall'),rollback=$('updateRollback'),cancel=$('updateCancel')
+ const status=$('updateStatus'),notes=$('updateNotes')
+ let current,working=false
+ async function run(action,hash){
+  if(working)return
+  working=true
+  const controls=[check,install,rollback,cancel]
+  for(const b of controls)b.disabled=true
+  status.textContent=action==='check'?'Checking GitHub tags and verifying any newer release…':'Checking local update state…'
+  notes.textContent='';install.hidden=true
+  try{
+   if(action&&action!=='check')await flushPrefs()
+   const r=await api({kind:'updates',action,hash})
+   current=r
+   $('updateBadge').textContent=' · '+r.version
+   $('updateCurrent').textContent=(r.development?'Development profile':r.active?'Installed release':'Local source')+' · '+r.version
+   check.hidden=r.disabled||!!r.pending
+   rollback.hidden=!r.previous||!!r.pending
+   rollback.textContent='Restore '+r.previous+' and its database'
+   cancel.hidden=!r.pending
+   if(r.disabled){status.textContent='Update controls are only available in the stable dashboard.';return}
+   if(r.pending){status.textContent='Queued '+r.pending+'. Close all Grace tabs, wait five seconds, then open Start MyAgent.cmd.';return}
+   if(r.offer){
+    status.textContent='Available · '+r.offer.version+' · '+r.offer.commit.slice(0,12)
+    notes.textContent=r.offer.notes
+    install.hidden=false
+   }else status.textContent=action==='check'?'No newer stable version tag found.':action==='cancel'?'Pending change cancelled.':r.message||'No installation queued.'
+  }catch(e){status.textContent=e.message}
+  finally{working=false;for(const b of controls)b.disabled=false}
+ }
+ $('updatesPanel').ontoggle=()=>{if($('updatesPanel').open)run()}
+ check.onclick=()=>run('check')
+ cancel.onclick=()=>run('cancel')
+ install.onclick=()=>{if(current?.offer&&confirm('Install Grace '+current.offer.version+' from GitHub on next launch? This will run the reviewed release code on this PC.'))return run('install',current.offer.hash)}
+ rollback.onclick=()=>{if(current?.previous&&confirm('Restore Grace '+current.previous+' AND its earlier database on next launch? Records since that snapshot will be replaced. Your current database will be backed up first.'))return run('rollback',current.previousHash)}
+ if(location.port==='4796'){$('updateBadge').textContent=' · Development';document.querySelector('header b').prepend('DEV · ')}
 }

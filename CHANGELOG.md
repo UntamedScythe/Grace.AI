@@ -1,5 +1,11 @@
 # Grace changelog
 
+## 0.9.9.2
+
+- Develop directly in Grace.AI. Start Development.cmd uses port 4796 and an independent Windows profile. Start MyAgent.cmd uses the stable profile on 4791.
+- Memory → Updates & rollback checks GitHub version tags on request using the existing Git sign-in. It displays the commit and notes before staging an approved version. Plain pushes to main do not trigger installs.
+- Changes apply on the next full launch. Grace verifies staged content and snapshots the previous code and database. Rollback restores the matching pair, preserving the newer database as a separate snapshot. Pending requests can be cancelled.
+
 ## 0.9.9.1
 
 - The normal launcher stores Finance data, backups, research cache and speech files outside the installation. The first run copies and verifies the legacy profile, retaining the originals for recovery. Future launches reuse the active profile without merging old files.

@@ -652,3 +652,7 @@ body:has(#paper:target) #videos{display:none}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 #profilePaths code{display:block;overflow-wrap:anywhere;color:var(--mint);margin:4px 0 12px;user-select:all}
+
+#updatesPanel [hidden]{display:none!important}
+#updateNotes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;font:inherit}
+#updateStatus,#updateBadge{color:var(--mint)}
