@@ -1,6 +1,7 @@
+import {cacheDir,contactFile} from './locations.mjs'
 import fs from 'node:fs'
 import {setTimeout as pause} from 'node:timers/promises'
-const contactPath='cache/sec-contact.txt'
+const contactPath=contactFile
 export function secContact(value,path=contactPath){
  const valid=v=>typeof v==='string'&&v.length<=254&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)
  if(value!==undefined){
@@ -73,6 +74,6 @@ export async function filings(cik){
    evidence.push({date:r.date,form:r.form,url,items:r.items,parts})
   }catch{evidence.push({date:r.date,form:r.form,url:r.index,parts:[]})}
  }
- fs.writeFileSync('cache/evidence-'+cik+'.json',JSON.stringify(evidence))
+ fs.writeFileSync(cacheDir+'evidence-'+cik+'.json',JSON.stringify(evidence))
  return evidence
 }

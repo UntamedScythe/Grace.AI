@@ -1,5 +1,11 @@
 # Grace changelog
 
+## 0.9.9.1
+
+- The normal launcher stores Finance data, backups, research cache and speech files outside the installation. The first run copies and verifies the legacy profile, retaining the originals for recovery. Future launches reuse the active profile without merging old files.
+- Open Memory → Local data & backups → Where Grace stores files to view the active paths. Ollama manages its own models.
+- Added tests for missing and corrupt databases, old backups, repeated startup and replacement application files. Desktop packaging and updates are separate roadmap steps.
+
 ## 0.9.9
 
 - Portfolio flags older prices and known splits after purchases. Review share counts and cost basis manually. Coverage depends on available split events. Daily history rejects invalid prices, duplicate dates and older same-day snapshots.

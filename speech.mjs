@@ -1,3 +1,4 @@
+import {voiceDir,appFile} from './locations.mjs'
 import {fork} from 'node:child_process'
 import fs from 'node:fs'
 let child,seq=0,idle
@@ -14,7 +15,7 @@ export function stopSpeech(){
 }
 process.once('exit',stopSpeech)
 export function voiceRequest({action,text,pcm,sid,speed}){
- const ready=['kokoro-en-v0_19/.ready','sherpa-onnx-whisper-base.en/.ready','node_modules/sherpa-onnx-node/package.json'].every(f=>fs.existsSync('cache/voice/'+f))
+ const ready=['kokoro-en-v0_19/.ready','sherpa-onnx-whisper-base.en/.ready','node_modules/sherpa-onnx-node/package.json'].every(f=>fs.existsSync(voiceDir+f))
  if(action==='status')return {ready,running:!!child}
  if(!ready)throw Error('Voice files missing. Run node setup-voice.mjs in MyAgent.')
  if(action==='hear'){
@@ -27,7 +28,7 @@ export function voiceRequest({action,text,pcm,sid,speed}){
  if(jobs.size>=4)throw Error('Voice busy. Try again in a moment.')
  clearTimeout(idle)
  if(!child){
-  const proc=child=fork('./speech-worker.mjs',[],{windowsHide:true,execArgv:[],stdio:['ignore','ignore','ignore','ipc']})
+  const proc=child=fork(appFile('speech-worker.mjs'),[voiceDir],{windowsHide:true,execArgv:[],stdio:['ignore','ignore','ignore','ipc']})
   const close=()=>{if(proc===child)stopSpeech()}
   proc.on('exit',close);proc.on('error',close)
   proc.on('message',r=>{

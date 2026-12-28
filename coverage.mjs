@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 const keys=['growth','cagr','eps','gross','margin','net','fcf']
 const finite=Number.isFinite
@@ -52,7 +53,7 @@ export async function supplement(row,ticker,refresh){
   ['Nasdaq','https://api.nasdaq.com/api/company/'+ticker+'/financials?frequency=1',nasdaqAnnual]
  ]){
   if(keys.every(k=>finite(row[k])))break
-  const path='cache/'+source+'-'+ticker+'.json'
+  const path=cacheDir+source+'-'+ticker+'.json'
   if(refresh){
    try{
     const res=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(9500)})

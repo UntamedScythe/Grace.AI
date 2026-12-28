@@ -125,6 +125,18 @@ function initHistory(data){
   }catch(err){showError('secFeedback',err)}
  }
  showBackups(data.backups)
+ $('profileLocations').ontoggle=async()=>{
+  if(!$('profileLocations').open)return
+  const box=$('profilePaths')
+  box.replaceChildren()
+  try{
+   const p=await api({kind:'profileLocations'})
+   if(p.test){box.textContent='Isolated test session';return}
+   for(const [label,dir] of [['Application',p.app],['Finance database, backups and SEC contact',p.data],['Market and research cache',p.cache],['Local speech models',p.voice]]){
+    box.append(element('strong',label),element('code',dir))
+   }
+  }catch(e){box.textContent=e.message}
+ }
  $('storageSummary').textContent='Grace.sqlite · Automatic daily and weekly copies while Grace is running. A safety copy is made before database upgrades.'
  $('library').onclick=()=>{$('historyModal').showModal();$('queryThread').value='';$('libError').textContent='';findThreads().catch(e=>showError('libError',e));$('queryThread').focus()}
  $('closeHistory').onclick=()=>$('historyModal').close()
@@ -140,7 +152,7 @@ function initHistory(data){
  $('makeCopy').onclick=guarded('backupState',async()=>{
   await flushPrefs()
   const r=await vault('backup')
-  showBackups(r.backups);$('backupState').textContent='Saved in private/backups/'+r.name
+  showBackups(r.backups);$('backupState').textContent='Saved in the Finance data folder · backups/'+r.name
  })
  $('downloadCopy').onclick=guarded('backupState',async()=>{
   await flushPrefs()

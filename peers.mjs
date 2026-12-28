@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 import {statements} from './statements.mjs'
 import {research} from './market.mjs'
@@ -51,7 +52,7 @@ export function snapshot(r,rows,prices){
 export async function peerReport(doc,ticker,cik,live,refreshIssue){
  const rows=originals(doc,ticker),issues=[]
  if(refreshIssue)issues.push('Saved financials · '+refreshIssue)
- const path='cache/industry-'+cik+'.json'
+ const path=cacheDir+'industry-'+cik+'.json'
  if(live){
   try{
    const d=await (await sec('https://data.sec.gov/submissions/CIK'+cik+'.json')).json()

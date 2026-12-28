@@ -16,3 +16,17 @@ The source alone cannot recover a portfolio or conversation history. Use **Memor
 Keep the entire `private/` and `cache/` folders, exported data, local contact details and downloaded models out of Git. Export filenames can vary. Review staged files before publishing. Reconfigure the SEC contact and voice models on a fresh installation.
 
 See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md) for release details.
+
+## Windows storage from 0.9.9.1
+
+On the first upgrade, close earlier Grace windows and launch **Start MyAgent.cmd** from the original installation containing the previous private and cache folders. The migration stages verified copies before activating the new profile. Keep the original files until you have checked the new version and exported a backup. Later launches reuse the Windows profile even if you replace the application folder.
+
+Under `%LOCALAPPDATA%\Grace\Stable` you will find
+
+- `Finance\Data` — Grace.sqlite, backups and SEC contact.
+- `Finance\Cache` — downloaded market and research data.
+- `Models\Voice` — local speech recognition and synthesis resources.
+
+Ollama manages its own language model installations. View active paths from **Memory → Local data & backups → Where Grace stores files**. The old installation’s data is a snapshot and will not receive updates. Do not start an earlier release against the upgraded database. Portable exports exclude the contact, downloaded research and models.
+
+For an isolated development installation set GRACE_PROFILE_ROOT to a separate absolute folder before launching, using a clean source checkout without personal data. Test servers use workspace fixtures.

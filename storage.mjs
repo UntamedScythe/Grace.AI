@@ -1,3 +1,5 @@
+import {profile,dataDir,cacheDir} from './locations.mjs'
+import {markInitialized} from './profile.mjs'
 import {validPrediction} from './forecast.mjs'
 import {newPaper,validatePaper} from './paper.mjs'
 import fs from 'node:fs'
@@ -6,7 +8,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {clean,calculate} from './portfolio.mjs'
 
-const version='0.9.9'
+const version='0.9.9.1'
 const iso=()=>new Date().toISOString()
 const stamp=()=>iso().replaceAll(':','-')+'-'+randomUUID().slice(0,6)
 const text=v=>typeof v==='string'
@@ -255,5 +257,9 @@ export function createStore(root){
 let active
 export function storage(){
  const test=process.argv[3]==='test'||process.env.GRACE_LIFECYCLE_TEST==='1'
- return active??=createStore(test?'cache/store-test-'+process.pid:'private')
+ if(!active){
+  active=createStore(test?cacheDir+'store-test-'+process.pid:dataDir)
+  if(profile)markInitialized(profile)
+ }
+ return active
 }

@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 import {sec,plain} from './evidence.mjs'
 
@@ -85,7 +86,7 @@ async function annual(issuer,names){
 }
 export async function relationships({ticker,online,refresh,notes=[]}){
  if(!valid.test(ticker)||!Array.isArray(notes))throw Error('Enter a US company ticker.')
- const directory='cache/tickers.json',live=online===true&&refresh===true
+ const directory=cacheDir+'tickers.json',live=online===true&&refresh===true
  if(!fs.existsSync(directory)&&live)fs.writeFileSync(directory,JSON.stringify(await (await sec('https://www.sec.gov/files/company_tickers.json')).json()))
  if(!fs.existsSync(directory))throw Error('Refresh SEC data first.')
  const stamp=fs.statSync(directory).mtimeMs
@@ -96,7 +97,7 @@ export async function relationships({ticker,online,refresh,notes=[]}){
  }
  const issuer=registry.companies.find(f=>f.ticker===ticker)
  if(!issuer)throw Error('Ticker missing from the saved SEC directory.')
- const path='cache/links-'+ticker+'.json'
+ const path=cacheDir+'links-'+ticker+'.json'
  let issue=''
  if(live){
   try{
@@ -106,8 +107,8 @@ export async function relationships({ticker,online,refresh,notes=[]}){
   }catch(e){issue='Refresh failed. '+e.message}
  }
  const leads=[],docs=[]
- for(const file of fs.readdirSync('cache').filter(f=>/^links-[A-Z][A-Z0-9-]{0,12}\.json$/.test(f))){
-  const doc=JSON.parse(fs.readFileSync('cache/'+file))
+ for(const file of fs.readdirSync(cacheDir).filter(f=>/^links-[A-Z][A-Z0-9-]{0,12}\.json$/.test(f))){
+  const doc=JSON.parse(fs.readFileSync(cacheDir+file))
   for(const lead of doc.leads){
    lead.excerpt=clean(lead.excerpt)
    lead.role=classify(lead.excerpt)
@@ -138,7 +139,7 @@ export async function relationships({ticker,online,refresh,notes=[]}){
   }
   if(indirect.length>=12)break
  }
- const newsPath='cache/news-'+ticker+'.json'
+ const newsPath=cacheDir+'news-'+ticker+'.json'
  const news=fs.existsSync(newsPath)?JSON.parse(fs.readFileSync(newsPath)).value:[]
  for(const n of news.slice(0,30)){
   if(!matches(n.title,index,{}).some(([t])=>t===ticker)&&!n.title.split(/[^A-Z0-9-]+/).includes(ticker))continue

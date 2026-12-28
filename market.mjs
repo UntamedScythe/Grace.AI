@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 const cache=new Map()
 function number(x){
  const n=parseFloat(String(x).replace(/[$,%]/g,''))
@@ -129,7 +130,7 @@ export function fourHour(chart,ticker,now=Date.now(),dailyBar){
 async function researchData(kind,ticker){
  if(kind==='fourHour'){
   const feed=await read(yahoo+'v8/finance/chart/'+ticker+'?interval=60m&range=1y&includePrePost=false',120000)
-  const path='cache/history-'+ticker+'.json'
+  const path=cacheDir+'history-'+ticker+'.json'
   const bar=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)).value.at(-1):null
   return fourHour(feed.chart.result[0],ticker,Date.now(),bar)
  }
@@ -214,9 +215,9 @@ export function combineBars(old,fresh){
 function coverageFor(ticker,rows,firstTrade){
  const coin=['BTC-USD','ETH-USD'].includes(ticker)
  const health=historyHealth(rows,firstTrade,coin)
- if(!coin&&ticker!=='SPY'&&rows.at(-1)?.usStock&&fs.existsSync('cache/history-SPY.json')){
+ if(!coin&&ticker!=='SPY'&&rows.at(-1)?.usStock&&fs.existsSync(cacheDir+'history-SPY.json')){
   try{
-   const reference=JSON.parse(fs.readFileSync('cache/history-SPY.json')).value
+   const reference=JSON.parse(fs.readFileSync(cacheDir+'history-SPY.json')).value
    const dates=new Set(rows.map(b=>b.date))
    health.missingSessions=reference.filter(b=>b.date>health.start&&b.date<health.end&&!dates.has(b.date)).map(b=>b.date)
    health.comparedFrom=reference[0]?.date
@@ -254,7 +255,7 @@ async function daily(ticker,saved,repair){
 }
 export async function research(kind,ticker,online,repair=false){
  if(!['asset','filingPrices','fourHour','history','news','earnings','discover','events','minutes'].includes(kind)||!/^[A-Z][A-Z0-9-]{0,12}$/.test(ticker))throw Error('Invalid research request')
- const path='cache/'+kind+'-'+ticker+'.json'
+ const path=cacheDir+kind+'-'+ticker+'.json'
  const saved=fs.existsSync(path)?JSON.parse(fs.readFileSync(path,'utf8')):null
  if(online){
   try{

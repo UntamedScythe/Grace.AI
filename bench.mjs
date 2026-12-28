@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 const results=[]
 for(const model of ['qwen3:8b','qwen3:14b']){
@@ -6,6 +7,6 @@ for(const model of ['qwen3:8b','qwen3:14b']){
  const r=await response.json()
  if(!r.message)throw Error(r.error)
  results.push({model,seconds:(Date.now()-before)/1000,tps:Math.round(r.eval_count*1e9/r.eval_duration),answer:r.message.content})
- fs.writeFileSync('cache/bench.json',JSON.stringify(results))
+ fs.writeFileSync(cacheDir+'bench.json',JSON.stringify(results))
  console.log(results.at(-1))
 }

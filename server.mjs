@@ -1,3 +1,4 @@
+import {cacheDir,appFile,profile} from './locations.mjs'
 import {resourceManager} from './resources.mjs'
 import {forecast} from './forecast.mjs'
 import {relationships} from './relationships.mjs'
@@ -18,9 +19,9 @@ import http from 'node:http'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 import {setTimeout as delay} from 'node:timers/promises'
-const dir='cache/'
+const dir=cacheDir
 fs.mkdirSync(dir,{recursive:true})
-const port=process.env.GRACE_LIFECYCLE_TEST==='1'?4793:process.argv[3]==='test'?4792:4791
+const port=process.argv[3]==='preview'?4794:process.env.GRACE_LIFECYCLE_TEST==='1'?4793:process.argv[3]==='test'?4792:4791
 const origin='http://127.0.0.1:'+port
 async function data(key,url,refresh){
  const file=dir+key+'.json'
@@ -106,7 +107,7 @@ async function readSlide(png){
  if(image.length<33||image.readUInt32BE(16)>2200||image.readUInt32BE(20)>2200)throw Error('Invalid image dimensions')
  if(slideWorker)throw Error('Slide reader is busy.')
  return new Promise((resolve,reject)=>{
-  const proc=slideWorker=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',fs.readFileSync('slide-ocr.ps1','utf8')],{windowsHide:true})
+  const proc=slideWorker=spawn('powershell.exe',['-NoProfile','-NonInteractive','-Command',fs.readFileSync(appFile('slide-ocr.ps1'),'utf8')],{windowsHide:true})
   let result='',error=''
   const timer=setTimeout(()=>proc.kill(),20000)
   proc.stdout.setEncoding('utf8');proc.stdout.on('data',d=>result+=d)
@@ -126,8 +127,9 @@ export async function handle(request){
  const {ticker,refresh=false,reset,rows,question,history=[],status,quote,kind,online,engine,link,preferences}=request
  if(kind==='secContact'){
   if(request.email!==undefined)storage().guard(request.epoch)
-  return secContact(request.email,process.argv[3]==='test'||process.env.GRACE_LIFECYCLE_TEST==='1'?'cache/store-test-'+process.pid+'/sec-contact.txt':undefined)
+  return secContact(request.email,process.argv[3]==='test'||process.env.GRACE_LIFECYCLE_TEST==='1'?cacheDir+'store-test-'+process.pid+'/sec-contact.txt':undefined)
  }
+ if(kind==='profileLocations')return profile?{data:profile.data,cache:profile.cache,voice:profile.voice,app:appFile('.')}:{test:true}
  if(kind==='resources')return resources.snapshot()
  if(kind==='gaming'){
   const result=resources.set(request.paused)
@@ -166,7 +168,7 @@ export async function handle(request){
   ]})
   return {answer:result.message.content}
  }
- if(kind==='bench')return fs.existsSync('cache/bench.json')?JSON.parse(fs.readFileSync('cache/bench.json')):[]
+ if(kind==='bench')return fs.existsSync(cacheDir+'bench.json')?JSON.parse(fs.readFileSync(cacheDir+'bench.json')):[]
  if(kind==='article'||kind==='report'){
   let material,refs,task
   if(kind==='article'){
@@ -176,7 +178,7 @@ export async function handle(request){
    refs=[{url:n.url,label:n.publisher+' · '+n.date+(material.truncated?' · excerpt':' · accessible text')}]
    task='Analyze accessible article text for '+ticker+'. Give material details, numbers, timing, who said it, overlooked risks and what to verify. Do not infer a connection if unrelated. Separate speculation from confirmed statements. Cite [1].'
   }else{
-   const row=await handle({ticker,refresh:true,reset:!fs.existsSync('cache/tickers.json')})
+   const row=await handle({ticker,refresh:true,reset:!fs.existsSync(cacheDir+'tickers.json')})
    const docs=await filings(row.cik)
    refs=docs.map(d=>({label:d.form+' · '+d.date+' · '+(d.parts.length?'selected passages':'no matching text'),url:d.url}))
    material={row,preferences,documents:docs.map(({form,date,items,parts},i)=>({id:i+1,form,date,items,parts}))}
@@ -296,8 +298,8 @@ export async function handle(request){
 if(process.argv[2]==='serve')http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port)return res.writeHead(403).end()
  if(req.method==='GET'&&req.url==='/session'&&(req.headers.origin===origin||req.headers['sec-fetch-site']==='same-origin'))return connect(req,res)
- if(req.method==='GET'&&['/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(req.url.slice(1)))
- if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync('index.html'))
+ if(req.method==='GET'&&['/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
+ if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync(appFile('index.html')))
  if(req.method!=='POST'||req.headers.origin!==origin)return res.writeHead(403).end()
  try{
  let body=''

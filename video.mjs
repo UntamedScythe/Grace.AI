@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 const clean=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&(?:amp|lt|gt|quot|apos|#39|#x27);/g,x=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'",'&#39;':"'",'&#x27;':"'"}[x])).trim()
 export function videoItems(xml){
@@ -15,7 +16,7 @@ let names
 export function company(t){
  if(t==='BTC-USD')return 'Bitcoin'
  if(t==='ETH-USD')return 'Ethereum'
- if(!names)try{names=new Map(Object.values(JSON.parse(fs.readFileSync('cache/tickers.json','utf8'))).map(r=>[r.ticker,r.title]))}catch{return t}
+ if(!names)try{names=new Map(Object.values(JSON.parse(fs.readFileSync(cacheDir+'tickers.json','utf8'))).map(r=>[r.ticker,r.title]))}catch{return t}
  return (names.get(t)||t).replace(/\s*\/[A-Z]+\/?$/,'').replace(/[, ]+(?:inc|ltd|corp|corporation|incorporated|plc)\.?$/i,'').trim()||t
 }
 const angles={business:'earnings interview',rivals:'competition market share',suppliers:'suppliers supply chain',industry:'industry outlook',deals:'merger acquisition'}

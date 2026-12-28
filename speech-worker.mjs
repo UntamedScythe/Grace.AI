@@ -1,6 +1,8 @@
 import {createRequire} from 'node:module'
-const speech=createRequire(import.meta.url)('./cache/voice/node_modules/sherpa-onnx-node')
-const base='cache/voice/sherpa-onnx-whisper-base.en/base.en-',k='cache/voice/kokoro-en-v0_19/'
+import {voiceDir} from './locations.mjs'
+const root=process.send?process.argv[2]:voiceDir
+const speech=createRequire(import.meta.url)(root+'node_modules/sherpa-onnx-node')
+const base=root+'sherpa-onnx-whisper-base.en/base.en-',k=root+'kokoro-en-v0_19/'
 let mic,voice
 function hear(samples,sampleRate){
  mic??=new speech.OfflineRecognizer({featConfig:{sampleRate:16000,featureDim:80},modelConfig:{whisper:{encoder:base+'encoder.int8.onnx',decoder:base+'decoder.int8.onnx',language:'en',task:'transcribe'},tokens:base+'tokens.txt',provider:'cpu',numThreads:4}})
@@ -28,7 +30,7 @@ if(process.send){
   }catch{process.send({id:q.id,error:'Local speech failed. Check voice installation.'})}
  })
 }else if(process.argv[2]==='test'){
- const clip=speech.readWave('cache/voice/sherpa-onnx-whisper-base.en/test_wavs/0.wav')
+ const clip=speech.readWave(root+'sherpa-onnx-whisper-base.en/test_wavs/0.wav')
  console.log('Sample',hear(clip.samples,clip.sampleRate))
  for(const i of [0,1,2,5]){
   console.time('voice')

@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import {paperPrediction,validPrediction} from './forecast.mjs'
 import fs from 'node:fs'
 const capital=15000,fee=1,slip=.001,day=86400000,version='Trend 1.0'
@@ -143,7 +144,7 @@ export function step(s,feeds,candidates,now,p=policy(s.trials?.current)){
 }
 function history(t){
  if(!symbol(t)&&!['SPY','QQQ'].includes(t))return null
- try{return JSON.parse(fs.readFileSync('cache/history-'+t+'.json','utf8'))}catch{return null}
+ try{return JSON.parse(fs.readFileSync(cacheDir+'history-'+t+'.json','utf8'))}catch{return null}
 }
 function turnover(a,i){
  const prev=a.slice(i-20,i)

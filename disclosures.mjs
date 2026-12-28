@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 import {sec} from './evidence.mjs'
 const blocks=(s,k)=>Array.from(s.matchAll(new RegExp('<'+k+'(?:\\s[^>]*)?>([\\s\\S]*?)</'+k+'>','gi')),m=>m[1])
@@ -100,14 +101,14 @@ async function download(key){
 const pending=new Map()
 export async function disclosures(key,refresh){
  if(!['congress','insiders',...Object.keys(managers)].includes(key))throw Error('Unknown source')
- const file='cache/disclosures-'+key+'.json'
+ const file=cacheDir+'disclosures-'+key+'.json'
  const cached=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null
  if(key==='congress'&&cached&&!cached.note.includes('through'))Object.assign(cached,summarizeCongress(cached.rows,cached.rows.length))
  if(!refresh||Date.now()-Date.parse(cached?.updated)<60000)return cached||{rows:[],note:'No saved data. Refresh to download public records.'}
  if(!pending.has(key))pending.set(key,download(key).then(data=>{
   if(!data.rows.length&&!data.reports?.length)throw Error('No supported records')
   data.updated=new Date().toISOString()
-  fs.mkdirSync('cache',{recursive:true})
+  fs.mkdirSync(cacheDir,{recursive:true})
   fs.writeFileSync(file+'.tmp',JSON.stringify(data));fs.renameSync(file+'.tmp',file)
   return data
  }).catch(e=>{if(!cached)throw e;return {...cached,warning:'Refresh failed · '+e.message+' · showing saved data'}}).finally(()=>pending.delete(key)))
@@ -129,7 +130,7 @@ function issuerKey(s){
 }
 export function disclosureSymbols(data,directory){
  if(!directory){
-  try{directory=JSON.parse(fs.readFileSync('cache/tickers.json','utf8'))}catch{directory={}}
+  try{directory=JSON.parse(fs.readFileSync(cacheDir+'tickers.json','utf8'))}catch{directory={}}
  }
  const names=new Map(),valid=new Set()
  for(const {title,ticker} of Object.values(directory)){

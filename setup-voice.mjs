@@ -1,10 +1,9 @@
 import fs from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {fileURLToPath} from 'node:url'
-process.chdir(fileURLToPath(new URL('.',import.meta.url)))
-fs.mkdirSync('cache/voice',{recursive:true})
-process.chdir('cache/voice')
+import {voiceDir} from './locations.mjs'
+fs.mkdirSync(voiceDir,{recursive:true})
+process.chdir(voiceDir)
 if(!fs.existsSync('package.json'))fs.writeFileSync('package.json',JSON.stringify({name:'grace-local-voice',private:true}))
 execFileSync('cmd.exe',['/d','/c','npm.cmd install --ignore-scripts --no-audit --no-fund --save-exact sherpa-onnx-node@1.12.23 sherpa-onnx-win-x64@1.12.23'],{stdio:'inherit',windowsHide:true})
 for(const [tag,name,size,hash] of [

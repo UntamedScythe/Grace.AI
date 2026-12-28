@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 import {sec} from './evidence.mjs'
 function attr(s,k){return s.match(new RegExp('\\b'+k+'\\s*=\\s*["\\x27]([^"\\x27]+)["\\x27]','i'))?.[1]}
@@ -42,7 +43,7 @@ export function readSegments(html,annual){
  return out.sort((a,b)=>b.end.localeCompare(a.end))
 }
 export async function segmentReport(cik,annual,refresh=false){
- const file='cache/segments-'+cik+'.json'
+ const file=cacheDir+'segments-'+cik+'.json'
  if(!refresh)return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):null
  const recent=(await (await sec('https://data.sec.gov/submissions/CIK'+cik+'.json')).json()).filings.recent
  const i=recent.form.indexOf('10-K'),doc=recent.primaryDocument[i],id=recent.accessionNumber[i]

@@ -1,3 +1,4 @@
+import {cacheDir} from './locations.mjs'
 import fs from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {research} from './market.mjs'
@@ -127,7 +128,7 @@ export async function portfolio(request,store){
  const names=[...new Set(book.entries.filter(e=>e.type!=='Note').map(e=>e.ticker))]
  const feeds={},sectors={},issues=[]
  for(const t of names.length?new Set([...names,...funds]):[]){
-  const path='cache/asset-'+t+'.json'
+  const path=cacheDir+'asset-'+t+'.json'
   let data=cached(path)
   if(request.refresh===true){
    try{
@@ -139,7 +140,7 @@ export async function portfolio(request,store){
   }
   let values=data?.value?.bars||[]
   sectors[t]=data?.value?.sector
-  const daily=cached('cache/history-'+t+'.json')
+  const daily=cached(cacheDir+'history-'+t+'.json')
   if(!values.length&&daily)values=daily.value.map(({date,c})=>({date,c}))
   else if(daily&&daily.updated>data?.updated&&!funds.includes(t)){
    const b=daily.value.at(-1)
@@ -147,7 +148,7 @@ export async function portfolio(request,store){
   }
   if(!values.length)issues.push(t+' · missing prices')
   else if(book.entries.some(e=>e.type==='Buy'&&e.ticker===t&&e.date<values[0].date))issues.push(t+' · partial price history')
-  const events=cached('cache/events-'+t+'.json')?.value||[]
+  const events=cached(cacheDir+'events-'+t+'.json')?.value||[]
   const splits=[...(data?.value?.splitDates||[]),...events.filter(e=>e.code==='S').map(e=>e.date)]
   issues.push(...priceWarnings(t,book.entries,values.at(-1)?.date,splits))
   feeds[t]=values

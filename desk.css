@@ -650,3 +650,5 @@ body:has(#paper:target) #videos{display:none}
 #secSetup label{min-width:0}
 #secEmail{max-width:100%}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+#profilePaths code{display:block;overflow-wrap:anywhere;color:var(--mint);margin:4px 0 12px;user-select:all}

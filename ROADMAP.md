@@ -136,6 +136,26 @@ Exercise backup recovery, account isolation, data accuracy, stock splits, stale 
 
 Browser checks use a synthetic microphone and simulated permission denial. Repeat voice and accessibility checks on physical devices in the packaged application.
 
-## 1.0 · Windows application
+## 0.9.9.1 · Separate application, data and model storage (implemented)
+
+Finance data and cache live in distinct Windows profile directories. Speech resources have a dedicated directory. Ollama continues to manage its own model storage. Existing local files remain available for recovery.
+
+## 0.9.9.2 · Updates and rollback
+
+Check GitHub releases on request, present changes before installation, back up profile data, verify the package and test rollback with a matching database version. Keep development and stable profiles independent.
+
+## 0.9.9.3 · Windows application and installer
+
+Add a dedicated desktop window, installer, shortcut and controlled shutdown.
+
+## 0.9.9.4 · Migration and stability
+
+Exercise clean installation, migration from the browser edition, repair and rollback on a fresh Windows profile. Verify resource use and physical voice controls.
+
+## 1.0.0 · Windows application
 
 Package the local app after the browser workflows stabilize. Preserve Grace.sqlite and portable backups. Verify data upgrades, rollback, startup and shutdown with a fresh Windows profile.
+
+## After 1.0 · Optional assistants
+
+Explore Grace Desktop for approved computer actions, Grace Personal for planning and Grace Voice for conversation. Give each its own data scope, permissions and optional model selection. Compare small specialist models with a shared model before enabling concurrent use. Queue GPU work and respect gaming pause. Share selected memories only with approval. Keep Finance independent of optional assistants.
