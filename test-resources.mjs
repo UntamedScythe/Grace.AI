@@ -16,6 +16,8 @@ assert.equal(request.keep_alive,0)
 models=[{name:'qwen3:8b'}];await chat()
 assert(!('keep_alive' in request))
 const stats=await manager.snapshot()
+assert(stats.cpu.ms>=450 && Number.isFinite(stats.cpu.server) && stats.cpu.server>=0 && stats.cpu.server<=100)
+assert(stats.cpu.system===null || stats.cpu.system>=0 && stats.cpu.system<=100)
 assert.equal(stats.last.rate,50)
 assert(stats.total>0&&stats.rss>0)
 const tab=()=>{const res=new EventEmitter();res.write=x=>res.msg=x;manager.connect(res);return res}

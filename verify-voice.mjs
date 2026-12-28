@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import fs from 'node:fs'
-const server=spawn(process.execPath,['server.mjs','serve','test'])
+const server=spawn(process.execPath,['server.mjs','serve','test'],{env:{...process.env,GRACE_TEST_INSTALLED_VOICE:process.argv.includes('--installed')?'1':'0'}})
 try{
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Test port unavailable')})])
  const origin='http://127.0.0.1:4792'
@@ -29,6 +29,14 @@ try{
      navigator.mediaDevices.getUserMedia=async()=>{throw new DOMException('Denied','NotAllowedError')}
      await vListen()
      if(!$('vStatus').textContent.includes('blocked')||vCapture)throw Error('Permission test '+$('vStatus').textContent)
+     const probe=new AudioContext(),input=probe.createMediaStreamDestination()
+     navigator.mediaDevices.getUserMedia=async()=>input.stream
+     $('vCheck').click()
+     await new Promise(r=>setTimeout(r,400))
+     if(!vCapture?.check||vCapture.parts.length)throw Error('Mic meter retained audio')
+     $('vStop').click()
+     if(vCapture||input.stream.getAudioTracks()[0].readyState!=='ended')throw Error('Meter did not release mic')
+     await probe.close()
      const ctx=new AudioContext(),dest=ctx.createMediaStreamDestination()
      navigator.mediaDevices.getUserMedia=async()=>dest.stream
      await vListen()

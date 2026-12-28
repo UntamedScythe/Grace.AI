@@ -16,6 +16,10 @@ Copy-Item -LiteralPath install-desktop.ps1 -Destination $stage
 powershell.exe -NoProfile -File "%~dp0install-desktop.ps1"
 pause
 '@ | Set-Content -Encoding ascii -LiteralPath "$stage\Install Grace.cmd"
+foreach ($mode in 'Repair','Rollback') {
+    $cmd=Get-Content -Raw -LiteralPath "$stage\Install Grace.cmd"
+    $cmd.Replace('install-desktop.ps1"','install-desktop.ps1" -'+$mode) | Set-Content -Encoding ascii -LiteralPath "$stage\$mode Grace.cmd"
+}
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,"$stage.zip")
-Copy-Item -LiteralPath "$stage.zip" -Destination "$PSScriptRoot\dist\Grace-0.9.9.3-Setup.zip" -Force
-Get-FileHash "$PSScriptRoot\dist\Grace-0.9.9.3-Setup.zip"
+Copy-Item -LiteralPath "$stage.zip" -Destination "$PSScriptRoot\dist\Grace-0.9.9.4-Setup.zip" -Force
+Get-FileHash "$PSScriptRoot\dist\Grace-0.9.9.4-Setup.zip"

@@ -14,22 +14,52 @@ async function until(fn){
  }
  throw error||Error('Timed out')
 }
-const port=await until(()=>readFileSync(root+'/Window/DevToolsActivePort','utf8').split(/\s/)[0])
-const page=await until(async()=> (await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(p=>p.url==='http://127.0.0.1:4797/'))
+const page=await until(async()=>{
+ const port=readFileSync(root+'/Window/DevToolsActivePort','utf8').split(/\s/)[0]
+ const pages=await (await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(500)})).json()
+ return pages.find(p=>p.url==='http://127.0.0.1:4797/')
+})
 const socket=new WebSocket(page.webSocketDebuggerUrl)
 await once(socket,'open')
 let id=0
-async function evaluate(expression){
- socket.send(JSON.stringify({id:++id,method:'Runtime.evaluate',params:{expression,awaitPromise:true,returnByValue:true}}))
+async function command(method,params={}){
+ socket.send(JSON.stringify({id:++id,method,params}))
  for(;;){
   const msg=JSON.parse((await once(socket,'message',{signal:AbortSignal.timeout(5000)}))[0].data)
   if(msg.id!==id)continue
+  if(msg.error)throw Error(msg.error.message)
+  return msg.result
+ }
+}
+async function evaluate(expression){
+  const msg={result:await command('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true,userGesture:true})}
   if(msg.result.exceptionDetails)throw Error(msg.result.exceptionDetails.exception?.description)
   return msg.result.result.value
  }
-}
+const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='0.9.9.3'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"0.9.9.3":"0.9.9.4")+"'"))
+ if(process.argv.includes('--migrated'))assert.equal(await evaluate("JSON.parse(prefs['grace.note.AAPL'])"),'Browser sample')
+ if(previous)assert.equal(await evaluate("JSON.parse(prefs['grace.note.MP'])"),'Desktop sample')
+ if(!previous){
+  const stats=await evaluate("api({kind:'resources'})")
+  assert(Number.isFinite(stats.cpu.server)&&stats.rss>0)
+  console.log('CPU',stats.cpu,'server MiB',Math.round(stats.rss/1048576),'system GPU',stats.cards)
+  await evaluate("$('resourceButton').click()")
+  await until(()=>evaluate("$('resourceMetrics').textContent.includes('CPU')"))
+  await evaluate("$('resourceClose').click()")
+  if(process.argv.includes('--mic')){
+   await command('Browser.setPermission',{permission:{name:'microphone'},setting:'granted',origin:'http://127.0.0.1:4797'})
+   try{
+    await evaluate("$('vOpen').click();$('vCheck').click()")
+    await until(()=>evaluate("!vCapture"))
+    const status=await evaluate("$('vStatus').textContent")
+    console.log('Mic check',status)
+    assert.match(status,/^(Very quiet|Possible clipping|Signal detected).*mic off/)
+    assert(await evaluate("!$('vText').value && !$('vCheck').disabled"))
+   }finally{await command('Browser.resetPermissions')}
+  }
+ }
  assert(await evaluate("(async()=>{prefs['grace.note.MP']=JSON.stringify('Desktop sample');await flushPrefs();return !pendingChanges().length})()"))
 }finally{
  socket.send(JSON.stringify({id:++id,method:'Browser.close'}))

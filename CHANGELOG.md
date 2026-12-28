@@ -1,5 +1,10 @@
 # Grace changelog
 
+## 0.9.9.4
+
+- Added desktop repair with preserved files and a checked rollback to 0.9.9.3. Added isolated migration and relaunch checks.
+- Performance now measures server and whole-PC CPU use. Voice includes a three-second microphone meter. Wake recognition retries repetitive transcripts once with a longer audio tail.
+
 ## 0.9.9.3
 
 - Launch Grace from the Windows Desktop or Start menu in an Edge app window. The local ZIP installer keeps application files separate from your stable data. Browser mode remains available. Close all Grace windows and tabs to stop the local dashboard.

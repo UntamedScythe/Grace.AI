@@ -16,6 +16,21 @@ function gpu(){
  .then(r=>parseGPU(r.stdout)).catch(()=>[]).finally(()=>{pending=null})
  return pending
 }
+async function sampleCPU(){
+ const before=process.cpuUsage(),start=performance.now()
+ const ticks=()=>os.cpus().reduce((out,{times})=>{
+  out.idle+=times.idle
+  out.total+=Object.values(times).reduce((a,b)=>a+b,0)
+  out.count++
+  return out
+ },{idle:0,total:0,count:0})
+ const a=ticks()
+ await new Promise(resolve=>setTimeout(resolve,500))
+ const b=ticks(),elapsed=performance.now()-start,delta=process.cpuUsage(before)
+ const percent=x=>Number.isFinite(x)?Math.min(100,Math.max(0,Math.round(x*1000)/10)):null
+ return {server:percent((delta.user+delta.system)/(elapsed*1000*b.count)),
+  system:b.total>a.total?percent(1-(b.idle-a.idle)/(b.total-a.total)):null,ms:Math.round(elapsed)}
+}
 export function resourceManager(send){
  let paused=false,controller=null,last=null
  const clients=new Set()
@@ -51,8 +66,8 @@ export function resourceManager(send){
   }finally{controller=null}
  }
  async function snapshot(){
-  const [cards,models]=await Promise.all([gpu(),send('ps').then(r=>r.models.map(m=>({name:m.name,vram:m.size_vram,size:m.size}))).catch(()=>null)])
-  return {paused,cards,models,last,busy:!!controller,tabs:clients.size,at:new Date().toISOString(),rss:process.memoryUsage().rss,total:os.totalmem(),free:os.freemem()}
+  const [cpu,cards,models]=await Promise.all([sampleCPU(),gpu(),send('ps').then(r=>r.models.map(m=>({name:m.name,vram:m.size_vram,size:m.size}))).catch(()=>null)])
+  return {cpu,paused,cards,models,last,busy:!!controller,tabs:clients.size,at:new Date().toISOString(),rss:process.memoryUsage().rss,total:os.totalmem(),free:os.freemem()}
  }
  return {snapshot,set,connect,ollama,get paused(){return paused}}
 }

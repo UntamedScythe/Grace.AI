@@ -40,7 +40,9 @@ async function refreshResources(){
    row.append(element('small',name),element('strong',value),element('small',note))
    box.append(row)
   }
-  metric('Grace server RAM',mem(info.rss),info.tabs+' connected tabs · excludes Chrome, Ollama and voice')
+  const percent=value=>Number.isFinite(value)?value+'%':'Unavailable'
+  if(info.cpu)metric('CPU · '+info.cpu.ms+' ms sample',percent(info.cpu.server)+' Grace server',percent(info.cpu.system)+' whole PC · share of total capacity')
+  metric('Grace server RAM',mem(info.rss),info.tabs+' windows or tabs · excludes browser, Ollama and voice')
   metric('PC memory',mem(info.free)+' free',mem(info.total)+' total RAM')
   if(!info.cards.length)metric('GPU','Unavailable','NVIDIA counters unavailable')
   for(const card of info.cards)metric(card.name,card.load==null?'Load unavailable':card.load+'% GPU · whole PC',card.used==null||card.total==null?'VRAM unavailable':card.used+' / '+card.total+' MiB VRAM · all apps')

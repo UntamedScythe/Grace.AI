@@ -150,7 +150,7 @@ Implemented an Edge app window, a per-user ZIP installer, Desktop and Start menu
 
 ## 0.9.9.4 · Migration and stability
 
-Exercise clean installation, migration from the browser edition, repair and rollback on a fresh Windows profile. Verify resource use and physical voice controls.
+Added installer repair, checked rollback to 0.9.9.3, isolated Grace and Edge profile tests, CPU diagnostics and an opt-in physical microphone signal check. Include a separate Windows account and spoken command checks in final acceptance.
 
 ## 1.0.0 · Windows application
 

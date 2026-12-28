@@ -7,6 +7,7 @@ function vControls(){
  $('vPreview').disabled=$('vRead').disabled=silent
  $('vOpen').classList.toggle('listening',!!vCapture?.stream)
  $('vTap').textContent=vCapture?'Finish':'Start mic'
+ $('vCheck').disabled=!!vCapture
  $('vRun').disabled=!!vCapture
 }
 function vRelease(){
@@ -34,11 +35,11 @@ function pcmEncode(samples){
  for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode(...bytes.subarray(i,i+8192))
  return btoa(bin)
 }
-async function vListen(){
+async function vListen(check=false){
  if(gamingPaused)return
  stopWake()
  vStopAll('Waiting for microphone permission…')
- const rec=vCapture={parts:[],length:0};vControls()
+ const rec=vCapture={parts:[],length:0,check,peak:0};vControls()
  try{
   if(!navigator.mediaDevices?.getUserMedia||!window.AudioWorkletNode)throw Error('Use a current browser on 127.0.0.1 or type below.')
   rec.ctx=new AudioContext({sampleRate:16000})
@@ -52,14 +53,19 @@ async function vListen(){
   rec.node=new AudioWorkletNode(rec.ctx,'grace-capture')
   rec.node.port.onmessage=({data})=>{
    if(rec!==vCapture)return
+   if(check){
+    for(const sample of data)rec.peak=Math.max(rec.peak,Math.abs(sample))
+    rec.length+=data.length
+    return
+   }
    rec.parts.push(data);rec.length+=data.length
    if(rec.length>=480000)vFinish()
   }
   rec.source=rec.ctx.createMediaStreamSource(stream)
   rec.source.connect(rec.node).connect(rec.ctx.destination)
-  rec.timer=setTimeout(vFinish,30000)
+  rec.timer=setTimeout(vFinish,check?3000:30000)
   stream.getAudioTracks()[0].onended=()=>{if(rec===vCapture)vStopAll('Microphone disconnected. Type below.')}
-  vStatus('● Listening · finish within 30 seconds')
+  vStatus(check?'Speak now · measuring locally for 3 seconds · no transcript':'● Listening · finish within 30 seconds')
  }catch(e){
   if(rec===vCapture)vStopAll(e.name==='NotAllowedError'?'Microphone blocked. Allow it for this site or type below.':'Microphone unavailable. '+e.message+' You can type below.')
  }
@@ -68,6 +74,11 @@ async function vFinish(){
  const rec=vCapture,token=vEpoch
  if(!rec)return
  vRelease()
+ if(rec.check){
+  const state=!rec.length?'No audio frames':rec.peak<.006?'Very quiet':rec.peak>=.99?'Possible clipping':'Signal detected'
+  vStatus(state+' · peak '+(rec.peak*100).toFixed(1)+'% · mic off')
+  return
+ }
  if(rec.length<4096){vStatus('Mic off · try Start mic and finish after speaking.');return}
  const pcm=new Int16Array(rec.length)
  let n=0,peak=0
@@ -207,6 +218,7 @@ function initVoice(){
  $('watchCancel').addEventListener('click',()=>{vWatch=null})
  $('vClose').onclick=()=>vPanel(false)
  $('vStop').onclick=voiceOff
+ $('vCheck').onclick=()=>vListen(true)
  $('vTap').onclick=()=>vCapture?vFinish():vListen()
  const hold=$('vHold')
  hold.onpointerdown=e=>{if(e.button===0){hold.setPointerCapture(e.pointerId);vListen()}}

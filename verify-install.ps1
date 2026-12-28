@@ -1,0 +1,33 @@
+param([switch]$Mic)
+$ErrorActionPreference='Stop'
+Set-Location -LiteralPath $PSScriptRoot
+$dir="$PSScriptRoot\cache\desktop\test-$([guid]::NewGuid())"
+Expand-Archive -LiteralPath dist\Grace-0.9.9.4-Setup.zip -DestinationPath $dir
+$env:GRACE_PROFILE_ROOT="$dir\Isolated"
+$env:GRACE_DESKTOP_TEST='1'
+function Invoke-TestSetup {
+    powershell.exe -NoProfile -File "$dir\install-desktop.ps1" -TestInstall @args
+    if ($LASTEXITCODE) {throw 'Installer test failed'}
+}
+function Test-GraceWindow {
+    Start-Process -FilePath "$dir\Preview\Desktop\Grace.lnk" -WindowStyle Hidden
+    node verify-desktop.mjs --migrated @args
+    if ($LASTEXITCODE) {throw 'Desktop check failed'}
+}
+Invoke-TestSetup
+$app="$dir\Preview\0.9.9.4"
+Set-Content -LiteralPath "$app\resources.js" -Value 'repair fixture'
+Invoke-TestSetup -Repair
+if ((Get-Content "$app-before-repair-*\resources.js") -ne 'repair fixture') {throw 'Missing preserved files'}
+Invoke-TestSetup
+node --input-type=module -e "import {createStore} from './storage.mjs';const db=createStore(process.argv[1]);db.dispatch({action:'boot',legacy:{research:'no','grace.note.AAPL':JSON.stringify('Browser sample')}});db.close()" "$app\private"
+if ($LASTEXITCODE) {throw 'Sample database failed'}
+if ($Mic) {Test-GraceWindow --mic} else {Test-GraceWindow}
+if (Test-Path -LiteralPath dist\Grace-0.9.9.3-Setup.zip) {
+    Expand-Archive -LiteralPath dist\Grace-0.9.9.3-Setup.zip -DestinationPath "$dir\Old"
+    Copy-Item -LiteralPath "$dir\Old\app" -Destination "$dir\Preview\0.9.9.3" -Recurse
+    Invoke-TestSetup -Rollback
+    Test-GraceWindow --previous
+    Invoke-TestSetup
+    Test-GraceWindow
+} else {Write-Warning 'Previous ZIP missing. Desktop rollback test skipped.'}

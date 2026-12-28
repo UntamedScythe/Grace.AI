@@ -1,7 +1,7 @@
-param([switch]$TestInstall)
+param([switch]$TestInstall,[switch]$Repair,[switch]$Rollback)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
-$version='0.9.9.3'
+$version='0.9.9.4'
 $root=if ($TestInstall) {Join-Path $PSScriptRoot 'Preview'} else {Join-Path $env:LOCALAPPDATA 'Programs\Grace'}
 $dir=Join-Path $root $version
 $env:Path="$env:ProgramFiles\nodejs;$env:Path"
@@ -9,16 +9,41 @@ $env:Path="$env:ProgramFiles\nodejs;$env:Path"
 if ($LASTEXITCODE) {throw 'Run Setup AI.cmd to install Node.js first.'}
 if (!(Test-Path "$PSScriptRoot\app\desktop.mjs")) {throw 'Extract the entire Grace setup zip first.'}
 $files=Get-ChildItem -LiteralPath "$PSScriptRoot\app" -File
-if (!(Test-Path -LiteralPath $dir)) {
+function Confirm-GraceFiles($folder) {
+    foreach ($file in $files) {
+        $path=Join-Path $folder $file.Name
+        if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $path).Hash) {return $false}
+    }
+    return $true
+}
+if ($Rollback) {
+    if ($Repair) {throw 'Choose repair or rollback.'}
+    $version='0.9.9.3'
+    $dir=Join-Path $root $version
+    foreach ($name in 'start-desktop.ps1','launch.mjs','desktop.mjs','storage.mjs','Start MyAgent.cmd','server.mjs','index.html') {
+        if (!(Test-Path -LiteralPath "$dir\$name" -PathType Leaf)) {throw 'Previous desktop installation is unavailable.'}
+    }
+    if (!(Select-String -LiteralPath "$dir\storage.mjs" -SimpleMatch "const version='$version'" -Quiet)) {throw 'Previous version mismatch.'}
+    $flags=if ($TestInstall) {'--test'} else {''}
+    & node "$PSScriptRoot\app\desktop-rollback.mjs" "$dir" $flags
+    if ($LASTEXITCODE) {throw 'Rollback blocked. Shortcuts unchanged.'}
+} elseif (!(Confirm-GraceFiles $dir)) {
+    $exists=Test-Path -LiteralPath $dir
+    if ($exists -and !$Repair) {throw 'Installed files differ. Close Grace and run Repair Grace.cmd to preserve this copy and replace the application files.'}
     [void][IO.Directory]::CreateDirectory($root)
     $stage=Join-Path $root ([guid]::NewGuid().ToString())
     [void][IO.Directory]::CreateDirectory($stage)
     foreach ($file in $files) {Copy-Item -LiteralPath $file.FullName -Destination $stage}
-    [IO.Directory]::Move($stage,$dir)
-}
-foreach ($file in $files) {
-    if ((Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $dir $file.Name)).Hash) {
-        throw "Existing installation differs. Check $dir before reinstalling."
+    if (!(Confirm-GraceFiles $stage)) {throw 'Staged application verification failed.'}
+    if ($exists) {
+        $saved="$dir-before-repair-$([guid]::NewGuid())"
+        [IO.Directory]::Move($dir,$saved)
+        Write-Output "Previous files preserved in $saved"
+    }
+    try {[IO.Directory]::Move($stage,$dir)}
+    catch {
+        if ($exists -and !(Test-Path -LiteralPath $dir)) {[IO.Directory]::Move($saved,$dir)}
+        throw
     }
 }
 # A multi-resolution Windows icon with a rising line forming the G.
@@ -69,7 +94,7 @@ foreach ($folder in $folders) {
     [void][IO.Directory]::CreateDirectory($folder)
     $path=Join-Path $folder 'Grace.lnk'
     $link=$shell.CreateShortcut($path)
-    if ((Test-Path -LiteralPath $path) -and $link.WorkingDirectory -ne $dir -and !($link.Description -eq 'Grace Finance' -and (Split-Path -Parent $link.WorkingDirectory) -eq $root)) {throw "Existing shortcut at $path. Rename it before installing."}
+    if ((Test-Path -LiteralPath $path) -and !($link.Description -eq 'Grace Finance' -and (Split-Path -Parent $link.WorkingDirectory) -eq $root)) {throw "Existing shortcut at $path. Rename it before installing."}
     $link.TargetPath="$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
     $link.Arguments='-NoProfile -NonInteractive -WindowStyle Hidden -File "'+$dir+'\start-desktop.ps1"'
     $link.WorkingDirectory=$dir

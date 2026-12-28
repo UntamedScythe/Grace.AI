@@ -60,7 +60,11 @@ async function wakeDecode(w,parts,follow){
   const pcm=new Int16Array(parts.reduce((n,x)=>n+x.length,0))
   let n=0
   for(const part of parts)for(const v of part)pcm[n++]=Math.max(-32768,Math.min(32767,v*32767))
-  const r=await api({kind:'voice',action:'hear',pcm:pcmEncode(pcm.slice(0,-10752))})
+  let r=await api({kind:'voice',action:'hear',pcm:pcmEncode(pcm.slice(0,-10752))})
+  // Repeated syllables can be a decoding artifact. Retry once with the full silence tail.
+  if(wake===w&&token===vEpoch&&!document.hidden&&/\b(\w+)(?:[ ,.!?]+\1){3,}\b/i.test(r.text)){
+   r=await api({kind:'voice',action:'hear',pcm:pcmEncode(pcm)})
+  }
   if(wake!==w||token!==vEpoch||document.hidden)return
   const request=wakePrompt(r.text)
   if(request===null&&!follow)return

@@ -2,13 +2,19 @@
 
 Grace is a personal Windows research dashboard with a local Node server and optional Ollama and speech models. Paper trades are simulated. Prices may lag and financial coverage can be incomplete.
 
-## Desktop preview · 0.9.9.3
+## Desktop preview · 0.9.9.4
 
 Grace opens in a Microsoft Edge app window with its own browser profile. The desktop and browser launchers share the stable SQLite database and one local server. You may need to grant microphone and notification permissions again. Wait for the saved status before closing. The server exits about five seconds after the last window or browser tab closes. Ollama is managed separately.
 
 1. Use Windows with Microsoft Edge and Node.js with built-in SQLite. For a legacy installation still using private and cache folders, complete the migration below before opening the desktop version.
-2. From a Git checkout, run `./build-desktop.ps1` in PowerShell. Extract the entire `dist/Grace-0.9.9.3-Setup.zip` and double-click **Install Grace.cmd**. The installer copies application files to `%LOCALAPPDATA%\Programs\Grace\0.9.9.3` and creates Desktop and Start menu shortcuts for your account.
+2. From a Git checkout, run `./build-desktop.ps1` in PowerShell. Extract the entire `dist/Grace-0.9.9.4-Setup.zip` and double-click **Install Grace.cmd**. The installer copies application files to `%LOCALAPPDATA%\Programs\Grace\0.9.9.4` and creates Desktop and Start menu shortcuts for your account.
 3. Close earlier Grace tabs and wait five seconds. Open **Grace**. If another stable server is already running, its version stays active until the last tab closes. For browser mode, use **Start MyAgent.cmd**. To work on source changes use **Start Development.cmd** in the repository.
+
+**Recovery** — Close all windows and tabs and wait five seconds. In the extracted ZIP, **Repair Grace.cmd** preserves a damaged application folder beside the replacement. **Rollback Grace.cmd** switches the shortcuts back to an installed 0.9.9.3. It checks storage compatibility and backs up the database before changing its version marker. This works only for this pair of versions. Use Memory → Updates for Git-managed releases. Run **Install Grace.cmd** again to return to 0.9.9.4.
+
+**Diagnostics** — Performance measures server CPU and RAM separately from whole-PC CPU and GPU usage. Voice → Check mic measures three seconds of input locally and stops without transcription. Speak during the test. Stop cancels early. Wake listening needs to be re-enabled afterwards.
+
+**Testing** — After building, run powershell.exe -NoProfile -File verify-install.ps1 in a new process. Keep the previous setup ZIP in dist to include rollback. Only add -Mic for a physical input check. Run node verify-voice.mjs --installed for synthetic speech with installed local models.
 
 Re-running setup verifies the installed files and recreates missing shortcuts. To uninstall this preview, close Grace and remove the two Grace shortcuts and the versioned application folder. Keep `%LOCALAPPDATA%\Grace` for your data and backups. The preview uses a local ZIP installer and has no Windows Apps uninstall entry.
 
@@ -45,7 +51,7 @@ Use **Start Development.cmd** to run this checkout on port 4796 with its own emp
 
 **Start MyAgent.cmd** launches the stable dashboard on port 4791. Until a tagged update is installed, it uses the checkout itself, so source edits are visible to that launcher. After an installation it runs the selected snapshot under Stable\Updates and leaves the working tree untouched. Use the development launcher for new edits.
 
-In **Memory → Updates & rollback**, choose **Check GitHub**. This uses Git with your existing credentials to read numeric tags such as v0.9.9.3 from UntamedScythe/Grace.AI. GitHub Desktop's bundled Git is a fallback. No tokens are stored by Grace. The checker fetches the candidate tag to a separate bare repository, checks its commit and file contents, and previews CHANGELOG.md. This verifies consistency with the GitHub tag, not the identity of the author. Only approve a trusted release.
+In **Memory → Updates & rollback**, choose **Check GitHub**. This uses Git with your existing credentials to read numeric tags such as v0.9.9.4 from UntamedScythe/Grace.AI. GitHub Desktop's bundled Git is a fallback. No tokens are stored by Grace. The checker fetches the candidate tag to a separate bare repository, checks its commit and file contents, and previews CHANGELOG.md. This verifies consistency with the GitHub tag, not the identity of the author. Only approve a trusted release.
 
 To publish a candidate, commit the version change in storage.mjs and index.html with a matching changelog heading. Test it and push the commit. Publish a matching Git version tag separately when ready. Use the existing flat source layout and keep application entry points compatible with launch.mjs. Ordinary pushes do not create releases.
 
