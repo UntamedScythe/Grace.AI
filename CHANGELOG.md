@@ -1,5 +1,9 @@
 # Grace changelog
 
+## 1.0.1
+
+- Chat now wraps and grows with your draft. Expand opens a wider editor. Enter sends, Shift+Enter adds a line and Escape returns to the chart without discarding text.
+
 ## 1.0.0
 
 - Set up a private research profile with a local model, horizon, focus and optional automatic research. Fresh installations start with automatic research off.

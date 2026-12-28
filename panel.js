@@ -92,6 +92,27 @@ async function analyze(kind,link){
 }
 function initPanel(){
  $('stories').append($('assistant'))
+ const draft=$('q'),dialog=$('draftDialog'),form=$('chat')
+ draft.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return
+  e.preventDefault()
+  if(!e.repeat)form.requestSubmit()
+ })
+ // Move the same form so the selection, undo history and unsent text stay together.
+ $('expandDraft').onclick=()=>{
+  dialog.append(form)
+  dialog.showModal()
+  draft.focus()
+ }
+ dialog.addEventListener('keydown',e=>{
+  if(e.key==='Escape')e.stopPropagation()
+ })
+ dialog.oncancel=e=>{e.preventDefault();$('collapseDraft').click()}
+ $('collapseDraft').onclick=()=>{
+  dialog.close()
+  $('assistant').append(form)
+  draft.focus({preventScroll:true})
+ }
  for(const tab of ['News','Chat','Research'])$('tab'+tab).onclick=()=>panel(tab)
  panel(prefs.gracePanel||'Chat')
  $('openChat').onclick=()=>{panel('Chat');$('q').focus({preventScroll:true})}
