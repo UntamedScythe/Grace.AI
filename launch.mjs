@@ -5,15 +5,18 @@ import {spawn} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {appRoot,stableRoot} from './profile.mjs'
 import {updater} from './updates.mjs'
+import {desktopWindow} from './desktop.mjs'
 
 const development=process.argv[2]==='development'
-const port=development?4796:4791
+const port=process.env.GRACE_DESKTOP_TEST==='1'&&process.env.GRACE_PROFILE_ROOT?4797:development?4796:4791
 if(development){
  if(!process.env.LOCALAPPDATA)throw Error('Windows Local AppData unavailable')
  process.env.GRACE_PROFILE_ROOT=path.join(process.env.LOCALAPPDATA,'Grace','Development')
  process.env.GRACE_DEVELOPMENT='1'
 }else delete process.env.GRACE_DEVELOPMENT
 const host='127.0.0.1'
+const desktop=process.argv[2]==='desktop' ? desktopWindow('http://'+host+':'+port) : null
+if(desktop)process.env.GRACE_NO_BROWSER='1'
 const guard=net.createServer(s=>s.destroy())
 try{
  await new Promise((ok,fail)=>guard.once('error',fail).listen(port,host,ok))
@@ -22,7 +25,8 @@ try{
  const url='http://'+host+':'+port
  const existing=await fetch(url,{signal:AbortSignal.timeout(2500)})
  if(!(await existing.text()).includes('<title>Grace · Research</title>'))throw Error('Port occupied by another application')
- if(!process.env.GRACE_NO_BROWSER)spawn('cmd.exe',['/c','start','',url],{windowsHide:true,stdio:'ignore'}).unref()
+ if(desktop)desktop()
+ else if(!process.env.GRACE_NO_BROWSER)spawn('cmd.exe',['/c','start','',url],{windowsHide:true,stdio:'ignore'}).unref()
  process.exit(0)
 }
 const version=fs.readFileSync(path.join(appRoot,'storage.mjs'),'utf8').match(/const version='([\d.]+)'/)[1]
@@ -47,6 +51,7 @@ try{
  server.openStore()
  if(pending){manager.finish();pending=false}
  guard.close()
+ if(desktop)server.dashboard.once('listening',desktop)
  server.startDashboard()
 }catch(e){
  guard.close()

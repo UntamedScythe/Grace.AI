@@ -2,6 +2,16 @@
 
 Grace is a personal Windows research dashboard with a local Node server and optional Ollama and speech models. Paper trades are simulated. Prices may lag and financial coverage can be incomplete.
 
+## Desktop preview · 0.9.9.3
+
+Grace opens in a Microsoft Edge app window with its own browser profile. The desktop and browser launchers share the stable SQLite database and one local server. You may need to grant microphone and notification permissions again. Wait for the saved status before closing. The server exits about five seconds after the last window or browser tab closes. Ollama is managed separately.
+
+1. Use Windows with Microsoft Edge and Node.js with built-in SQLite. For a legacy installation still using private and cache folders, complete the migration below before opening the desktop version.
+2. From a Git checkout, run `./build-desktop.ps1` in PowerShell. Extract the entire `dist/Grace-0.9.9.3-Setup.zip` and double-click **Install Grace.cmd**. The installer copies application files to `%LOCALAPPDATA%\Programs\Grace\0.9.9.3` and creates Desktop and Start menu shortcuts for your account.
+3. Close earlier Grace tabs and wait five seconds. Open **Grace**. If another stable server is already running, its version stays active until the last tab closes. For browser mode, use **Start MyAgent.cmd**. To work on source changes use **Start Development.cmd** in the repository.
+
+Re-running setup verifies the installed files and recreates missing shortcuts. To uninstall this preview, close Grace and remove the two Grace shortcuts and the versioned application folder. Keep `%LOCALAPPDATA%\Grace` for your data and backups. The preview uses a local ZIP installer and has no Windows Apps uninstall entry.
+
 ## Run on Windows
 
 1. Extract the source into a writable folder. Run **Setup AI.cmd** to install missing prerequisites and download the default Qwen model. This requires internet access.

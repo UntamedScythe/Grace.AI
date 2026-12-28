@@ -1,6 +1,6 @@
 # Grace roadmap
 
-Grace remains a local browser application until the Windows release at 1.0. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
+Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
 ## 0.7.5 · Local continuity
 
@@ -146,7 +146,7 @@ Check GitHub version tags on request, show tagged release notes and stage verifi
 
 ## 0.9.9.3 · Windows application and installer
 
-Add a dedicated desktop window, installer, shortcut and controlled shutdown.
+Implemented an Edge app window, a per-user ZIP installer, Desktop and Start menu shortcuts, and shared last-window shutdown.
 
 ## 0.9.9.4 · Migration and stability
 

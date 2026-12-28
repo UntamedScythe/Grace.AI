@@ -10,3 +10,8 @@ private/
 sec-contact.txt
 node_modules/
 Grace-*.json
+
+dist/
+*.exe
+*.dll
+*.ico

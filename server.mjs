@@ -26,7 +26,7 @@ const dir=cacheDir
 fs.mkdirSync(dir,{recursive:true})
 const development=process.env.GRACE_DEVELOPMENT==='1'&&process.argv[3]==='open'
 const updates=profile&&!development&&process.argv[3]==='open'?updater(profile.root,appRoot,releaseVersion):null
-const port=development?4796:process.argv[3]==='preview'?4794:process.env.GRACE_LIFECYCLE_TEST==='1'?4793:process.argv[3]==='test'?4792:4791
+const port=process.env.GRACE_DESKTOP_TEST==='1'&&process.env.GRACE_PROFILE_ROOT?4797:development?4796:process.argv[3]==='preview'?4794:process.env.GRACE_LIFECYCLE_TEST==='1'?4793:process.argv[3]==='test'?4792:4791
 const origin='http://127.0.0.1:'+port
 async function data(key,url,refresh){
  const file=dir+key+'.json'

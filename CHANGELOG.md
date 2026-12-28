@@ -1,5 +1,9 @@
 # Grace changelog
 
+## 0.9.9.3
+
+- Launch Grace from the Windows Desktop or Start menu in an Edge app window. The local ZIP installer keeps application files separate from your stable data. Browser mode remains available. Close all Grace windows and tabs to stop the local dashboard.
+
 ## 0.9.9.2
 
 - Develop directly in Grace.AI. Start Development.cmd uses port 4796 and an independent Windows profile. Start MyAgent.cmd uses the stable profile on 4791.
