@@ -1,5 +1,11 @@
 # Grace changelog
 
+## 1.0.0
+
+- Set up a private research profile with a local model, horizon, focus and optional automatic research. Fresh installations start with automatic research off.
+- Configure Grace offers Qwen3 1.7B, 4B, 8B and 14B plus optional local voice downloads. About Grace shows installed models, release notes, update controls and a diagnostics preview.
+- The desktop ZIP checks prerequisites and includes repair and rollback to installed 0.9.9.4. Existing saved profiles remain unchanged.
+
 ## 0.9.9.4
 
 - Added desktop repair with preserved files and a checked rollback to 0.9.9.3. Added isolated migration and relaunch checks.

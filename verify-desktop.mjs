@@ -38,8 +38,29 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"0.9.9.3":"0.9.9.4")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"0.9.9.4":"1.0.0")+"'"))
+ if(process.argv.includes('--fresh')){
+  await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
+  assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
+  assert(await evaluate("!$('welcomeBox').scrollWidth || $('welcomeBox').scrollWidth <= $('welcomeBox').clientWidth+1"))
+  await evaluate("$('setupModel').value='4b'; $('setupHorizon').selectedIndex=2; $('setupFocus').value='Private test preference'; $('setupSave').click()")
+  await until(()=>evaluate("!$('welcomeBox').open"))
+  assert(await evaluate("prefs.graceEngine==='4b' && prefs['grace.profile'].includes('Private test preference')"))
+  console.log('Fresh onboarding passed')
+ }else if(!previous)assert(await evaluate("!$('welcomeBox').open"))
+ if(process.argv.includes('--returning')){
+  assert(await evaluate("prefs.graceEngine==='4b' && prefs['grace.profile'].includes('Private test preference')"))
+  await evaluate("$('aboutGrace').click()")
+  await until(()=>evaluate("!$('setupExport').disabled"))
+  const report=await evaluate("JSON.parse($('setupPreview').textContent)")
+  assert.deepEqual(Object.keys(report).sort(),'version area platform arch node ramGiB gpuMemoryMiB ollamaOnline voiceReady model modelInstalled'.split(' ').sort())
+  assert(!JSON.stringify(report).includes('Private test preference'))
+  await evaluate("$('welcomeClose').click()")
+  console.log('Onboarding persistence and diagnostic fields passed')
+ }
  if(process.argv.includes('--migrated'))assert.equal(await evaluate("JSON.parse(prefs['grace.note.AAPL'])"),'Browser sample')
+ if(!previous&&process.argv.includes('--migrated'))await evaluate("prefs.graceEngine='4b'")
+ if(previous)assert.equal(await evaluate('prefs.graceEngine'),'8b')
  if(previous)assert.equal(await evaluate("JSON.parse(prefs['grace.note.MP'])"),'Desktop sample')
  if(!previous){
   const stats=await evaluate("api({kind:'resources'})")

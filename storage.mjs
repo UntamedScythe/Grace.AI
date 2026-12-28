@@ -8,7 +8,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {clean,calculate} from './portfolio.mjs'
 
-export const version='0.9.9.4'
+export const version='1.0.0'
 const iso=()=>new Date().toISOString()
 const stamp=()=>iso().replaceAll(':','-')+'-'+randomUUID().slice(0,6)
 const text=v=>typeof v==='string'
@@ -44,7 +44,7 @@ function validateKey(k,v){
  if(k==='active')check(/^\d+$/.test(v))
  if(k==='graceWidth')check(Number.isFinite(+v))
  if(k==='gracePanel')check(['Chat','News','Research'].includes(v))
- if(k==='graceEngine')check(['8b','14b'].includes(v))
+ if(k==='graceEngine')check(['1.7b','4b','8b','14b'].includes(v))
  if(k==='research')check(['yes','no'].includes(v))
  if(k==='tickers')check(/^[a-zA-Z0-9 ,\-]*$/.test(v))
  if(k==='watchlists'||k==='limits'||k.startsWith('grace.')){

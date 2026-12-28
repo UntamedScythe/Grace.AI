@@ -1,12 +1,25 @@
-param([switch]$TestInstall,[switch]$Repair,[switch]$Rollback)
+param([switch]$Interactive,[switch]$TestInstall,[switch]$Repair,[switch]$Rollback)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
-$version='0.9.9.4'
+$version='1.0.0'
 $root=if ($TestInstall) {Join-Path $PSScriptRoot 'Preview'} else {Join-Path $env:LOCALAPPDATA 'Programs\Grace'}
 $dir=Join-Path $root $version
 $env:Path="$env:ProgramFiles\nodejs;$env:Path"
-& node -e "process.exit(require('node:sqlite').DatabaseSync?0:1)"
-if ($LASTEXITCODE) {throw 'Run Setup AI.cmd to install Node.js first.'}
+function Test-GraceNode {
+    if (!(Get-Command node.exe -ErrorAction SilentlyContinue)) {return $false}
+    $ErrorActionPreference='Continue'
+    & node.exe -e "process.exit(require('node:sqlite').DatabaseSync?0:1)" 2>$null
+    return ($LASTEXITCODE -eq 0)
+}
+if (!([Environment]::Is64BitOperatingSystem)) {throw 'Grace requires 64-bit Windows.'}
+$edge=@([Environment]::GetFolderPath('ProgramFilesX86'),$env:ProgramFiles,$env:LOCALAPPDATA) | Where-Object {Test-Path -LiteralPath "$_\Microsoft\Edge\Application\msedge.exe"}
+if (!$edge) {throw 'Install Microsoft Edge first or use Start MyAgent.cmd in the app folder.'}
+if (!(Test-GraceNode)) {
+    if (!$Interactive -or $TestInstall -or !(Get-Command winget.exe -ErrorAction SilentlyContinue)) {throw 'Install Node.js LTS with SQLite and run setup again.'}
+    if ((Read-Host 'Grace needs Node.js with SQLite. Install Node.js LTS with Windows Package Manager? [y/N]') -ne 'y') {throw 'Setup cancelled.'}
+    winget.exe install --id OpenJS.NodeJS.LTS -e --source winget
+    if (!(Test-GraceNode)) {throw 'Restart setup after installing Node.js LTS.'}
+}
 if (!(Test-Path "$PSScriptRoot\app\desktop.mjs")) {throw 'Extract the entire Grace setup zip first.'}
 $files=Get-ChildItem -LiteralPath "$PSScriptRoot\app" -File
 function Confirm-GraceFiles($folder) {
@@ -18,7 +31,7 @@ function Confirm-GraceFiles($folder) {
 }
 if ($Rollback) {
     if ($Repair) {throw 'Choose repair or rollback.'}
-    $version='0.9.9.3'
+    $version='0.9.9.4'
     $dir=Join-Path $root $version
     foreach ($name in 'start-desktop.ps1','launch.mjs','desktop.mjs','storage.mjs','Start MyAgent.cmd','server.mjs','index.html') {
         if (!(Test-Path -LiteralPath "$dir\$name" -PathType Leaf)) {throw 'Previous desktop installation is unavailable.'}
@@ -104,3 +117,10 @@ foreach ($folder in $folders) {
     if ($shell.CreateShortcut($path).Arguments -ne $link.Arguments) {throw 'Shortcut verification failed'}
 }
 Write-Output "Installed Grace $version in $dir"
+
+if ($Interactive -and !$TestInstall) {
+    Write-Output 'Open Grace from the Desktop or Start menu. About Grace recommends a model for this PC.'
+    if ((Read-Host 'Choose optional local AI and voice downloads now? [y/N]') -eq 'y') {
+        & "$PSScriptRoot\Configure Grace.cmd"
+    }
+}

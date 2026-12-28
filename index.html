@@ -3,7 +3,26 @@
 *{box-sizing:border-box}body{margin:auto;max-width:1490px;background:#0a1017;color:#e6edf7;font:15px/1.55 "Segoe UI",sans-serif;padding:2% 4%}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #243342;padding-bottom:20px}b,strong,a,summary{color:#67e1bc}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-1px;margin:24px 0 0}h2{font-size:19px;margin:0}section{border:1px solid #263543;background:#111c27;padding:20px;border-radius:16px;margin:18px 0}p,small,label,th{color:#a4b7cb;font-size:14px}input,button,select{font:inherit;color:inherit;padding:10px 13px;border:1px solid #344758;border-radius:9px;background:#0a141e;max-width:100%}button,summary,select{cursor:pointer}button{background:#1d3143;font-weight:600}button:hover{border-color:#67e1bc}.main{background:#67e1bc;color:#0a191b}button:disabled{opacity:.5}input[type=number]{width:76px;margin:6px}form{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.grow{flex:1;min-width:180px}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:13px 10px;border-bottom:1px solid #243342}td:first-child,th:first-child{text-align:left}tr:hover{background:#192937}#messages{white-space:pre-wrap;max-height:420px;overflow:auto}article{padding:13px;background:#1a2b3b;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}#errors{color:#ffb888;white-space:pre-wrap}meter{width:52px;accent-color:#67e1bc}summary{margin:10px 0}#filters{display:flex;flex-wrap:wrap;gap:10px}
 article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes td:last-child{white-space:normal;min-width:170px}</style>
 <link rel=stylesheet href="/desk.css">
-<header><b>◈ &nbsp; Grace <small>0.9.9.4</small></b>
+<dialog id=welcomeBox aria-labelledby=welcomeTitle>
+<div class=line><b>◈ &nbsp; GRACE FINANCE &nbsp; / &nbsp; <span id=setupVersion></span></b><button id=welcomeClose aria-label="Close setup">✕</button></div>
+<h2 id=welcomeTitle>About Grace</h2>
+<p>Research US stocks and crypto, track a portfolio and practice with simulated trades. Your notes and conversations stay on this PC.</p>
+<div class=setupStrip><strong id=setupHardware>Checking this PC…</strong><small id=setupReady role=status></small></div>
+<form id=setupForm>
+<label>Local AI model<select id=setupModel></select></label>
+<label>Research horizon<select id=setupHorizon><option value="">Keep current preferences</option><option>Days to weeks</option><option>Several months to a year</option><option>Multiple years</option></select></label>
+<label class=wide>What should Grace focus on?<input id=setupFocus maxlength=320 placeholder="Optional, e.g. cash flow and profitable growth"></label>
+<label class=wide><input type=checkbox id=setupOnline> Enable automatic research while Grace is open</label>
+<small class=wide>Online research sends symbols to public feeds. SEC filings use your own contact email. Paper trades use simulated money.</small>
+<div class="line wide"><button class=main id=setupSave>Save preferences</button><small id=setupResult role=status></small></div>
+</form>
+<details><summary>AI and voice setup</summary><p>Run Configure Grace.cmd from the extracted installer to choose a local Qwen model or download optional English voice files. Then reopen this panel. You can use the dashboard without Ollama. Review preferences in Memory.</p></details>
+<details><summary>What’s new in 1.0</summary><p>Private first-run preferences, four model sizes, optional voice setup and a shareable diagnostics report. Updates require access to the source repository.</p><button id=setupUpdates>Updates &amp; rollback →</button></details>
+<details><summary>Feedback &amp; diagnostics</summary><p>Tell the tester what you did, what you expected and what happened. Review the report below before sharing. Nothing is sent automatically.</p>
+<label>Area <select id=setupArea><option>General</option><option>Installation</option><option>Voice</option><option>Local AI</option><option>Charts</option><option>Data</option></select></label>
+<pre id=setupPreview></pre><button id=setupExport disabled>Save diagnostics JSON</button></details>
+</dialog>
+<header><b>◈ &nbsp; Grace <small>1.0.0</small></b>
 <div id=finder><input autocomplete=off id=search placeholder="Search companies or tickers    Ctrl K" aria-label="Find company"><div id=matches></div></div><nav aria-label="Main navigation"><a href="#desk">Overview</a><a id=alertLink href="#alerts">Alerts</a><a href="#videos">Research</a><a href="#disclosures">Disclosures</a><a href="#portfolio">Portfolio</a><a href="#options">Options</a><a href="#paper">Paper</a><a href="#ideas">Discover</a><a href="#calendar">Earnings</a><a href="#fund">Financials</a><a href="#market">Quotes</a><a href="#desk" id=openChat>Ask Grace</a><a id=memoryLink href="#memory">Memory</a></nav><div id=voiceHub>
 <button id=vOpen aria-expanded=false aria-controls=vPanel><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg> <span id=vLabel>Voice</span></button>
 <div id=vPanel hidden>
@@ -39,7 +58,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <div id=activePane><div id=coins><button id=bitcoin>₿ BTC</button><button id=ether>◆ ETH</button></div><div id=symbols></div>
 <p id=volflag></p></div><small role=status id=watchStatus></small>
 <label><input type=checkbox id=online> Auto research</label><p>Yahoo + Nasdaq · <span id=cadence>every 15 min</span> while open. Prices may lag. Optional SEC checks send your saved contact.</p>
-<button id=resourceButton>Performance</button> <button id=reload>Refresh now</button> <button id=filing>SEC ↓</button><small id=fileStatus role=status></small>
+<button id=aboutGrace>About Grace</button> <button id=resourceButton>Performance</button> <button id=reload>Refresh now</button> <button id=filing>SEC ↓</button><small id=fileStatus role=status></small>
 </aside>
 <main>
 <div class=line><div><small id=corp></small><div class=chartHeading><h1 id=selected>—</h1><button id=addNow>☆ Watch</button><button id=recordHere>Record decision</button></div></div><div id=last></div></div>
@@ -383,7 +402,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <form id=findThread><input class=grow id=queryThread type=search placeholder="Search titles, tickers and messages" aria-label="Search conversations"><button>Search</button></form>
 <div id=threadList></div><p id=libError role=alert></p>
 <details><summary>Import an older conversation</summary><p>Copy the visible chat from your old tab and paste it here. Grace saves it as one reference message.</p><textarea id=oldText maxlength=200000 aria-label="Old chat text"></textarea><button id=importThread>Import text</button></details></dialog>
-<small id=chartScope></small><div id=chatOptions><select aria-label="Local model" id=engine><option value=8b>8B · Fast</option><option value=14b>14B · Larger</option></select>
+<small id=chartScope></small><div id=chatOptions><select aria-label="Local model" id=engine><option value=1.7b>1.7B · Light</option><option value=4b>4B · Compact</option><option value=8b>8B · Fast</option><option value=14b>14B · Larger</option></select>
 <select id=mode><option>Analyst</option><option>Researcher</option><option>Devil’s advocate</option></select> <button id=challenge>Challenge my thesis</button></div>
 <div id=messages aria-live=polite></div>
 <form id=chat><input class=grow id=q aria-label="Message Grace" required maxlength=1800 placeholder="Ask about this chart…"><button class=main id=send>Send ↑</button><button type=button id=keep>Save last question to journal</button></form>
@@ -610,4 +629,4 @@ $('chat').onsubmit=async e=>{
  finally{chatBusy=false;$('send').disabled=false;statusAI()}
 }
 
-</script><script src="/resources.js"></script><script src="/history.js"></script><script src="/grace.js"></script><script src="/panel.js"></script><script src="/wallet.js"></script><script src="/technicals.js"></script><script src="/signals.js"></script><script src="/podcasts.js"></script><script src="/relationships.js"></script><script src="/media.js"></script><script src="/videos.js"></script><script src="/catchup.js"></script><script src="/alerts.js"></script><script src="/disclosures.js"></script><script src="/paper.js"></script><script src="/workspace.js"></script><script src="/wake.js"></script><script src="/voice.js"></script><script src="/patterns.js"></script><script src="/pattern-view.js"></script><script src="/charts.js"></script><script src="/chart-extras.js"></script><script src="/finance-plot.js"></script><script src="/fundamentals.js"></script><script src="/peers.js"></script><script src="/dcf.js"></script><script src="/quality.js"></script><script src="/financials.js"></script><script src="/discovery.js"></script><script src="/options.js"></script><script src="/desk.js"></script>
+</script><script src="/resources.js"></script><script src="/welcome.js"></script><script src="/history.js"></script><script src="/grace.js"></script><script src="/panel.js"></script><script src="/wallet.js"></script><script src="/technicals.js"></script><script src="/signals.js"></script><script src="/podcasts.js"></script><script src="/relationships.js"></script><script src="/media.js"></script><script src="/videos.js"></script><script src="/catchup.js"></script><script src="/alerts.js"></script><script src="/disclosures.js"></script><script src="/paper.js"></script><script src="/workspace.js"></script><script src="/wake.js"></script><script src="/voice.js"></script><script src="/patterns.js"></script><script src="/pattern-view.js"></script><script src="/charts.js"></script><script src="/chart-extras.js"></script><script src="/finance-plot.js"></script><script src="/fundamentals.js"></script><script src="/peers.js"></script><script src="/dcf.js"></script><script src="/quality.js"></script><script src="/financials.js"></script><script src="/discovery.js"></script><script src="/options.js"></script><script src="/desk.js"></script>

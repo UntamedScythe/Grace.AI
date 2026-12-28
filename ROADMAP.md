@@ -154,7 +154,7 @@ Added installer repair, checked rollback to 0.9.9.3, isolated Grace and Edge pro
 
 ## 1.0.0 · Windows application
 
-Package the local app after the browser workflows stabilize. Preserve Grace.sqlite and portable backups. Verify data upgrades, rollback, startup and shutdown with a fresh Windows profile.
+Windows ZIP distribution, first-run preferences, model selection, optional voice setup and local diagnostics. Tested with separate Grace and Edge profiles. Verify first-time prerequisite downloads on another PC during friend testing.
 
 ## After 1.0 · Optional assistants
 

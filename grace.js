@@ -1,4 +1,4 @@
-const baseline='Call yourself Grace. Be straightforward and challenge my assumptions. Teach me, including when my idea is weak. I usually hold US stocks for several months to a year and sometimes longer. I may miss check-ins. I have held MP for years with gains. Do not assume a current position. Separate established growth, aggressive growth and turnaround ideas. Flag exceptional event-driven or short-term setups separately, including merger risks. If discussing options, quantify the downside and never assume quick profits.'
+const baseline='Be straightforward and challenge my assumptions. Explain the evidence, key risks and what could change the conclusion. Ask about my goals before assuming a time horizon or position.'
 const savedJSON=(key,otherwise)=>JSON.parse(prefs.getItem('grace.'+key)??JSON.stringify(otherwise))
 const storeJSON=(key,value)=>prefs.setItem('grace.'+key,JSON.stringify(value))
 let board=[],future=[],draft=null,geometry=null,peer=null,searchSeq=0,runId=0

@@ -182,10 +182,13 @@ async function startGrace(){
   lists.push(...(JSON.parse(prefs.watchlists||'null')||[['Starter',prefs.tickers||'AAPL MSFT NVDA GOOGL AMZN META COST AMD']]))
   Object.assign(limits,JSON.parse(prefs.limits||'{}'))
   logGrace=savedJSON('log',[])
+  const fresh=!Object.keys(data.settings).length&&!data.count&&!data.threads.length
+  if(fresh)prefs.research='no'
   $('online').checked=prefs.research!=='no'
   initCharts();initWorkspace(data);initHistory(data);initAlerts(data);initDisclosures();initWallet();initPaper();initPanel();initGrace();initVoice();initVideos();initPodcasts();initFinancials();initOptions()
   selectList(Math.min(lists.length-1,Number(prefs.active)||0));filters();statusAI()
   saveStatus('SQLite · Saved on this PC')
+  initWelcome(fresh)
   await scan()
   const recent=[...data.threads].sort((a,b)=>b.updated.localeCompare(a.updated))[0]
   if(recent&&!chatBusy&&!currentThread){

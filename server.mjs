@@ -172,7 +172,14 @@ export async function handle(request){
   return portfolio(request,store)
  }
  if((ticker==='BTC-USD'||ticker==='ETH-USD')&&(!kind||['earnings','report'].includes(kind)))throw Error('SEC data and earnings do not apply to crypto.')
- const model=engine==='14b'?'qwen3:14b':defaultModel
+ const model=['1.7b','4b','8b','14b'].includes(engine)?'qwen3:'+engine:defaultModel
+ if(kind==='setupStatus'){
+  const [info,tags]=await Promise.all([resources.snapshot(),sendOllama('tags').catch(()=>null)])
+  return {node:process.versions.node,platform:process.platform,arch:process.arch,
+   ram:Math.round(info.total/1073741824),vram:Math.max(0,...info.cards.map(c=>c.total||0)),
+   ollama:!!tags,installed:['1.7b','4b','8b','14b'].filter(size=>tags?.models?.some(m=>m.name==='qwen3:'+size)),
+   voice:!!voiceRequest({action:'status'}).ready}
+ }
  if(['podSearch','podFeed','podTranscript'].includes(kind))return podcasts(request)
  if(kind==='videoSearch')return discoverVideos(request)
  if(kind==='relationships')return relationships(request)
@@ -316,7 +323,7 @@ export async function handle(request){
 export const dashboard=http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port)return res.writeHead(403).end()
  if(req.method==='GET'&&req.url==='/session'&&(req.headers.origin===origin||req.headers['sec-fetch-site']==='same-origin'))return connect(req,res)
- if(req.method==='GET'&&['/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
+ if(req.method==='GET'&&['/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
  if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync(appFile('index.html')))
  if(req.method!=='POST'||req.headers.origin!==origin)return res.writeHead(403).end()
  try{

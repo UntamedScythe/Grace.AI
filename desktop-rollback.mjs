@@ -6,15 +6,15 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {appRoot,locations,stableRoot,verifyDatabase} from './profile.mjs'
 
-// Only this pair has been verified to have identical storage and validation logic.
-const old='0.9.9.3',current='0.9.9.4'
+// Only this pair has been verified to have the same schema and a model preference conversion.
+const old='0.9.9.4',current='1.0.0'
 const previous=path.resolve(process.argv[2])
 const test=process.argv[3]==='--test'
 if(test)assert(process.env.GRACE_PROFILE_ROOT&&process.env.GRACE_DESKTOP_TEST==='1')
 else assert(!process.env.GRACE_PROFILE_ROOT,'Use the standard Grace profile for desktop rollback.')
 const read=dir=>fs.readFileSync(path.join(dir,'storage.mjs'),'utf8').replaceAll('\r\n','\n')
 assert(path.basename(previous)===old&&read(previous).includes("const version='"+old+"'"))
-assert(read(previous).replace("const version='"+old+"'","const version='"+current+"'")===read(appRoot),'Storage formats differ. Rollback blocked.')
+assert(read(previous).replace("const version='"+old+"'","const version='"+current+"'")===read(appRoot).replace("['1.7b','4b','8b','14b']","['8b','14b']"),'Storage formats differ. Rollback blocked.')
 const root=stableRoot(),file=path.join(locations(root).data,'Grace.sqlite')
 const state=path.join(root,'Updates','state.json')
 const guard=net.createServer(socket=>socket.destroy())
@@ -37,6 +37,8 @@ try{
     db.exec('BEGIN IMMEDIATE')
     assert.equal(verifyDatabase(file),before)
     assert.equal(db.prepare("UPDATE meta SET value=? WHERE key='version' AND value=?").run(old,current).changes,1)
+    // The preview can only select 8B or 14B. Keep the original choice in the safety copy.
+    db.exec("UPDATE preferences SET value='8b' WHERE key='graceEngine' AND value IN ('1.7b','4b')")
     db.exec('COMMIT')
     console.log('Verified backup saved at',backup)
    }
