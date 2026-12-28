@@ -1,0 +1,603 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Grace · Research</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1490px;background:#0a1017;color:#e6edf7;font:15px/1.55 "Segoe UI",sans-serif;padding:2% 4%}header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #243342;padding-bottom:20px}b,strong,a,summary{color:#67e1bc}h1{font-size:clamp(26px,4vw,40px);letter-spacing:-1px;margin:24px 0 0}h2{font-size:19px;margin:0}section{border:1px solid #263543;background:#111c27;padding:20px;border-radius:16px;margin:18px 0}p,small,label,th{color:#a4b7cb;font-size:14px}input,button,select{font:inherit;color:inherit;padding:10px 13px;border:1px solid #344758;border-radius:9px;background:#0a141e;max-width:100%}button,summary,select{cursor:pointer}button{background:#1d3143;font-weight:600}button:hover{border-color:#67e1bc}.main{background:#67e1bc;color:#0a191b}button:disabled{opacity:.5}input[type=number]{width:76px;margin:6px}form{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.grow{flex:1;min-width:180px}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:13px 10px;border-bottom:1px solid #243342}td:first-child,th:first-child{text-align:left}tr:hover{background:#192937}#messages{white-space:pre-wrap;max-height:420px;overflow:auto}article{padding:13px;background:#1a2b3b;border-radius:10px;margin:10px 0;overflow-wrap:anywhere}#errors{color:#ffb888;white-space:pre-wrap}meter{width:52px;accent-color:#67e1bc}summary{margin:10px 0}#filters{display:flex;flex-wrap:wrap;gap:10px}
+article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes td:last-child{white-space:normal;min-width:170px}</style>
+<link rel=stylesheet href="/desk.css">
+<header><b>◈ &nbsp; Grace <small>0.9.9</small></b>
+<div id=finder><input autocomplete=off id=search placeholder="Search companies or tickers    Ctrl K" aria-label="Find company"><div id=matches></div></div><nav aria-label="Main navigation"><a href="#desk">Overview</a><a id=alertLink href="#alerts">Alerts</a><a href="#videos">Research</a><a href="#disclosures">Disclosures</a><a href="#portfolio">Portfolio</a><a href="#options">Options</a><a href="#paper">Paper</a><a href="#ideas">Discover</a><a href="#calendar">Earnings</a><a href="#fund">Financials</a><a href="#market">Quotes</a><a href="#desk" id=openChat>Ask Grace</a><a id=memoryLink href="#memory">Memory</a></nav><div id=voiceHub>
+<button id=vOpen aria-expanded=false aria-controls=vPanel><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg> <span id=vLabel>Voice</span></button>
+<div id=vPanel hidden>
+<div class=line><b>Talk to Grace</b><button id=vClose aria-label="Close voice panel">✕</button></div>
+<div id=wakeBox><label><input type=checkbox id=vWake> Listen for “Hey Grace”</label>
+<small>For this tab only. Speech is checked locally while visible. Hide the tab or press Esc to turn the mic off. Try “Open ticker M P” or “Open Apple”. For tricky symbols, say “Open ticker Alpha, Alpha, Papa, Lima”.</small>
+<label><input type=checkbox id=vAuto checked> Send speech automatically</label></div>
+<p id=vStatus role=status>Ready · local English voice</p>
+<div class=line><button id=vHold class=main>Hold to talk</button><button id=vTap>Start mic</button><button id=vStop>Stop</button><button id=vMute>Mute</button></div>
+<form id=vForm><label for=vText>Transcript · check names and numbers</label><textarea id=vText maxlength=1800 placeholder="Pull up Microsoft"></textarea><div class=line><button class=main id=vRun>Use transcript</button><button type=button id=vClear>Clear</button></div></form>
+<div id=vMatches></div>
+<details><summary>Voice &amp; replies</summary>
+<div class=vPrefs><label>Voice<select id=vSpeaker><option value=0>Grace 1</option><option value=1>Grace 2</option><option value=2>Grace 3</option><option value=5>Grace 4</option></select></label>
+<label>Speed<select id=vSpeed><option value=0.9>0.9×</option><option value=1 selected>1×</option><option value=1.1>1.1×</option></select></label>
+<label>Voice questions<select id=vMode><option value=brief>2–4 sentences</option><option value=full>Read reply</option><option value=silent>Silent</option></select></label></div>
+<button id=vPreview>Preview voice</button> <button id=vRead>Read last answer</button>
+<p>Try “Open MP”, “Add this to my growth watchlist”, “Open paper account” or ask about the chart. Review watchlist changes before saving.</p>
+<small>Say “Hey Grace” with your request, or pause and wait for the listening indicator. Up to 30 seconds per request. Audio stays in memory on this PC. Submitted questions enter chat history. Esc stops voice.</small>
+</details></div></div><button id=ai title="Open Performance">Local AI</button></header>
+<div hidden id=gamingBanner>Gaming pause is on · <button id=gamingResume>Performance &amp; resume</button></div>
+<dialog id=resourceDialog aria-labelledby=resourceTitle>
+<div class=line><div><small id=resourceMode></small><h2 id=resourceTitle>Performance</h2></div><button id=resourceClose aria-label="Close performance">✕</button></div>
+<div id=resourceMetrics></div>
+<p id=resourceTime role=status></p>
+<div class=line><button id=resourceRefresh>Refresh snapshot</button><button id=gamingToggle class=main>Pause for gaming</button></div>
+<p>Gaming pause suspends scans, paper updates, automatic quotes, voice and Grace’s local model requests across all open tabs. In-flight data reads may finish. Other apps and models already running in Ollama stay under their own control.</p>
+<small>Resume restores the schedule. Turn the microphone back on manually. Gaming pause resets when the server exits.</small>
+</dialog><div role=alert hidden id=dbError></div>
+<div id=desk>
+<aside><div class=line><h2>Watchlist</h2><div><button id=quickCreate title="Create watchlist" aria-label="Create watchlist">＋</button> <button id=edit>Edit</button></div></div><div id=picker></div>
+<div id=watchSwitch><button id=listMode aria-pressed=true>Watchlist</button><button id=recentMode aria-pressed=false>Recent</button></div>
+<div id=recentPane hidden><div class=line><small>Recently viewed</small><button id=clearViews>Clear</button></div><div id=recentRows></div></div>
+<div id=activePane><div id=coins><button id=bitcoin>₿ BTC</button><button id=ether>◆ ETH</button></div><div id=symbols></div>
+<p id=volflag></p></div><small role=status id=watchStatus></small>
+<label><input type=checkbox id=online> Auto research</label><p>Yahoo + Nasdaq · <span id=cadence>every 15 min</span> while open. Prices may lag. Optional SEC checks send your saved contact.</p>
+<button id=resourceButton>Performance</button> <button id=reload>Refresh now</button> <button id=filing>SEC ↓</button><small id=fileStatus role=status></small>
+</aside>
+<main>
+<div class=line><div><small id=corp></small><div class=chartHeading><h1 id=selected>—</h1><button id=addNow>☆ Watch</button><button id=recordHere>Record decision</button></div></div><div id=last></div></div>
+<div class=line><div id=ranges></div><small id=stamp></small></div>
+<details id=historyPanel><summary id=historyLabel>Price coverage</summary>
+<div class=line><small id=historyDetail></small><button id=repairPrices>Repair price history</button><a id=priceLink target=_blank rel=noopener>Yahoo history ↗</a></div></details>
+<div id=chartControl><select id=frame aria-label="Candle interval"><option value=fourHour>4 hours</option><option selected value=day>Daily</option><option value=week>Weekly</option><option value=month>Monthly</option></select><button id=logPrice>Log</button><button id=moreStudies>Indicators</button><button id=patternsOpen>Patterns</button><button id=cleanPatterns title="Hide pattern marks, divergence lines and automatic Fibonacci levels">Clean chart</button><button id=eventToggle>Events</button><select id=tileCount aria-label="Chart layout"><option value=1>1 chart</option><option value=2>2 charts</option><option value=4>4 charts</option></select><select aria-label="Saved chart layouts" id=chartLayouts><option value="">Layouts</option></select><button id=saveLayout>Save layout</button></div>
+<small id=fourStatus role=status hidden></small><div id=studies></div><div id=studyPicker hidden><div id=studyButtons></div><small>Hover for guidance. Studies use the selected candle interval. Alerts always use daily data.</small></div>
+<details id=outlook><summary>Timeframes · signal history &amp; Fibonacci overlap</summary><div id=outlookBody></div></details>
+<div id=patternPanel hidden>
+<div class=line id=fibControls><label>Auto Fib <select id=fibDays><option value=7>7 days</option><option value=30>30 days</option><option value=60 selected>60 days</option><option value=90>90 days</option><option value=180>180 days</option><option value=365>1 year</option><option value=0>Latest swing</option><option value=-1>Custom</option></select></label><input id=fibCustom hidden type=number min=3 max=3650 aria-label="Calendar days" title="Calendar days, 3 to 3650"><button id=fitFib>Fit Fibonacci</button><label><input type=checkbox id=fibSecond> Recent swing</label></div>
+<details id=fibStyle><summary>Auto Fib · levels and style</summary>
+<div class=line><button id=lockFib>Lock swing</button><label><input type=checkbox id=fibPocket checked> Golden pocket</label><label>Opacity <input type=range id=fibOpacity min=30 max=100 value=85></label><button id=fibReset>Reset style</button></div>
+<div id=fibLevels></div><small id=fibOrigin></small></details><div id=patternChecks></div><details id=patternPicker><summary>Choose individual patterns</summary><div id=patternOptions></div><small>Only isolates one pattern. Chart settings leave alerts and your drawings unchanged.</small></details>
+<small>R regular · H hidden · × crossover · h hammer · E engulfing · • other candles. Hollow marks can change. Select a marker or row to inspect.</small>
+<div id=patternDetail></div><details id=patternStudy><summary>Supporting signals &amp; historical outcomes</summary><div id=studyResults></div></details>
+<details id=fibChecks><summary>Fibonacci checks · automatic and drawn levels</summary><div id=patternFib></div></details>
+<details id=patternHistory><summary>Browse and filter pattern history</summary><input id=patternFilter type=search placeholder="Filter patterns, e.g. engulfing" aria-label="Filter pattern names"><div id=patternList></div>
+<small>Count shows signals in the latest five candles. A pivot needs two bars on each side. Solid means the pattern formed, not that the next move is certain. Crosses need more than 200 bars at this interval. Two years of daily data cannot establish weekly SMA 200 crosses.</small></details>
+</div>
+<div id=studyValues></div>
+<div id=tools><select id=pen aria-label="Drawing tool"><option>Pan</option><option>Trend</option><option>Horizontal</option><option>Fibonacci</option><option>Extension</option><option>Zone</option><option>Measure</option><option>Risk / reward</option><option>Note</option><option>Freehand</option><option>Stop</option><option>Target</option></select>
+<input type=color id=ink value="#f6c56a" title="Line color"><button id=undo title="Undo">↶</button><button id=redo title="Redo">↷</button>
+<button id=alertHere>＋ Alert</button><button id=logTrade>+ Trade</button><button id=entry>Buy-in</button><button id=compare>Compare</button><button id=expand>Expand</button></div><small id=hint></small>
+<div id=ohlc></div>
+<div id=priceGrid><canvas tabindex=0 id=plot aria-label="Interactive candlesticks. Arrow keys select sessions."></canvas><div id=chartTiles hidden></div></div>
+<div class=line><small>Hover to inspect · Scroll to zoom · Last candle may be partial</small><button id=home>Latest →</button></div>
+<div id=chartEvents hidden></div>
+<details id=minuteStudy><summary>Session VWAP &amp; volume profile</summary><div id=minuteBody></div></details>
+<div id=stats></div>
+</main>
+<aside id=stories><div id=grip role=separator aria-label="Resize side panel" tabindex=0></div><div id=tabs><button id=tabNews>Headlines</button><button id=tabChat>Ask Grace</button><button id=tabResearch>Research</button></div><div id=newsView><div class=line><h2>Headlines</h2><button id=digest>✦ Summarize</button></div>
+<small id=source></small><article hidden id=brief></article><div id=news></div></div><div id=reports hidden><h2 id=reportTitle></h2><button id=deep class=main>Analyze filings</button><p>Fetches SEC statements and selected filing passages, then runs Grace locally. Uses your saved SEC contact.</p><div id=checks></div><div id=reportsBody></div></div></aside>
+</div>
+<dialog id=watchDialog aria-labelledby=watchTitle><form id=watchForm>
+<div class=line><h2 id=watchTitle></h2><button type=button id=watchCancel aria-label="Close">✕</button></div>
+<small>Select one or more lists. Uncheck to remove.</small>
+<div id=watchChoices></div>
+<label>Create a list and add this symbol<input id=watchNew maxlength=48 placeholder="e.g. Disclosure finds" autocomplete=off></label>
+<small role=alert id=watchError></small>
+<div class=line><button type=button id=watchQuick></button><button class=main>Save lists</button></div>
+</form></dialog>
+<dialog id=decisionDialog aria-labelledby=decisionTitle><form id=decisionForm>
+<div class=line><h2 id=decisionTitle></h2><button type=button id=decisionCancel aria-label="Close">✕</button></div>
+<small id=decisionPrice></small>
+<label>Expectation<select id=direction><option value=note>Decision only</option><option value=up>Price rises</option><option value=down>Price falls</option></select></label>
+<label>Review in<select id=horizon><option value=7>1 week</option><option value=30 selected>30 days</option><option value=90>90 days</option><option value=365>1 year</option></select></label>
+<label>My reasoning<textarea id=reason required maxlength=400 placeholder="What do I expect and why?"></textarea></label>
+<label>What would change my mind?<textarea id=invalidate maxlength=260 placeholder="Evidence that would weaken this idea"></textarea></label>
+<button class=main>Save to memory</button></form></dialog>
+<section id=videos>
+<div class=line><div><small>GRACE &nbsp; / &nbsp; SOURCE RESEARCH</small><h2>Research intelligence</h2></div><button id=videoCurrent>Use current chart</button></div>
+<details id=companyLinks><summary>Company relationships <span id=linksBadge></span></summary>
+<div class=videoTools><input id=linksTicker placeholder=Ticker aria-label="Company relationships ticker" maxlength=13 list=alertSymbols>
+<button id=linksCurrent>Use chart</button><button id=linksRead>Check saved sources</button><button class=main id=linksRefresh>Refresh 10-K</button></div>
+<small>Refresh sends the selected company request to the SEC using your saved contact. Other sources stay local. Name matches and nearby wording are leads. Verify the identity, direction and current terms in the source.</small>
+<p id=linksStatus role=status></p>
+<div class=videoTools><select id=linksRole aria-label="Relationship type"><option value="">All leads</option><option>Supplier</option><option>Customer</option><option>Competitor</option><option>Partner</option><option>Agreement</option><option>Unclear</option><option>Indirect</option></select>
+<input type=search id=linksFilter placeholder="Filter name, ticker or text" aria-label="Filter relationship results"><label><input type=checkbox id=linksNamed> Named only</label></div>
+<div id=linksResults></div></details>
+<div class=videoGrid>
+<div><div id=sourceModes class=videoTools><button id=podMode aria-pressed=true>Podcasts &amp; interviews</button><button id=ytMode aria-pressed=false>YouTube</button></div>
+<div class=videoTools><input id=videoTicker maxlength=13 list=alertSymbols placeholder=Ticker aria-label="Research ticker">
+<select id=podKind aria-label="Search type"><option value=episodes>Episodes</option><option value=interviews>Interviews</option><option value=shows>Shows</option></select><select hidden id=videoAngle aria-label="Research focus"><option value=business>Business &amp; earnings</option><option value=rivals>Competitors</option><option value=suppliers>Supply chain</option><option value=industry>Industry outlook</option><option value=deals>Deals</option></select></div>
+<div id=podPane>
+<div class=videoTools><input type=search id=podTerms maxlength=130 placeholder="Company, guest or topic, or leave blank for ticker" aria-label="Podcast search"><button class=main id=podFind>Search</button></div>
+<small>Apple Podcasts US search sends the typed query or the company for your ticker. Open a show feed to check for publisher transcripts.</small>
+<div class=videoTools><input type=url id=podURL placeholder="Public https:// RSS feed" aria-label="Public RSS address"><button id=podLoad>Open RSS</button></div>
+<div class=videoTools><select id=podList aria-label="Followed shows"><option value="">Followed shows</option></select><button id=podRefresh>Refresh</button><button id=podDrop>Unfollow</button></div>
+<label><input id=podAuto type=checkbox> Refresh followed shows during Auto research</label>
+<small>One feed per scan, up to once every six hours per show. Only episode listings are refreshed. Use public feeds without private access tokens.</small>
+<p role=status id=podStatus></p>
+<div class=videoTools><input id=podFilter type=search placeholder="Filter these results" aria-label="Filter results"><label><input type=checkbox id=podOnly> Transcript linked</label></div>
+<div id=podResults></div></div>
+<div id=ytPane hidden><input id=videoTerms maxlength=100 placeholder="Optional company, executive, supplier or topic" aria-label="Search terms">
+<div class=videoTools><button class=main id=videoSearch>Find videos</button><a id=videoDirect target=_blank rel=noreferrer>Search YouTube ↗</a></div>
+<small>Search sends the company and search terms to Google News. Results are title matches, not verified sources. For popularity, open YouTube and sort by view count.</small>
+<label><input id=videoAuto type=checkbox> Discover videos while Auto research runs</label>
+<small>Checks one tracked symbol per scan, at most once per symbol every six hours. Uses company names and rotating research topics only.</small>
+<p id=videoStatus role=status></p><div id=videoResults></div></div></div>
+<div><h3>Study a source</h3>
+<div class=videoTools><input id=videoTitle placeholder="Title or interview" maxlength=240 aria-label="Video title"><input id=videoDate type=date aria-label="Publication date"></div>
+<input id=videoURL type=url placeholder="Episode or YouTube URL (optional)" aria-label="Source URL">
+<small>Use a published transcript on the left or paste permitted text. For YouTube, expand the description and select Show transcript. Paste permitted text with timestamps, or import your own English audio or captions.</small>
+<div class=videoTools><input id=mediaPublisher placeholder="Publisher or speaker" maxlength=120 aria-label="Publisher or speaker"><select id=mediaRole aria-label="Source type"><option>Unknown source</option><option>Company presentation</option><option>Interview</option><option>Independent reporting</option><option>Commentary</option><option>Sponsored content</option></select></div>
+<details id=mediaStudio><summary>Local video &amp; slide reader</summary>
+<small>Choose a video or slide you have permission to study. No video downloads. Files stay local. For YouTube use permitted captions or a local copy.</small>
+<input id=mediaFile type=file accept="video/mp4,video/webm,.mp4,.webm,.m4v,image/png,image/jpeg,image/webp">
+<video id=mediaPlayer controls hidden preload=metadata></video>
+<div class=videoTools id=mediaButtons hidden><button id=mediaHear>Transcribe speech</button><button id=mediaCapture>Read current frame</button><label>Frames <select id=mediaCount><option>3</option><option selected>6</option><option>10</option></select></label><button id=mediaSample>Sample slides</button><button id=mediaClose>Release video</button></div>
+<small id=mediaInfo>Windows English OCR reads visible text. Check numbers and units before analysis. Sampling may miss brief slides. Speech supports browser-decodable tracks up to 75 MB and one hour.</small>
+<div id=mediaSlides></div></details>
+<label>Transcript, captions or audio<input type=file id=videoFile accept=".txt,.vtt,.srt,.wav,.mp3,.m4a,.ogg,.webm,audio/*"></label>
+<textarea id=videoText rows=7 maxlength=120000 placeholder="Paste or import a transcript here…" aria-label="Transcript"></textarea>
+<div class=videoTools><button class=main id=videoRun>Analyze locally</button><button id=mediaCheck>Check sources</button><button id=videoCancel disabled>Stop</button><button id=videoClear>Clear source</button></div>
+<small>English speech · up to 60 minutes and 75 MB. Audio stays in memory. Only saved reports retain findings and cited excerpts. Stop finishes the current chunk.</small>
+<p id=videoProgress role=status></p></div></div>
+<div id=videoOutput></div>
+<div class=line><h3>Saved research</h3><label><input type=checkbox id=videoAll> All symbols</label></div>
+<div id=videoLibrary></div></section>
+
+<section id=disclosures>
+<div class=line><h2>Public disclosures</h2><div id=dTabs></div><button class=main id=dRefresh>Refresh</button></div>
+<p id=dNotice role=status></p>
+<div id=dCredit>Congressional records adapted from <a href="https://www.capitolstockwatch.com/" target=_blank rel=noreferrer>Capitol Stock Watch</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target=_blank rel=noreferrer>CC BY 4.0</a> · Personal research only</div>
+<div id=dReports></div>
+<form id=dFilters>
+<label>Filer or owner<input type=search id=dName placeholder="Name or chamber"></label>
+<label>Asset<input type=search id=dAsset placeholder="Ticker or company"></label>
+<label id=dTrade>Activity<select id=dSide><option value="">All activity</option><option>Buy</option><option>Sell</option><option>Other</option></select></label>
+<label title="Uses the lower bound for ranges. Unknown amounts are excluded when a minimum is set.">Minimum USD<input id=dMin type=number min=0 placeholder="Any"></label>
+<label>Date basis<select id=dBasis><option value=filed>Filed</option><option value=date>Traded</option></select></label>
+<label>From<input type=date id=dFrom></label><label>Through<input type=date id=dTo></label>
+<label>Sort<select id=dSort><option title="Buys of at least $100,000 filed within 30 days of the newest loaded filing first, then other buys">Large recent buys</option><option>Newest filed</option><option>Largest amount</option><option>Latest activity</option></select></label>
+<label id=dList><input type=checkbox id=dWatch> My watchlist</label><button type=reset>Reset</button>
+</form>
+<div class=line><b id=dCount></b><span id=dOverlap></span></div>
+<div id=dGrid><table><thead><tr><th>Asset</th><th>Filer / ownership</th><th>Activity</th><th>Reported range or value</th><th id=dDate>Traded</th><th>Filed / delay</th><th>Research</th></tr></thead><tbody id=dBody></tbody></table></div>
+<button id=dMore>Show more</button>
+<p>Reports can arrive weeks or months later. Ownership and prices may have changed. A filing alone cannot establish intent or predict returns.</p>
+</section>
+<section id=alerts>
+<div class=line><div><small>GRACE &nbsp; / &nbsp; MONITORING</small><h2>Alerts &amp; briefing</h2></div>
+<div><button id=toggleResearch>Pause</button> <button id=scanNow>Scan now</button> <button id=briefNow class=main>Refresh briefing</button></div></div>
+<p id=scanState role=status></p><p role=alert id=alertError></p>
+<div class=line><h3 id=briefTitle>Morning briefing</h3><div><button id=foldBrief aria-expanded=true>Collapse report</button> <button id=jumpInbox>Go to inbox</button></div></div>
+<details id=catchPanel><summary>What did I miss? &nbsp; / &nbsp; Thesis reviews</summary>
+<div class=catchBar><select id=catchDays aria-label="Calendar days"><option value=1>Today</option><option value=7 selected>Last 7 days</option><option value=30>Last 30 days</option></select>
+<select id=catchScope aria-label="Review coverage"><option value=all>All tracked</option><option value=held>My holdings</option><option value=notes>Saved theses</option></select>
+<button id=catchRead>Read summary</button><button id=catchStop>Stop voice</button><button id=catchAsk>Ask Grace</button></div>
+<div id=catchReport></div></details>
+<div id=briefLines></div>
+<div id=alertColumns><div>
+<div class=line><h3>Inbox</h3><div><label><input type=checkbox id=onlyUnread> Unread</label> <button id=readAll>Mark all read</button></div></div>
+<div id=alertFeed></div></div>
+<div><h3>Price &amp; indicator rules</h3>
+<form id=alertForm>
+<label>Symbol<input id=alertTicker required maxlength=13 pattern="[A-Za-z][A-Za-z0-9-]{0,12}" placeholder="MP or BTC-USD" list=alertSymbols></label><datalist id=alertSymbols></datalist>
+<label>Metric<select id=alertMetric></select></label>
+<label id=fibRow hidden>Saved level<select id=fibLevel></select></label>
+<label>Trigger<select id=alertSide><option value=above>At or above</option><option value=below>At or below</option></select></label>
+<label>Threshold<input id=alertValue type=number required step=any></label>
+<button class=main id=saveAlert>Add rule</button><button type=button hidden id=cancelAlert>Cancel edit</button>
+</form>
+<small id=ruleGuide></small><div id=ruleList></div>
+<details open><summary>Monitoring preferences</summary>
+<form id=alertSettings>
+<label>Scan interval<select id=alertInterval><option value=5>5 minutes</option><option value=15>15 minutes</option><option value=30>30 minutes</option><option value=60>Hourly</option></select></label>
+<label>Daily briefing<input type=time required id=morning></label>
+<label>Quiet from<input type=time required id=quietFrom></label><label>Until<input type=time required id=quietTo></label>
+<div id=alertChecks></div><small>Pattern alerts prioritize confirmed golden and death crosses or two supporting categories on one completed bar. Optional minute scans check the latest completed bar of the selected tracked stock at the normal research interval. Signals between scans can be missed.</small>
+<label>Volume multiple<input id=vol type=number min=0.1 max=100 step=0.1 required></label><label>Daily move %<input id=move type=number min=0.1 max=1000 step=0.1 required></label>
+<label>Position weight %<input id=weight type=number min=1 max=100 required></label><label>Loss vs cost %<input id=loss type=number min=1 max=100 required></label>
+<label>Earnings lead days<input id=lead type=number min=0 max=90 required></label>
+<button class=main>Save preferences</button></form>
+<p>Times use this PC’s local clock. Quiet hours silence desktop banners. The inbox still updates. Matching start and end times disable quiet hours.</p></details>
+<div class=line><button id=allowNotify>Enable desktop alerts</button><button id=tryNotify>Test banner</button></div><p id=notifyStatus></p>
+</div></div>
+<details><summary>What Grace monitors</summary><p>Auto research checks the current list, open holdings and enabled rules while Grace is open. Each scan also checks one recent chart for older prices. With SEC filings enabled, it refreshes one company’s facts at a time using your saved contact, prioritizing holdings, the current list and then recent charts. Data can be delayed. Sleeping tabs, a sleeping PC or unavailable feeds can delay or skip scans. Crypto daily bars use UTC. Rules use the latest available Yahoo daily bar, including a partial session. Intraday crossings between scans can be missed. Rules trigger on the first matching scan, then reset after a nonmatching scan. Saved Fibonacci levels are fixed prices.</p>
+<p>News searches can include unrelated companies. Verify deal headlines with the publisher. Earnings dates are estimates. SEC alerts cover recent periodic and current reports, selected merger and tender forms and amendments from the last 72 hours. Portfolio flags use the ledger’s latest available prices, including fees in average cost. Sector and portfolio totals are in Portfolio. The inbox keeps the latest 300 alerts.</p></details>
+</section>
+<section id=options>
+<div class=line><div><small class=paperTag>LONG CALLS &amp; PUTS  /  USD</small><h2>Options lab</h2></div>
+<div class=line><button id=optDemo>Practice</button><button id=optRestore>Open saved</button><button id=optSave>Save snapshot</button><button id=optExport>CSV</button><button class=main id=optNew>Add quotes</button></div></div>
+<div id=optStatus role=status></div>
+<details id=optImport><summary>Enter a contract or import an options chain</summary>
+<p>Use one stock and one quote time per snapshot. Standard 100-share US equity contracts only. No adjusted contracts, indexes or spreads. Enter dollar quotes per share and IV in percent.</p>
+<form id=optForm>
+<div class=line><label>Ticker<input id=optTicker required maxlength=6 pattern="[A-Za-z]{1,6}"></label><label>Stock price<input id=optSpot type=number step=any min=.0001 required></label><label>Quote time · Eastern<input id=optTime type=datetime-local required></label><button type=button id=optChart>Use chart price</button><small id=optOrigin></small></div>
+<div class=line><label>Expiration<input id=optDate type=date required></label><label>Side<select id=optType><option>Call</option><option>Put</option></select></label><label>Strike<input id=optStrike type=number min=.001 step=any required></label><label>Bid<input id=optBid type=number min=0 step=any required></label><label>Ask<input id=optAsk type=number min=.001 step=any required></label><label>IV %<input id=optVolatility type=number min=.01 max=1000 step=any></label><label>Volume<input id=optVolume type=number min=0></label><label>Open interest<input id=optOI type=number min=0></label><button class=main>Load contract</button></div>
+</form>
+<small>Matching symbol, price and timestamp add or replace a strike. Other entries start a new working snapshot. Save your current snapshot first to keep it.</small>
+<details><summary>Paste rows or open CSV / TSV</summary>
+<p>Use the ticker, stock price and time above. Include the header. Blank IV, volume and open interest are allowed. For two-sided tables use strike, expiration, callBid, callAsk, putBid, putAsk and optional callIV, putIV, callVolume, putVolume, callOI, putOI.</p>
+<textarea id=optRows rows=5 spellcheck=false aria-label="Contracts to import" placeholder="expiration,type,strike,bid,ask,iv,volume,oi"></textarea>
+<div class=line><input id=optFile type=file accept=".csv,.tsv,.txt"><button id=optTemplate>Template</button><button id=optParse class=main>Load table</button></div><small>Replaces the working snapshot. Check the imported rows against your source. Files stay on this computer.</small></details>
+<p id=optError role=alert></p></details>
+<div id=optHead class=line><div><h3 id=optName></h3><small id=optStamp></small></div><div class=line>
+<label>Days left<select id=optBucket><option value=all>All expirations</option><option value=0>0DTE</option><option value=1>1–7 days</option><option value=8>8–30 days</option><option value=31>31–60 days</option><option value=61>61–90 days</option></select></label>
+<label>Expiration<select id=optExpiry></select></label><label>Max debit $<input id=optLimit type=number min=0 placeholder="Any"></label></div></div>
+<div id=optGrid><div><div id=optChain></div><small>Bid / ask per share · Vol = traded contracts · OI = open contracts. Select an ask to model buying. Filters use the snapshot time and one contract.</small></div>
+<div id=optModel>
+<div class=line><h3 id=optContract></h3><button id=optChat>Ask Grace</button></div>
+<div id=optQuote></div>
+<div class=optFields><label>Entry premium $<input id=optEntry type=number step=.01 min=.0001></label><label>Contracts<input id=optQty type=number min=1 max=1000 value=1></label><label>Account $<input id=optAccount type=number min=1 value=15000></label></div>
+<div class=optFields id=optAdjust><input id=optPremiumSlide aria-label="Simulate entry premium" type=range step=any min=.0001><input id=optQtySlide aria-label="Simulate number of contracts" type=range min=1 max=10 step=1></div>
+<div id=optStats></div>
+<div id=optWarnings></div><div id=optGreeks></div><small id=optExplain></small>
+</div></div>
+<div id=optSim>
+<div class=line><h3>Profit &amp; loss simulator</h3><div class=line><label><input type=checkbox id=optFull> Full price range</label><button id=optReset>Reset scenario</button></div></div>
+<div class=optSliders><label>Stock price <output id=optSLabel></output><input id=optS type=range min=0 step=any></label><label>Time remaining <output id=optTLabel></output><input id=optT type=range min=0 step=any></label><label>Scenario volatility <output id=optVLabel></output><input id=optV type=range min=1 max=300 step=.5></label></div>
+<div class=line><div id=optPL></div><div class=line><label>Annual rate %<input id=optR type=number step=.1 min=-5 max=50 value=4></label><label>Dividend yield %<input id=optQ type=number step=.1 min=0 max=100 value=0></label></div></div>
+<canvas id=optPlot aria-label="Profit or loss for the chosen price at expiration and in the modeled scenario"></canvas>
+<small>Move over the plot or use the stock price slider. Green = expiration payoff less debit. Blue = modeled earlier exit. Excludes trading fees, taxes and slippage.</small>
+</div>
+<details><summary>Pricing model, expiration and exercise risks</summary>
+<p>Practice quotes are invented. Imported quotes are snapshots, never live. Time runs from the supplied timestamp to 4 p.m. Eastern on expiration using calendar minutes. Check actual trading hours, holidays, broker cutoffs and contract terms. A same-day option can lose its entire premium within minutes.</p>
+<p>The blue curve and Greeks use European Black–Scholes with continuous yield, constant volatility and user-set rates. Standard US stock options allow early exercise. Model values can differ from tradable prices, especially around dividends or near expiration. Volatility assumptions are editable. Breakeven applies only at expiration.</p>
+<p>Long calls can require buying 100 shares per contract. Exercising a put can sell shares or create a short position. The premium limits the loss on the purchased option itself. Positions resulting from exercise have separate risks. Grace does not send orders.</p>
+<a href="https://www.optionseducation.org/advancedconcepts/understanding-options-greeks" target=_blank rel=noopener>Options Industry Council · Greeks ↗</a></details>
+</section>
+<section id=paper>
+<div class=line><div><small class=paperTag>SIMULATION  /  USD</small><h2>Grace’s paper account</h2></div><div class=line><button id=pPause>Pause</button><button id=pScan class=main>Run scan</button><button id=pAsk>Ask Grace</button></div></div>
+<p id=pState role=status></p><div id=pStats></div>
+<div class=pSplit><div><div class=line><h3>Performance</h3><small>Starting capital $15,000</small></div>
+<div id=pLegend></div><canvas id=pChart aria-label="Simulated equity and benchmark values by date"></canvas><small id=pHover></small></div>
+<div><h3>Latest screen</h3><div id=pRanks></div><details><summary>Rules &amp; data coverage</summary><p id=pRules></p><p id=pIssues></p>
+<p>Yahoo daily prices may lag. Only US-listed USD stocks and ETFs with recent quotes qualify. Fills require a later observation during regular hours, quotes within 20 minutes, at least $1M session turnover and order size at most 0.1% of volume. Orders expire after five days. A gap above the entry budget cancels the order. Exits can exceed the intended loss.</p>
+<p>SPY and QQQ track the S&amp;P 500 and Nasdaq-100 respectively. Both start with the same $15,000 at the first aligned observation. Price returns exclude dividends, interest and taxes. Check for splits. Drawdown uses observed values only. Simulation never connects to a broker.</p></details></div></div>
+<div id=pTrials>
+<div class=line><div><small class=paperTag>FORWARD TEST  /  SIMULATION ONLY</small><h3>Strategy comparison</h3></div>
+<div class=line><button id=pLock>Lock strategy</button><button id=pBaseline hidden>Restore Trend &amp; lock</button><button id=pCompareAsk>Ask Grace</button></div></div>
+<p id=pTrialState></p><div id=pTrialRows></div>
+<p id=pTrialStatus></p>
+<details><summary>How Grace switches strategies &amp; version history</summary>
+<p>Each trial starts with its own $15,000 on the first shared market scan. Only the RSI entry range differs. All use the same quotes, costs, five-position limit, 18% entry cap and exit rules. Results start here, separate from earlier paper performance and historical replay.</p>
+<p>Automatic changes require 30 observed sessions since launch or the last change and 10 closed trades each in the active and winning trials. The challenger must lead by at least 2 percentage points since launch, with maximum observed drawdown no higher than the active trial and at most 10%. These are experimental rules. Short samples can be misleading.</p>
+<p>Changes affect future paper entries only. Existing orders keep their original entry checks. Locking keeps trials running. Pausing the simulation stops all three.</p>
+<div id=pChanges></div></details></div>
+<div id=pTabs></div><div id=pRows></div>
+<details id=pLab><summary>Backtest a stock · separate from the paper account</summary>
+<form id=pReplay><input id=pSymbol placeholder="Ticker" aria-label="Backtest ticker" required maxlength=13><button>Compare rules</button></form>
+<p>Uses the saved chart with 200 warm-up sessions. Each window starts with $15,000, one position up to 18%, daily signals and next-session open fills with costs. This tests entry and exit rules on one stock, without live ranking or quote checks. The later window tests a stricter RSI ceiling on separate dates. No rule changes are automatic.</p><div id=pResult></div></details>
+<details><summary>Options replay · one long contract</summary>
+<p>Use two timestamped quotes for the same standard 100-share contract in USD. Times are local. This isolated calculation buys at the first ask and sells at the later bid, plus $1 per side. Maximum premium plus entry fee is $300. No exercise, leverage or automatic options orders.</p>
+<form id=pOption><label>Underlying<input name=ticker required pattern="[A-Za-z]{1,6}"></label><label>Type<select name=type><option>Call</option><option>Put</option></select></label><label>Strike<input name=strike required type=number min=.01 step=.01></label><label>Expiration<input name=expiry required type=date></label><div id=pQuotes></div><button>Replay contract</button></form><p role=status id=pOptionResult></p></details>
+</section>
+<section id=portfolio>
+<div class=line><div><small>MANUAL LEDGER &nbsp; / &nbsp; USD</small><h2>Portfolio</h2></div><div><button id=reviewBook>Ask Grace</button> <button id=priceBook>Refresh prices</button> <button id=addBook class=main>+ Add entry</button></div></div>
+<p id=bookStatus role=status>Reading your local ledger…</p>
+<div id=bookStats></div>
+<div id=bookGrid>
+<div><div class=line><h3>Profit over time</h3><small id=legend>Grace · SPY · QQQ</small></div>
+<canvas id=returnsChart aria-label="Cumulative portfolio and benchmark profit in dollars"></canvas>
+<small id=bookHover></small></div>
+<div><h3>Allocation</h3><div id=sectors></div><p id=concentration></p></div>
+</div>
+<div class=line><h3>Holdings</h3><label><input type=checkbox id=closed> Include closed positions</label></div>
+<div class=scrollBook><table><thead><tr><th>Asset</th><th>Units</th><th>Avg. cost</th><th>Price</th><th>Bar date</th><th>Value</th><th>Weight</th><th>Unrealized</th><th>Realized</th><th>Dividends</th></tr></thead><tbody id=positions></tbody></table></div>
+<div class=line><h3>Transactions &amp; journal</h3><div><input type=search id=filterBook placeholder="Filter ticker or notes" aria-label="Filter journal"> <button id=exportBook>Export CSV</button></div></div>
+<div id=bookRows></div>
+<details><summary>How Grace calculates performance and stores data</summary>
+<p>Each purchase spends available cash first. The remainder counts as a new contribution. Sale proceeds and cash dividends stay in the account. Fees increase purchase cost or reduce proceeds. Realized gains use weighted-average cost for tracking. Enter historical trades in today's split-adjusted units. For reinvested dividends add a Dividend then a Buy. Same-day entries use creation order.</p>
+<p>Charts show cumulative USD profit after contributions. Each benchmark invests the same contributions at the next available adjusted daily close, using Yahoo Finance data for SPY and QQQ. Dividends in your portfolio are counted only when recorded. Missing dates use the last available price. Older history can be incomplete beyond ten years. Daily bars can be in progress. Crypto uses UTC. Sector data comes from Nasdaq. Funds are grouped without looking through to their holdings.</p>
+<p>Stored in private/Grace.sqlite with local backups. Prices are cached separately. Refresh sends ticker symbols to public market feeds. Amounts and journal entries stay local. This ledger does not connect to a broker or place trades.</p>
+</details>
+</section>
+<dialog id=bookDialog><form id=bookForm>
+<div class=line><h2 id=bookTitle>Add entry</h2><button type=button id=cancelBook>Close</button></div>
+<label>Type<select id=bookType><option>Buy</option><option>Sell</option><option>Dividend</option><option>Note</option></select></label>
+<label>Symbol<input id=bookSymbol required maxlength=13 placeholder="AAPL, BTC-USD, ETH-USD" list=assetList></label>
+<datalist id=assetList></datalist>
+<small class=full>Use BTC-USD for Bitcoin and ETH-USD for Ethereum. BTC and ETH alone can identify funds.</small><div><button type=button id=pickBTC>Bitcoin</button> <button type=button id=pickETH>Ethereum</button></div>
+<label>Date<input id=bookDate required type=date></label>
+<label id=qtyLine>Shares or coins<input id=bookQty type=number min=0.00000001 step=0.00000001 required></label>
+<label id=priceLine><span id=priceLabel>Unit price · USD</span><input id=bookPrice type=number step=any min=0.00000001 required></label>
+<label id=feeLine>Fee · USD<input id=bookFee type=number step=any min=0 value=0></label>
+<label class=full>Journal<textarea id=bookNote maxlength=1600 placeholder="Why this decision? What would change your view?"></textarea></label>
+<p class=full id=bookError role=alert></p><button class="main full" id=saveBook>Save to ledger</button>
+</form></dialog>
+
+<section id=signals><div class=line><h2>Grace’s research log</h2><small id=lastRun></small></div><div id=updates></div></section>
+<div id=below><section id=ideas><div class=line><h2>Discover</h2><select id=rank aria-label="Discovery sorting"><option value=signals>Bullish signals · most first</option><option value=trend>Above 50-day average</option><option value=ratio>Relative volume</option><option value=day>Day gain</option></select></div>
+<select id=stylePick aria-label="Opportunity category"><option>All candidates</option><option>Established</option><option>Aggressive</option><option>Turnaround</option></select><small id=rule></small><p id=universe></p><div id=rankInfo><div class=line><small id=rankStatus></small><button id=rescore>Rescan signals</button></div><details><summary>How ranking works</summary><p>One vote per check on completed daily bars. More bullish checks rank first, then fewer bearish and fewer missing. Price above SMA 50 above SMA 200 favors an uptrend. RSI 50 to below 70 is positive, below 40 negative. Recent divergence takes precedence. MACD compares with its signal, volume needs 1.5× on a rising or falling close, and relative strength compares 20 sessions against SPY. Candles and RSI use the latest directional match in three bars. Fibonacci uses a fixed 60-day swing and the nearest tested level with a clear reaction. A breakout closes beyond the prior 20-session range. Bollinger Bands (20 bars, ±2 standard deviations) count a directional move outside the bands on 1.5× volume, a rejection confirmed past the prior high or low, or a cross in the direction of the middle band slope. A touch alone is neutral. History reconstructs up to ten completed bars using the available prices. Signal age counts consecutive bars with the same direction. Signals can overlap and counts are not probabilities. Day change is from the screener and may be newer.</p></details></div><div id=picks></div></section>
+<section id=calendar><h2>Earnings calendar</h2><p>Nasdaq estimates · Dates may change · EPS forecasts in USD</p>
+<form id=dayForm><input id=day type=date required aria-label="Earnings date"><button>Look up on Nasdaq</button><button type=button id=returnList>Watchlist</button></form><small id=calendarTitle>Watchlist</small>
+<div id=events></div></section></div>
+<div id=signalHint hidden role=tooltip></div><div id=tip role=tooltip hidden></div>
+<section id=manage>
+<div class=line><h2 id=listTitle>Watchlists</h2><div><select id=lists aria-label="Saved watchlists"></select> <button id=renameList>Rename</button> <button id=create>+ New list</button></div></div>
+<form id=scan><input class=grow id=tickers aria-label=Tickers placeholder="AAPL MSFT BTC-USD ETH-USD" required><button class=main>Save &amp; scan locally</button></form>
+<form id=refresh><button>Download watchlist filings</button><small>Uses your locally saved business email only for SEC identification. Yahoo Finance and Nasdaq can supply missing annual figures.</small></form>
+<small id=statusline role=status></small><div id=errors role=alert></div>
+</section><section id=fund>
+<div id=finDesk>
+<div class=line><div><small>SEC FILINGS &nbsp; / &nbsp; FINANCIALS</small><h2 id=finName>Company financials</h2></div>
+<form id=finForm><input id=finTicker placeholder=Ticker list=alertSymbols maxlength=13 aria-label="Company ticker"><button>Open</button><button type=button id=finCurrent>Use chart</button><button type=button id=finDownload title="Refresh SEC facts and annual filing with your saved contact. Online research also checks the market price.">Refresh SEC</button></form></div>
+<div id=finStatus role=status></div>
+<details id=finHealth hidden><summary id=finCount></summary><p id=finGaps></p><a id=finSource target=_blank rel=noopener>SEC Company Facts ↗</a></details>
+<details id=dcfDesk hidden>
+<summary>Intrinsic valuation · DCF scenarios &amp; implied growth</summary>
+<div id=dcfFacts class=line></div><div id=dcfTrace class=finDetail hidden></div>
+<div class=dcfFields>
+<label>Starting FCF / share ($)<input id=dcfCash type=number step=any placeholder="Use reported"></label>
+<label>Reference price ($)<input id=dcfPrice type=number step=any placeholder="Use quote"></label>
+<label>Forecast<select id=dcfYears><option value=5>5 years</option><option value=10>10 years</option></select></label>
+<label>Required return (%)<input id=dcfRate type=number min=1 max=50 step=any></label>
+<label>Terminal growth (%)<input id=dcfTerminal type=number min=-5 max=6 step=any></label>
+<label>Safety margin (%)<input id=dcfBuffer type=number min=0 max=90 step=any></label>
+</div>
+<div class=dcfFields id=dcfCases>
+<label>Bear · annual growth (%)<input id=dcfBear type=number min=-80 max=100 step=any></label>
+<label>Base · annual growth (%)<input id=dcfBase type=number min=-80 max=100 step=any></label>
+<label>Bull · annual growth (%)<input id=dcfBull type=number min=-80 max=100 step=any></label>
+</div>
+<div class=line><div><button id=dcfSave>Save assumptions</button> <button id=dcfReset>Reset</button> <small id=dcfSaved></small></div><button id=dcfAsk>Ask Grace to challenge this</button></div>
+<p id=dcfNotice role=status></p><div id=dcfResults></div>
+<details><summary>Method, assumptions and limitations</summary>
+<p>Grace divides operating cash flow less capital spending by period-end common shares. This approximates cash available to equity holders assuming zero net borrowing and a constant share count. There is no separate cash or debt adjustment. Check dilution, financing needs and unusual investment cycles. This model can be unsuitable for banks and insurers.</p>
+<p>Each year’s cash flow grows at the scenario rate and is discounted at the required equity return. Terminal value equals the last forecast cash flow × (1 + terminal growth) ÷ (required return − terminal growth), discounted back to today. The model assumes end-of-year payments. Small changes to the return or terminal growth can materially change the estimate.</p>
+<p>Gap to value = value ÷ reference price − 1. Margin of safety = 1 − price ÷ value. When price exceeds value, the premium is price ÷ value − 1. The buffered price uses the chosen safety margin. Reverse DCF solves for constant growth holding the other assumptions fixed. Defaults are illustrations, not company forecasts. Saved assumptions include the rates and horizon only. Cash and price overrides clear on reopening.</p>
+<a href="https://pages.stern.nyu.edu/adamodar/pdfiles/eqnotes/dcfval.pdf" target=_blank rel=noopener>NYU Stern · discounted cash flow methods ↗</a>
+</details></details>
+<details id=qualityDesk hidden>
+<summary id=qualityTitle>Earnings quality</summary>
+<div class=line><div id=qualityYears></div><button id=qualityAsk>Ask Grace about quality</button></div>
+<div id=qualityContent></div>
+</details>
+<details id=peerDesk hidden>
+<summary>Competitors · industry benchmarks &amp; historical valuations</summary>
+<form id=peerForm><label>Compare with <input id=peerTickers size=36 maxlength=100 placeholder="Up to six tickers" autocomplete=off></label>
+<button>Compare saved</button><button type=button class=main id=peerRefresh>Refresh group</button><button type=button id=peerReset>Suggestions</button></form>
+<small id=peerHelp></small><p id=peerStatus role=status></p><div id=peerResults></div>
+</details>
+<div id=finContent hidden>
+<div class=line><div id=finFrames><button data-period=annual>Annual</button><button data-period=quarter>Quarterly</button><button data-period=ttm>Trailing 12 months</button><label id=finAppend><input id=finLatest type=checkbox checked> Latest TTM</label></div>
+<div><select id=finRange aria-label="History"><option value=3>3 years</option><option selected value=5>5 years</option><option value=10>10 years</option><option value=0>Max</option></select> <button id=finGrid aria-pressed=false>Two columns</button> <button id=finAsk>Ask Grace</button></div></div>
+<p id=finRead></p><div id=finExtra></div><div id=finPlots></div>
+<div class=line><h3>Financial statements</h3><button id=finSheetCSV>Statement CSV</button></div><div id=finTrace aria-live=polite></div>
+<div class=line><div id=finTabs><button data-sheet=income>Income statement</button><button data-sheet=balance>Balance sheet</button><button data-sheet=flow>Cash flow</button></div>
+<select id=finUnit aria-label="Statement units"><option value=1000000>Millions</option><option value=1000000000>Billions</option><option value=1>Exact values</option></select></div>
+<div id=finTable></div><small>USD except percentages and shares. EPS is per share. Select a number for its filing or a row label to chart it. A dash means unavailable. Selected US GAAP line items only. Long-term debt includes its current portion when reported. Short-term borrowing and commercial paper are shown separately.</small>
+</div></div>
+<div class=line><h2>Annual fundamentals</h2><b id=count></b></div>
+<details><summary>Adjust score thresholds</summary><div id=filters></div><button id=reset>Reset defaults</button>
+<p>Each threshold met earns one sixth of 100, rounded at the end. Missing inputs or fiscal years ending over 15 months ago leave the score blank. Gross margin is for context. EPS growth needs positive prior EPS. Scores use unrounded values. Defaults are untested screening choices for nonfinancial companies. Scores exclude prices and valuation.</p></details>
+<div style="overflow:auto"><table><thead><tr><th>Company ↗</th><th>Score / 100</th><th>Sales YoY</th><th>3Y CAGR</th><th>EPS YoY</th><th>Operating</th><th>Net</th><th>FCF</th><th>Gross</th><th>Year end</th></tr></thead><tbody id=results></tbody></table></div>
+<p>The four figures before year end are margins. Hover a figure for its data source. FCF uses operating cash flow less purchases of property and equipment. * Estimated using purchases of productive assets. A dash means unavailable. Open a ticker to check SEC filings.</p>
+</section><section id=market>
+<div class=line><h2>Market activity</h2><div><label><input type=checkbox id=auto> Every minute</label> <button id=prices class=main>Get quotes</button></div></div>
+<p id=feed>Get quotes sends saved tickers to Nasdaq and Yahoo Finance. No login required. Prices may be delayed.</p>
+<div style="overflow:auto"><table><thead><tr><th>Ticker ↗</th><th>Last</th><th>Day</th><th>Share volume</th><th>Bid × size</th><th>Ask × size</th><th>Buy est.*</th><th>Sell est.*</th><th>Quote time / status</th></tr></thead><tbody id=quotes></tbody></table></div>
+<details><summary>Company details &amp; volume breakdown</summary>
+<div style="overflow:auto"><table><thead><tr><th>Yahoo ↗</th><th>Sector</th><th>Market cap</th><th>52-week range</th><th>Buy / sell pressure*</th><th>Unclassified</th><th>Last bar (ET)</th></tr></thead><tbody id=more></tbody></table></div>
+<p>Nasdaq supplies company details (cached 30 minutes), quotes and displayed bid/ask sizes in provider units. Yahoo supplies one-minute bars and fallback prices. Quotes refresh only while the tab is visible. A dash indicates missing data.</p></details>
+<small>* Pressure estimates in shares, not trade direction. Each Yahoo minute assigns (close − low) ÷ (high − low) of volume to buying and the rest to selling. Flat bars are unclassified. Bar coverage and timestamps can differ from total volume. Bid and ask sizes are resting orders. Check your broker before trading.</small>
+</section><section id=assistant><div class=line><button id=library>☰ History</button><button id=clear>＋ New chat</button></div>
+<div class=line><b id=threadName>New conversation</b><small id=chatState></small></div>
+<dialog id=historyModal><div class=line><h2>Conversations</h2><button id=closeHistory>Close</button></div>
+<form id=findThread><input class=grow id=queryThread type=search placeholder="Search titles, tickers and messages" aria-label="Search conversations"><button>Search</button></form>
+<div id=threadList></div><p id=libError role=alert></p>
+<details><summary>Import an older conversation</summary><p>Copy the visible chat from your old tab and paste it here. Grace saves it as one reference message.</p><textarea id=oldText maxlength=200000 aria-label="Old chat text"></textarea><button id=importThread>Import text</button></details></dialog>
+<small id=chartScope></small><div id=chatOptions><select aria-label="Local model" id=engine><option value=8b>8B · Fast</option><option value=14b>14B · Larger</option></select>
+<select id=mode><option>Analyst</option><option>Researcher</option><option>Devil’s advocate</option></select> <button id=challenge>Challenge my thesis</button></div>
+<div id=messages aria-live=polite></div>
+<form id=chat><input class=grow id=q aria-label="Message Grace" required maxlength=1800 placeholder="Ask about this chart…"><button class=main id=send>Send ↑</button><button type=button id=keep>Save last question to journal</button></form>
+</section><section id=memory>
+<div id=decisions><div class=line><h2>Predictions &amp; decision review</h2><div><button id=reviewAll>All symbols</button> <button class=main id=track>Record decision</button></div></div>
+<p>Reviews use the first available daily close on or after the review date once the UTC day has ended. Price changes exclude dividends and fees. Check splits and data gaps. These are research notes, separate from your portfolio.</p>
+<div id=forecastDesk>
+<div class=videoTools><b id=forecastName>Grace forecast</b><select id=forecastDays aria-label="Forecast horizon"><option value=7>7 days</option><option value=30 selected>30 days</option><option value=90>90 days</option><option value=365>1 year</option></select><button class=main id=forecastRun>Generate &amp; record</button><button id=forecastCheck>Check due reviews</button></div>
+<small>One local model call per ticker and horizon per UTC day. Grace uses the last completed close and technical indicators. Up means above +2%, down below −2%, sideways within ±2%. New paper buys separately test for any gain after 30 days from the raw quote, regardless of exit. No trades are placed here.</small>
+<p id=forecastStatus role=status></p><div id=forecastScores></div>
+<div class=videoTools><select id=forecastSource aria-label="Prediction source"><option value="">All sources</option><option value=model>Grace model</option><option value=paper>Paper strategy</option><option value=mine>My decisions</option></select>
+<select id=forecastFilter aria-label="Review status"><option value="">All outcomes</option><option value=pending>Pending</option><option value=due>Due for review</option><option value=Matched>Matched</option><option value=Missed>Missed</option></select><small id=forecastCount></small></div></div>
+<div id=outcomes></div><div id=lessonBox hidden><label>Proposed lesson · edit before saving<textarea id=lesson maxlength=500></textarea></label><button class=main id=approveLesson>Add to my preferences</button> <button id=discardLesson>Discard</button><small id=lessonStatus></small></div></div>
+<div class=line><h2>Local data &amp; backups</h2><small id=syncStatus role=status>Connecting…</small></div>
+<details id=secSettings><summary>SEC contact · <span id=secConfigured>Check setup</span></summary>
+<p>Grace includes this email in the request header when contacting the SEC. Saving it here stays local. It is excluded from database backups and source archives.</p>
+<form id=secSetup class=videoTools><label>Contact email <input type=email id=secEmail required maxlength=254 autocomplete=off></label><button>Save on this PC</button></form>
+<small id=secFeedback role=status></small></details>
+<p id=storageSummary></p><div class=backupBar><button id=makeCopy>Back up now</button><button id=downloadCopy>Export portable copy</button><button id=loadCopy>Import backup</button><input hidden id=importCopy type=file accept=".json"></div>
+<details><summary>Restore a local backup</summary><select id=copies aria-label="Backup date"></select> <button id=restoreCopy>Restore selected</button></details>
+<p id=backupState role=status></p>
+<p>Plaintext copies include conversations, preferences, saved research, notes, charts and transactions. They exclude models, public market caches and the SEC contact. Keep them private. Restoring replaces current data after taking a safety copy.</p>
+<details><summary>Local model comparison</summary><div id=bench></div></details><h2>Grace’s memory</h2><p>Your profile, selected company notes and recent research inform local replies. Chat history stays in SQLite across rescans and restarts. Grace recalls up to five relevant decisions plus a short excerpt from the current chat. Proposed lessons only enter your profile when you add them.</p>
+<div class=mem><label>Preferences and lessons<textarea id=profile maxlength=2400></textarea></label><label><span id=noteLabel>Company</span> · thesis, decisions and outcomes<textarea id=journal maxlength=2400></textarea></label></div>
+<div id=thesisTools><h3>Monitor this thesis</h3><div class=mem>
+<label>Possible support<input id=thesisFor maxlength=240 placeholder="contract award, raised guidance"></label>
+<label>Possible challenge<input id=thesisAgainst maxlength=240 placeholder="dilution, project delay, lowered guidance"></label></div>
+<label><input id=thesisOn type=checkbox> Include this symbol in research even outside my active list and flag matching headlines</label>
+<small>Use comma-separated words or phrases. Only the symbol goes to market feeds. Matches need verification. Monitoring runs while Auto research is on and Grace is open.</small>
+<button id=thesisReview>Review this thesis</button></div>
+<button id=remember>Save memory</button> <button id=forget>Clear research log</button> <small id=saved></small></section>
+<details><summary>Troubleshooting &amp; storage</summary><p>For AI errors, open Ollama or run Setup AI.cmd. Chat uses structured chart data, up to 20 saved drawings, the latest four headlines and up to ten companies, prioritizing the selected ticker. Grace requests model unloading after replies when she started with an unloaded model. For missing filings, use SEC ↓. If rate limited, wait 10 minutes. Restart Start MyAgent.cmd if the server disconnects. Keep the cache folder when updating. Keep the private folder during updates. Export a portable copy for storage on another drive.</p></details>
+<script>
+const $=id=>document.getElementById(id)
+function markdown(node,text){
+ node.replaceChildren()
+ for(const [i,line] of text.split(/\r?\n/).entries()){
+  if(i)node.append('\n')
+  const heading=line.match(/^#{1,6}\s+(.+)/)
+  const target=heading?document.createElement('strong'):node
+  if(heading)node.append(target)
+  const raw=(heading?heading[1]:line).replace(/^\s*[-*]\s+/,'• ')
+  for(const [j,part] of raw.split(/\*\*(.+?)\*\*/g).entries()){
+   if(j%2){const bold=document.createElement('strong');bold.textContent=part;target.append(bold)}
+   else target.append(part)
+  }
+ }
+}
+let quotes=[],epoch=0,pending=false
+function resetMarket(){
+ epoch++;quotes=[];pending=false;$('prices').disabled=false
+ $('auto').checked=false;$('quotes').replaceChildren();$('more').replaceChildren()
+ $('feed').textContent='Get quotes sends saved tickers to Nasdaq and Yahoo Finance. No login required. Prices may be delayed.'
+}
+const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—'
+const usd=n=>Number.isFinite(n)?'$'+fmt(n,2):'—'
+const et=t=>t?new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'—'
+function mismatch(r){
+ const bars=r.buyProxy+r.sellProxy+r.unclassified
+ return Number.isFinite(bars)&&r.shares>0&&Math.abs(bars/r.shares-1)>0.1
+}
+function chatQuote(r){
+ if(!mismatch(r))return r
+ const {buyProxy,sellProxy,unclassified,...rest}=r
+ return {...rest,warning:'Volume sources differ by over 10%. No pressure estimate available.'}
+}
+function renderMarket(){
+ $('quotes').replaceChildren();$('more').replaceChildren()
+ for(const r of quotes){
+  function row(id,url){
+   const tr=$(id).insertRow(),a=document.createElement('a')
+   a.textContent=r.ticker;a.href=url+r.ticker;a.target='_blank';a.rel='noopener noreferrer';tr.insertCell().append(a);return tr
+  }
+  const tr=row('quotes',isCoin(r.ticker)?'https://finance.yahoo.com/quote/':'https://www.nasdaq.com/market-activity/stocks/')
+  if(r.error){const c=tr.insertCell();c.colSpan=8;c.textContent=r.error;continue}
+  const side=(p,n)=>p>0?usd(p)+' × '+fmt(n):'—'
+  for(const v of [usd(r.price),Number.isFinite(r.changePct)?fmt(r.changePct,2)+'%':'—',fmt(r.shares),side(r.bid,r.bidSize),side(r.ask,r.askSize),mismatch(r)?'See below':fmt(r.buyProxy),mismatch(r)?'See below':fmt(r.sellProxy)]){
+   const cell=tr.insertCell();cell.textContent=v
+   if(v.endsWith('%'))cell.style.color=r.changePct<0?'#ffa592':'#67e1bc'
+  }
+  const c=tr.insertCell();c.style.fontSize='13px'
+  c.textContent=(r.asOf||'Time unavailable')+' · '+r.source+' · '+r.session+(r.realtime?'':' · May lag')
+  const detail=row('more','https://finance.yahoo.com/quote/')
+  const total=r.buyProxy+r.sellProxy
+  if(mismatch(r)){
+   const note=tr.insertCell()
+   note.colSpan=9
+   note.style.color='#ffbf80'
+   note.style.textAlign='left'
+   note.textContent=r.ticker+' · Volume differs by over 10%. Yahoo bars total '+fmt(total+r.unclassified)+' shares (buy estimate '+fmt(r.buyProxy)+', sell estimate '+fmt(r.sellProxy)+', unclassified '+fmt(r.unclassified)+'). Do not compare these estimates with session volume.'
+   const warning=$('quotes').insertRow();warning.append(note)
+  }
+  for(const v of [r.sector||'—',r.marketCap?'$'+fmt(r.marketCap/1e9,2)+'B':'—',r.range52||'—',total?fmt(100*r.buyProxy/total,1)+'% / '+fmt(100*r.sellProxy/total,1)+'%':'—',fmt(r.unclassified),et(r.barEnd)])detail.insertCell().textContent=v
+ }
+}
+async function refreshMarket(){
+ if(gamingPaused||pending||document.hidden)return
+ const id=epoch,ticks=lists[$('lists').selectedIndex][1].split(' ').filter(Boolean)
+ if(!ticks.length){$('feed').textContent='Save a list first.';return}
+ pending=true;$('prices').disabled=true
+ const fresh=[]
+ for(const ticker of ticks){
+  if(id!==epoch)return
+  $('feed').textContent='Checking '+ticker+'…'
+  try{fresh.push(await api({quote:ticker}))}catch(e){fresh.push({ticker,error:e.message})}
+  if(id!==epoch)return
+  if(!quotes.length){quotes=[...fresh];renderMarket()}
+  await new Promise(done=>setTimeout(done,350))
+ }
+ if(id!==epoch)return
+ quotes=fresh;renderMarket();pending=false;$('prices').disabled=false
+ $('feed').textContent='Checked at '+new Date().toLocaleTimeString()+' locally · See individual quote timestamps. Data may be delayed.'
+}
+$('prices').onclick=refreshMarket
+$('auto').onchange=()=>{if($('auto').checked)refreshMarket()}
+setInterval(()=>{if($('auto').checked)refreshMarket()},60000)
+
+const defaults={growth:15,cagr:12,eps:15,margin:10,net:5,fcf:5}
+const keys=Object.keys(defaults)
+const lists=[]
+let rows=[],historyLog=[],generation=0
+const limits={...defaults}
+function save(){prefs.watchlists=JSON.stringify(lists);prefs.active=$('lists').selectedIndex}
+function selectList(i){
+ $('lists').replaceChildren(...lists.map(([name])=>new Option(name,name)))
+ $('lists').selectedIndex=i
+ $('tickers').value=lists[i][1]
+ $('listTitle').textContent='Watchlist · '+lists[i][0]
+}
+async function api(data){
+ data.epoch=vaultEpoch
+ data.engine=prefs.graceEngine||'8b'
+ const response=await fetch('/',{method:'POST',body:JSON.stringify(data)}).catch(()=>{throw Error('Server unavailable. Restart Start MyAgent.cmd.')})
+ const result=await response.json()
+ if(result.error)throw Error(result.error)
+ return result
+}
+async function statusAI(){try{$('ai').textContent=(await api({status:true})).state}catch{$('ai').textContent='Server offline'}}
+
+function filters(){
+ $('filters').replaceChildren()
+ keys.forEach((key,i)=>{
+ const label=document.createElement('label'),input=document.createElement('input')
+ label.textContent=['Sales YoY','Sales CAGR','EPS YoY','Operating','Net','FCF'][i]+' ≥'
+ input.type='number';input.step='any';input.value=limits[key]
+ input.onchange=()=>{limits[key]=input.value===''?defaults[key]:Number(input.value);input.value=limits[key];prefs.limits=JSON.stringify(limits);draw()}
+ label.append(input,'%');$('filters').append(label)
+ })
+}
+$('reset').onclick=()=>{Object.assign(limits,defaults);prefs.removeItem('limits');filters();draw()}
+function score(r){
+ if(Date.now()-Date.parse(r.end)>457*86400000)return 'Dated'
+ if(!keys.every(k=>Number.isFinite(r[k])))return 'Incomplete'
+ return Math.round(100*keys.filter(k=>r[k]>=limits[k]).length/keys.length)
+}
+function draw(){
+ $('results').replaceChildren()
+ for(const r of rows)r.score=score(r);showStats()
+ rows.sort((a,b)=>(Number.isFinite(b.score)?b.score:-1)-(Number.isFinite(a.score)?a.score:-1))
+ $('count').textContent=rows.filter(r=>r.score===100).length+' of '+rows.length+' meet all six'
+ for(const r of rows){
+ const tr=$('results').insertRow(),a=document.createElement('a')
+ a.href='https://www.sec.gov/edgar/browse/?CIK='+r.cik;a.target='_blank';a.textContent=r.ticker;a.title=r.company;tr.insertCell().append(a)
+ const cell=tr.insertCell()
+ if(Number.isFinite(r.score)){const meter=document.createElement('meter');meter.max=100;meter.value=r.score;cell.append(meter,' ')}
+ cell.append(String(r.score))
+ for(const k of [...keys,'gross']){
+ const td=tr.insertCell();td.textContent=Number.isFinite(r[k])?r[k].toFixed(1)+'%'+(k==='fcf'&&r.proxy?'*':''):'—'
+ if(r.sources?.[k]){td.title=r.sources[k];if(r.sources[k]!=='SEC')td.append(element('small', ' · '+r.sources[k].split(' ')[0]))}
+ if(Number.isFinite(r[k])&&r[k]>=limits[k])td.style.color='#67e1bc'
+ }
+ tr.insertCell().textContent=r.end
+ }
+}
+async function scan(refresh=false,keepChart=false){
+ const ticks=[...new Set($('tickers').value.toUpperCase().split(/[ ,]+/).filter(Boolean))]
+ if(ticks.length>50||ticks.some(t=>!/^[A-Z0-9-]+$/.test(t))){$('errors').textContent='Use 1–50 symbols separated by spaces or commas.';return}
+ lists[$('lists').selectedIndex][1]=ticks.join(' ');save()
+ resetMarket();rows=[];draw();$('errors').textContent=''
+ const controls=document.querySelectorAll('#scan button,#refresh button,#lists,#create,#quickCreate,#renameList,#tickers,#send')
+ controls.forEach(c=>c.disabled=true)
+ const stocks=ticks.filter(t=>!isCoin(t))
+ for(const ticker of stocks){
+ $('statusline').textContent='Reading '+ticker+'…'
+ try{rows.push(await api({ticker,refresh,reset:ticker===stocks[0]}));draw()}
+ catch(e){$('errors').textContent+=ticker+' · '+e.message+'\n';if(/SEC returned|fetch failed|Server unavailable/.test(e.message))break}
+ }
+ $('statusline').textContent=!ticks.length?'Empty list · add a symbol from Search or Recent':!stocks.length?'Crypto only · no SEC filings':rows.length+' of '+stocks.length+' stock filings loaded'+(rows.length?' · Oldest download '+rows.map(r=>r.saved).sort()[0]:' · Click SEC ↓ to download data.')
+ controls.forEach(c=>c.disabled=false);loadDesk(keepChart)
+}
+$('scan').onsubmit=e=>{e.preventDefault();scan()}
+$('refresh').onsubmit=e=>{e.preventDefault();scan(true)}
+$('lists').onchange=()=>{changePane(false);selectList($('lists').selectedIndex);scan()}
+
+function bubble(role,content){const item=document.createElement('article');item.textContent=role+' · '+content;$('messages').append(item);$('messages').scrollTop=$('messages').scrollHeight;return item}
+
+$('chat').onsubmit=async e=>{
+ e.preventDefault()
+ if(gamingPaused){$('chatState').textContent='Resume Grace in Performance to chat.';return}
+ const question=$('q').value.trim(),token=generation,topic=selected; if(!question||chatBusy)return;panel('Chat');chatBusy=true;$('chatState').textContent='Saving…'
+ $('q').value='';$('send').disabled=true;bubble('You · '+topic,question)
+ const msg=bubble('Grace','Working locally…')
+ try{
+ const voiceToken=takeVoiceQuestion(question)
+ const memories=contextGrace(question),review=reviewForQuestion(question)
+ const saved=await vault('append',{content:question,id:currentThread,topic})
+  currentThread=saved.id
+  if(!historyLog.length)$('threadName').textContent=(topic+' · '+question).slice(0,80)
+  $('chatState').textContent='Question saved'
+  historyLog.push({topic,role:'user',content:question})
+  const {answer}=await api({question,spoken:voiceToken!=null,thread:currentThread,topic,rows:review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{ ...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)},history:review?[]:historyLog.slice(0,-1).slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})
+ if(token===generation){markdown(msg,'Grace\n'+answer);voiceAnswer(answer,voiceToken);historyLog.push({topic,role:'assistant',content:answer});$('chatState').textContent='Saved locally';$('messages').scrollTop=msg.offsetTop-$('messages').offsetTop}
+ }catch(e){voiceChatFailure();msg.textContent=e.message;if($('chatState').textContent!=='Question saved')$('q').value=question}
+ finally{chatBusy=false;$('send').disabled=false;statusAI()}
+}
+
+</script><script src="/resources.js"></script><script src="/history.js"></script><script src="/grace.js"></script><script src="/panel.js"></script><script src="/wallet.js"></script><script src="/technicals.js"></script><script src="/signals.js"></script><script src="/podcasts.js"></script><script src="/relationships.js"></script><script src="/media.js"></script><script src="/videos.js"></script><script src="/catchup.js"></script><script src="/alerts.js"></script><script src="/disclosures.js"></script><script src="/paper.js"></script><script src="/workspace.js"></script><script src="/wake.js"></script><script src="/voice.js"></script><script src="/patterns.js"></script><script src="/pattern-view.js"></script><script src="/charts.js"></script><script src="/chart-extras.js"></script><script src="/finance-plot.js"></script><script src="/fundamentals.js"></script><script src="/peers.js"></script><script src="/dcf.js"></script><script src="/quality.js"></script><script src="/financials.js"></script><script src="/discovery.js"></script><script src="/options.js"></script><script src="/desk.js"></script>

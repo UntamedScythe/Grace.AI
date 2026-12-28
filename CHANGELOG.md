@@ -1,0 +1,212 @@
+# Grace changelog
+
+## 0.9.9
+
+- Portfolio flags older prices and known splits after purchases. Review share counts and cost basis manually. Coverage depends on available split events. Daily history rejects invalid prices, duplicate dates and older same-day snapshots.
+- Memory → Local data & backups → SEC contact lets a fresh installation configure the request header. Contact details stay out of Grace backups.
+- Added visible keyboard focus, reduced motion support, chart keyboard checks and layout tests at three desktop sizes. Voice understands “Open ticker M P” and phonetic letters. Pause between words or use a company name for ambiguous symbols.
+- Added regression checks for upgrade snapshots, price history, split warnings, SEC contact isolation and concurrent local speech and model use. Voice tests use synthetic audio. Windows packaging remains planned for 1.0.
+
+## 0.9.8
+
+- Overview → Performance or the AI status button opens an on-demand snapshot. Server RAM excludes the browser, voice and Ollama processes. NVIDIA counters show all applications. Ollama reports resident models and their VRAM. The last successful Grace model request shows elapsed time, load time and generation rate.
+- Chart timing covers main chart draw calls in this tab, up to 120 samples. Pointer updates share a redraw per animation frame. Research shows the latest scan duration and coverage. Overlapping scan attempts are skipped in browsers with Web Locks.
+- Pause for gaming suspends automatic research, paper scans, quote refreshes, voice and local AI across connected tabs. Pending data reads may finish. Resume restores normal scheduling without restarting the microphone. Pause clears at server exit. Existing user-loaded Ollama models remain under the user's control. Grace requests immediate release for newly loaded models and cancels its active generation on final disconnect.
+
+## 0.9.7.5
+
+- Memory → Predictions & decision review. Select a chart, choose 7, 30, 90 or 365 calendar days and generate a local forecast. Each ticker and horizon gets one saved model call per UTC day. The model sees the last completed daily close, moving averages, RSI and 20-session change. The ±2% band counts as sideways.
+- New main paper buys with a recent prior close automatically record a separate test for any positive price change over 30 days from the raw fill quote. It remains independent of the trade exit, costs and three comparison trials.
+- Check due reviews manually or let Auto research check while open. Scores use the first available close within seven days of the due date. Missing or revised reference data and unconfirmed closes can hold a review open. Price-only outcomes exclude dividends and fees. Matched direction does not prove the thesis.
+- Compare model, paper and personal calls separately. Review the dated reasoning and counter-signal, ask Grace for a critique and edit or discard suggested lessons. Only approved lessons join preferences. Forecast records travel with local and portable backups.
+
+## 0.9.7
+
+- Paper → Strategy comparison tracks Trend (RSI 45–70), Pullback (45–60) and Momentum (55–70) in three independent $15,000 simulations. They share fresh stock and benchmark observations, simulated costs, exposure limits and exits. The existing paper ledger stays intact.
+- Automatic switching starts enabled for future paper entries only. A change requires 30 shared sessions since launch or the last switch, 10 closed trades each in the active and winning trials, at least 2 percentage points of cumulative outperformance and no worse observed drawdown, capped at 10% for the challenger. The cutoffs are experimental. The trials measure observed prices while Grace runs, not all intraday moves.
+- Lock strategy keeps trials going. Restore Trend & lock returns to the baseline. Version history records the results behind each change. Existing orders retain their entry rules. Pause stops all paper trials. Backups include the comparisons.
+
+## 0.9.6.5
+
+- Open Research → Company relationships. Enter a ticker and press Enter to scan the local relationship cache, saved headlines and up to 40 saved research excerpts. Refresh 10-K requests the latest annual filing via the existing SEC contact when online research is enabled. Cached filing excerpts stay available offline.
+- Filter possible suppliers, customers, competitors, partners, agreements and uncertain matches. Check each excerpt and filing date. Company name matching is partial, and nearby words can describe a different party. Private companies, subsidiaries, unnamed counterparties and changes since filing can be missed.
+- Follow a ticker into its chart or explore its relationships. Indirect paths use two filing excerpts which can come from the same document. These are leads for checking exposures, with no assumed benefit or harm. Ask Grace prepares an editable chat draft.
+
+## 0.9.6
+
+- Under Research → Study a source, open Local video & slide reader. Choose a permitted MP4, WebM, M4V or slide image. Transcribe supported English speech, capture one frame or sample 3, 6 or 10 frames. Review and edit Windows OCR text before analysis. Up to 12 distinct slides, 4,000 characters each, with 15 total sections including transcript batches.
+- Check sources works without Ollama. It flags missing metadata, source age, possible incentives, promotional language, projections and hearsay. Analyze locally adds Ollama findings. Both use the selected ticker for up to eight comparisons with saved SEC annual figures. Use explicit wording such as “FY 2025 revenue was $416 billion”. Supported metrics include revenue, operating income, net income, operating cash flow and free cash flow. Check the fiscal year, entity, units, rounding and any revisions yourself.
+- Jump to a frame while the video is loaded. Release video frees the player and keeps working text. Clear source drops working material. Only Save report retains excerpts, slide labels, source details, timestamps and comparisons. No video download or persistent media copy. Manual Options lab unchanged.
+
+## 0.9.5.9.5
+
+- Options lab supports standard long stock calls and puts. The practice chain is fictional. Enter bid and ask quotes or paste or import CSV and tab-separated rows with a shared underlying price and Eastern quote timestamp. Save one snapshot locally or export CSV.
+- Filter expirations from 0DTE through 90 days or view all. Select an ask to see premium at risk, percentage of the editable $15,000 reference balance, breakeven, spread, intrinsic and time value and five modeled Greeks.
+- Explore expiration P/L and estimated earlier exit values with price, time, volatility, premium and quantity controls. European Black-Scholes estimates omit early exercise, fees and slippage. DTE uses the snapshot, assumes 16:00 Eastern expiry and does not account for holiday changes.
+- No automated option feed, trade recommendations, order placement or changes to paper balances. The original Paper replay remains separate.
+
+## 0.9.5.9
+
+- Financials adds editable five- and ten-year DCF scenarios with an implied growth solver, margin of safety, sensitivity table and year-by-year cash flows. Rates and forecast period can be saved per ticker. Price and cash overrides remain temporary.
+- This simplified equity model uses operating cash less capital spending per period-end share, zero net borrowing and a constant share count. Defaults illustrate the calculation. Missing or nonpositive cash flow, stale inputs and known subsequent splits limit automatic estimates. A hypothetical positive starting cash flow can be tested explicitly.
+- Select inputs for SEC evidence or prepare an Ask Grace draft with the assumptions, supporting figures and caveats.
+
+## 0.9.5.8
+
+- Financials adds an earnings quality screen with twelve checks across revenue growth, profitability, cash generation, stability, share dilution and earnings consistency. Compare up to five fiscal years and a newer trailing year where available.
+- Expand each category to inspect its rules and trace inputs to SEC filings. The 100-point screen uses only available checks, with a minimum of eight checks in five categories. Thresholds are general heuristics and have not been tested as return predictors.
+- Separate flags cover inventory, receivables, debt, accruals and divergence between earnings and cash flow. Known splits and extreme share changes are excluded from the share-count check. The limited saved Form 4 sample adds context without changing the score. Ask Grace prepares a dated draft with coverage and contrary evidence.
+
+## 0.9.5.7.5
+
+- Financials now compares up to six editable peers per company. Compare saved reads local files. Refresh group sends the saved SEC contact to retrieve facts and industry codes, then checks Yahoo closing prices and stock splits. Each list is saved locally.
+- The historical chart compares growth, margins, P/E, P/S, P/B and P/FCF over up to ten original annual filings. Inspect filing dates and sources, hide chart series, export CSV or send the comparison to Grace. Prices are historical snapshots from the first available close within seven days after filing. Estimates using period-end shares can differ from actual market capitalization.
+- Peer medians exclude the target, repeated issuers and fiscal dates over 185 days apart. Same SIC is limited to the selected peers matching the target's SEC code. At least two observations per metric are required. Suggestions are manually grouped and coverage varies.
+- Corrected settings validation for Fibonacci styles, lookback periods and four-hour layouts.
+
+## 0.9.5.7.3
+
+- Auto Fib defaults to the widest move between opposite confirmed pivots over 60 calendar days, independently of zoom. Select a preset, 3–3650 custom days or Latest swing. Fit Fibonacci frames the anchors. Optional recent levels use dashed lines. Right-side labels have their own space.
+- Timeframes compares 4H, daily and weekly completed bars. The panel lists up to five closest pairs of retracements within 0.5% across non-stale intervals. Shared anchors can produce identical levels. Chart locks affect the drawing only.
+- Discover uses the same nine checks on completed daily bars, with a fixed 60-day Fibonacci window. Score changes compare the last two completed bars. History and age are reconstructed from up to ten bars. The previous brief swing check remains in pattern alerts.
+
+## 0.9.5.7.2
+
+- Under Patterns, Auto Fib lines now use color-coded strokes, dark labels, dashed extensions, pivot markers and optional shading from 61.8% to 65%. Adjust each level and lock the displayed swing per ticker and interval for this tab. Analysis continues using new confirmed pivots.
+- Choose 4 hours for up to one year of Yahoo hourly data. US bars start at 09:30 and 13:30 Eastern, exclude extended hours and stop at the session boundary. Crypto uses UTC. Incomplete groups can be omitted. A matching daily candle can cover a verified short session. Saved hourly data remains separate from daily data.
+- Discover now counts nine factors on completed daily candles. Bollinger Bands add one directional vote for confirmed rejections, middle band crosses with matching slope or high-volume breaks. A squeeze alone stays neutral.
+
+## 0.9.5.7.1
+
+- Calendar-based 2Y, 5Y and 10Y ranges use up to ten years of daily Yahoo prices. Weekly and monthly candles use the same history.
+- Expand price coverage for first trade, stale prices, long breaks and unmatched sessions where saved SPY dates exist. Repair price history uses Auto research and retries incomplete downloads through a second Yahoo endpoint. Compatible updates keep previous bars and recompute indicators.
+- Preserve omitted SEC periods and supplemental screen data. Use reported net income to show periods without sales. Expand SEC coverage for discontinuities and missing figures across up to ten annual periods and twenty quarters.
+- Online scans check recent charts. With SEC filing alerts enabled and the directory saved, refresh up to one company's facts per scan.
+
+## 0.9.5.7
+
+- Discover defaults to the most bullish signals across eight checks on completed daily candles. Ties favor fewer bearish checks, then fewer missing checks, then ticker. Expand the score to review evidence or ask Grace. Older or insufficient histories remain unranked.
+- Financials adds trailing P/E, sales, book and free cash flow multiples, plus liquidity, leverage, return and efficiency ratios. Estimates are marked and nonpositive earnings show N/M.
+- Refresh SEC to check the latest supported annual filing for business, product and geographic revenue. Each breakdown must reconcile to reported revenue within 0.2%. Inspect the annual chart, table and filing link.
+
+## 0.9.5.6.5
+
+- Financials opens full width. Switch to two columns or expand individual charts. Compare revenue and profits, margins, cash and debt, cash flows, diluted EPS and shares outstanding. Select a statement row to add its own plot.
+- Hover or use arrow keys to align periods. Select a figure in the table below a chart to view its SEC inputs and ask Grace. Growth compares matching periods a year apart. Changes from losses or zero use amounts, margin changes use percentage points.
+- Annual mode optionally appends a later trailing year. Max uses all comparable periods in the saved SEC file. Cash and debt uses period-end balances. Split displays long-term debt below zero for comparison. The difference excludes separate short-term borrowing and other liabilities. Mix compares cash with short-term investments only.
+- Export charts as PNG or download visible series and individual statements as CSV. CSV uses unscaled numeric values and leaves missing fields empty. No new paid service or automatic SEC download.
+
+## 0.9.5.6
+
+- Financials shows SEC revenue, profits, margins, cash generation, investments and long-term debt above the existing annual watchlist screen. Use the chart ticker or type a symbol. Refresh SEC requests that company using your saved SEC contact. Reading the saved dashboard needs no network.
+- Toggle series, hover for values and select a bar or statement number for filing links, dates, units, tags and calculations. Select row labels for individual charts. Ask Grace drafts a comparison using the active statement and key cash flow measures.
+- Selected US GAAP 10-K and 10-Q line items only. Uses latest available comparative facts, which can include restatements. Periods are anchored to reported revenue. Missing quarters may be derived from cumulative amounts for the same tag. TTM requires four consecutive fiscal quarters. EPS is never added or subtracted. Balance sheet figures are period-end snapshots. Missing custom tags and unsupported periods remain blank.
+- The watchlist screen retains its supplemental sources. Dashboard free cash flow uses operating cash flow minus purchases of property and equipment without substituting broader purchases. Long-term debt excludes separate short-term borrowings and is not total obligations.
+
+## 0.9.5.5
+
+- Research replaces the Videos navigation label. The existing #videos address and saved YouTube reports still work. Search US Apple Podcasts for episodes, interviews and shows or enter a public HTTPS RSS address. Blank searches use the company for the research ticker.
+- Check RSS looks for publisher-linked transcripts. Open the matching episode first when available. Follow up to 25 shows, keeping 25 recent listings per show locally. Optional refresh checks one due show per scan, at most once per six hours per show while Grace is open. New indicates a change to the leading title. Refresh does not download audio or analyze transcripts.
+- Load transcript reads publisher-linked captions, plain text, supported JSON segments or static HTML. Review speaker labels, names, dates and numbers before running local analysis. Unsupported or private sources require permitted text or file import. Feed and transcript fetches support public HTTPS on IPv4, subject to 9 MB and 2.5 MB limits. Only use public feeds without tokens.
+- Saved research includes the source, transcript link if imported, cited excerpts and findings. Catch-ups label podcast reports by save date. Followed listings and reports travel with private backups.
+
+## 0.9.5
+
+- Videos searches the Google News index for recent YouTube titles and offers a direct YouTube search. Results are ranked by title relevance and date. Use YouTube itself for view-count sorting. No paid API or sign-in is needed by Grace. Indexed dates can differ from video publication dates.
+- Automatic discovery is opt-in. One tracked ticker is checked per scan while online. Successful searches rotate topics with a six-hour interval per ticker. Discovery sends the company and topic to Google News. Manual search also sends optional search terms. Grace retains up to 100 latest feed entries locally.
+- Import permitted TXT, SRT, VTT or pasted text. Browser-supported English audio uses local Whisper on chunks of up to 26 seconds. Limits are 60 minutes, 75 MB and 120,000 transcript characters over up to 15 sections. Audio is decoded in memory. Stop takes effect between sections. Long sources can take time. Grace does not download YouTube media or retrieve restricted captions.
+- Local Ollama extracts unverified claims, implications and verification suggestions with passage references. Check original statements, names and numbers before relying on them. Timestamps jump to the beginning of a passage when a direct YouTube URL is supplied.
+- Save report keeps findings and cited excerpts in SQLite and private backups, up to 100 reports. Working audio and full source files are not copied into the library. Submitted chat questions can contain excerpts. Catch-ups include a saved report's first finding by save date for selected symbols. Video claims never place trades or change a thesis.
+
+## 0.9.4.9
+
+- Open Alerts and expand What did I miss? for a written report across tracked symbols, manual holdings, saved theses or an individual ticker. Today, seven days and thirty days use local calendar dates. Daily price changes use the last available bar before the period and the latest available bar in it. The latest session may be incomplete.
+- In Memory, enter a thesis and optional comma-separated support and challenge terms. Enable monitoring to include a ticker outside the active list. Newly observed headlines from the past 72 hours can trigger a review. Matching uses consecutive words, ignoring case and punctuation. Negation and context require human review. Clearing the checkbox stops extra scans and phrase alerts. Active-list, holdings and rule scans continue independently.
+- Up to 1,800 dated observations over 30 days are stored in the local database plus recent daily prices. Availability depends on completed scans, current feed coverage and earlier inbox entries. Repeated observations are deduplicated. Notes and decisions are current context, not historical snapshots.
+- Read summary uses the existing offline voice and respects mute. Ask Grace prepares a draft for local analysis. Typed or spoken catch-up questions use the same saved evidence. Model context includes at most eight prioritized symbols with three observations each, or twelve observations for an individual review. The report shows the longer record.
+- No automatic edits to investment notes or trading strategies. The archive and monitoring settings are included in private backups.
+
+## 0.9.4.8
+
+- Alerts now opens with a collapsible daily briefing. Select a symbol to open its chart, Inspect to see a technical setup or Ask Grace to draft a question using the dated report.
+- Coverage includes the active watchlist, enabled rules and open manual positions. Paper positions remain separate. Prices compare the latest daily bar with the previous close. Stocks and crypto can have different session dates. Sessions can be incomplete.
+- Holdings and tracked headlines use up to three recent titles per symbol over 72 hours, plus enabled SEC filings. News is context only. Coverage depends on each feed. All tracked symbols & data gaps lists missing feeds and prices.
+- The first scheduled scan at or after the configured local time creates the briefing. Refresh briefing can start it earlier. Subsequent scans update it without another scheduled notice that day. The latest saved report remains readable when paused. Previous text summaries remain readable until the next eligible scan.
+- No additional downloads, model calls or background services are required by the briefing.
+
+## 0.9.4.7
+
+- Choose individual patterns under Patterns. Only isolates one of 35 types. Clean chart temporarily hides markers, divergence lines and automatic Fib levels. Restore patterns returns to your selection. Alerts, drawings and standard studies remain independent.
+- In Pan mode, hover a divergence line in the RSI pane or a circle for its name. Click to inspect and use Ask Grace.
+- Supporting signals & historical outcomes groups directional technical evidence and tests matching patterns over 5, 20 and 30 bars. Optional automatic Fibonacci reactions use pivots confirmed before the observation. Personal drawings are excluded. Returns start at the next open after confirmation, skip overlapping and unfinished periods and subtract 0.20 percentage points for assumed round-trip costs. SPY uses matching dates. The final 30% is a descriptive time slice. Small samples and historical prices cannot establish future profitability.
+- Fund holdings use a local 13F security ID map with separate share classes. Other qualifying stock rows can use a unique normalized SEC issuer name. Review inferred symbols against the filing. Unresolved assets offer Find symbol. New securities may need map updates. Fund views support ticker search and watchlist filtering.
+
+## 0.9.4.6
+
+- Patterns shows candlestick shapes, regular and hidden RSI divergence, SMA 50/200 transitions and Fibonacci checks. Select a marker or history row for its reasoning. Filters affect chart visibility. Alerts have separate settings.
+- Candle rules are Grace’s own heuristics, using the preceding four-bar price direction for reversal shapes. RSI 14 is sampled at price extrema separated by 3–60 candles. RSI must differ by at least two points. A pivot requires two candles on each side. Dashed lines mark hidden divergence. Hollow markers are provisional. Confirmation dates describe when the pattern formed. Alerts record when Grace saw it.
+- SMA crosses require more than 200 bars. Approaches require a shrinking gap within 2%. A reversal within ten bars flags a failed crossover. Two years of history supports daily crosses but lacks 200 weekly bars.
+- Automatic Fibonacci checks use opposite pivots confirmed before the evaluation bar. Drawn levels are checked separately against the latest bar. Retracements run back from the end and extensions project from the start. Tolerance is the larger of 0.25% of the price level and 0.2 prior ATR. A level alone cannot predict a reversal.
+- Daily and weekly alerts screen tracked symbols during Auto research. Completed golden and death crosses qualify alone. Other signals require matching evidence across categories including a directional Fibonacci test or 2× volume in the same direction. Optional minute checks use the selected tracked US symbol at scan time. There is no continuous minute feed. Paper trading rules are unchanged.
+
+## 0.9.4.5
+
+- Use Bollinger 20 for a 20-candle average with bands two population standard deviations away. Indicators opens EMA, ATR, ADX, OBV, stochastic RSI, relative performance against SPY, 20-bar rolling VWAP, Ichimoku, adjustable swing zones and the 52-week range. Hover for an explanation. Use Risk / reward to drag from entry to stop and enter the target.
+- Weekly and monthly candles aggregate the available daily history. Partial periods and insufficient history can leave gaps, especially for 200-period studies. Log changes the price scale while drawings remain in price units. Save layout remembers studies, timeframe, range, scale, zone width and companion charts. Drawings remain specific to each symbol.
+- Events combines available Yahoo news, dividends and splits, estimated Nasdaq earnings, locally downloaded congressional trades and filing dates, and Grace’s paper fills. The list can contain dates outside the current chart. Session VWAP and volume profile are estimates using minute-bar typical prices. No order book or trade-level data is assumed.
+- Daily alert rules include band position, width, tightness, trend and momentum readings. Enable squeeze and breakout separately in Alerts. A squeeze uses the lowest tenth of 126 daily widths. A breakout requires a move from within a squeezed band to beyond a widening band on at least the configured volume multiple. Live bars can change. These alerts do not change trading rules.
+
+## 0.9.4
+
+- Voice → Listen for “Hey Grace” enables local speech detection and Whisper transcription for this visible tab. Say the request with the phrase or wait for Listening and start one question within nine seconds. The panel can be collapsed while listening. Esc, Stop, disabling wake mode or hiding the tab releases the microphone. Mute controls spoken output only.
+- Send speech automatically is on by default. Switch it off to edit transcripts first. A pending draft or ambiguous match can still require review. Watchlist edits always require saving. Ambient voice segments are processed locally and discarded. Only submitted chat questions and answers enter chat history.
+- The default voice answer is a two-to-four-sentence overview at the start of a fuller written response. Navigation acknowledgments stay brief. Wake listening pauses during playback and chat generation.
+
+## 0.9.3
+
+- Open Voice, expand Voice & replies and preview four English voices. Use Start mic and Finish or hold the talk button. Check the transcript before pressing Enter. Esc stops speech. Muting still allows dictation. Voice questions use the active chart and chat. Short mode reads a first sentence or gives a short acknowledgment. Extended playback is limited to 24 chunks.
+- Microphone access is optional and times out after 30 seconds. Hiding the tab stops capture and playback. Audio stays in memory. Voice preferences are stored in Grace.sqlite. Submitted chat content follows the usual saved history. No wake-word listener.
+- Voice uses the local CPU. After setup, speech works offline. Market requests still follow the dashboard settings. The speech process exits after 90 idle seconds or when the last dashboard disconnects. If moving to another Windows x64 PC, run node setup-voice.mjs from MyAgent with Node, npm, curl and tar available. The installer downloads pinned sherpa-onnx packages, Whisper base.en and Kokoro under cache/voice. The portable backup excludes these models.
+
+## 0.9
+
+- Paper starts with $15,000 of simulated cash. The account has its own ledger and history in Grace.sqlite and the portable export. Restoring a backup made before 0.9 restarts Paper with $15,000. Manual holdings stay separate.
+- Automatic research checks the active watchlist and up to five discovery candidates while Grace is open. Trend 1.0 ranks the spread between the 50-day and 200-day moving averages and checks price, RSI and volume. Rules are visible on Paper. Decisions are mechanical. The local model can critique them in chat. Pausing the simulation holds pending orders until resumed, subject to five-day expiration.
+- A decision cannot fill on its own quote. Simulated executions need a newer regular-session observation, sufficient liquidity and a budget check. Each fill includes a $1 fee and 0.10% adverse slippage. Delayed observations, missing scans and splits can distort results. This version does not credit dividends or adjust held quantities for splits.
+- Compare observed equity with SPY and QQQ price performance. Reviews show returns over the holding interval, exit slippage relative to the decision, and lessons to test. The historical replay uses saved chart data, separate early and late windows and next-open prices. The options calculator accepts user-provided quotes for one standard long call or put with a $300 debit limit. Neither replay changes the ledger.
+
+## 0.8.5
+
+- Click the star in search, Recent, watchlists, charts, alerts, Discover or ticker-linked disclosures. Select several lists, create one or uncheck an existing membership. The active list stays selected. Only the active watchlist participates in the regular watchlist scan.
+- Recent stores 40 distinct manual chart visits on this PC. Older chat topics appear separately. Clear removes chart visits from the current database. Portable exports and local backups include history.
+- Record a decision on the chart and inspect it in Memory. A forecast compares the recorded price with the first available daily close on or after its UTC due date, after that day ends. The chart may have a delayed, incomplete or saved reference price. Missing coverage or a gap beyond seven days leaves the review unresolved. Open a chart to check an unmonitored symbol. Historical free-text notes remain unscored.
+- Grace can recall up to five relevant decisions for chat or filing analysis. Ask for a local lesson, edit it and explicitly add it to preferences or discard it. This uses local context and leaves model weights unchanged.
+
+## 0.8.2
+
+- Disclosures opens from saved data. Refresh each view manually, including when automatic research is paused. SEC refreshes send the configured contact only to SEC hosts. Congress data adapted from [Capitol Stock Watch](https://www.capitolstockwatch.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Labels, dates and ranges are normalized for filtering. Personal research only.
+- Large recent buys prioritizes purchases with a lower bound of at least $100,000 within 30 days of the latest loaded filing. Multiple filers counts distinct names under the active filters. Click a symbol badge for an exact match. Missing directions stay out of buy and sell results.
+- SEC insider trades sample the latest 40 feed entries, deduplicated by accession. Only non-derivative P and S transactions appear. Original 13F holdings for Berkshire and Pershing Square show inferred unit changes for matched positions. Amendments disable comparisons. Coverage and periods vary.
+- Expand volume and discovery alerts for the percentage above average, nearby ticker-related headlines and optional SEC evidence. Ask Grace prepares an editable question. No orders are placed.
+
+## 0.8
+
+- Alerts includes a persistent inbox, a daily briefing after 08:00 local time by default, editable scan intervals, and configurable quiet hours. The briefing uses computed values and source events without invoking a model.
+- Use + Alert on a chart to create a price, RSI, MACD histogram, relative volume, daily move, moving-average distance or saved Fibonacci price rule. Each fires on its first match and re-arms after a clear scan. A Fibonacci rule keeps its saved level.
+- Monitoring covers the current watchlist, open holdings and additional symbols with enabled rules. Price data can be delayed and uses available daily bars. Alerts are best effort while Grace is open. Browser throttling, sleep and missing data can delay alerts or miss crossings. Stale and cached price results are skipped.
+- Desktop banners require explicit permission. Quiet hours default to 22:00–07:00 local. SEC monitoring is off by default and uses the existing SEC contact when enabled. Select headline coverage separately from potential deal monitoring. News is unverified.
+- Alerts, settings, the latest briefing and up to 300 inbox items are included in local SQLite backups. Run node test-alerts.mjs to check the engine. The next milestone is public investment disclosures.
+
+## 0.7.5
+
+- Grace uses the built-in Node SQLite module. Launch with Start MyAgent.cmd. Use a recent Node LTS with node:sqlite support.
+- The first launch reads the existing private/ledger.json if present. The first browser boot imports Grace preferences, watchlists, notes, drawings, decisions and saved research from that browser profile. Existing browser keys and the original ledger remain unchanged. Later changes use private/Grace.sqlite. Avoid editing old versions after migration.
+- Ask Grace → History searches titles, tickers and messages. Pin, rename, export, delete or resume a thread. New chat leaves older threads intact. Reload opens the last updated conversation. The model sees recent context, not the entire archive. V0.7 chats existed only inside their tabs. Use Import an older conversation to paste any remaining text.
+- Memory → Local data & backups creates, downloads and restores portable JSON. Grace takes daily and weekly snapshots while in use and writes a safety snapshot before restore. Data is plaintext. Deleted chats can remain in earlier copies. Store exports privately on another drive for protection against disk failure.
+- The private folder holds the database, private/backups and the previous application source snapshot in private/releases. Before running a release that changes the database version, keep a copy of private with Grace closed. The upgrade guard creates a raw SQLite snapshot before changing an older database. Raw SQLite snapshots are for manual recovery with Grace stopped. The restore menu accepts versioned JSON snapshots only.
+- To move to another PC, install the application and local models, then use Memory → Import backup. The backup includes the manual portfolio and conversations. It excludes downloaded feeds, model weights and cache/sec-contact.txt. Preserve that contact file separately for SEC requests. The existing private/ledger.json is no longer current after migration.
+- Run node test.mjs, node test-portfolio.mjs, node test-storage.mjs and node lifecycle.mjs for local regression checks. Test databases are isolated under cache.
+
+## 0.7 and earlier
+
+0.7 added portfolio tracking, Bitcoin and Ethereum. 0.6 introduced the research and chat panels, filing analysis and source fallbacks. 0.5 added chart drawings and local preferences. Versions 0.1–0.4 established the local stock screener, quotes and interactive charts.

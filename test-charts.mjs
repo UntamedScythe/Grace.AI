@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {studies} from './market.mjs'
+const code=['technicals','signals','chart-extras'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')
+const {technicals,groupCandles,techValues,volumeBuckets,alertEngine}=new Function(code+';return {technicals,groupCandles,techValues,volumeBuckets,alertEngine}')()
+const bars=Array.from({length:225},(_,i)=>({date:new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10),v:100,o:10+i,h:11+i,l:9+i,c:10+i}))
+const a=technicals(bars,'day',bars),last=a.at(-1),old=studies(bars).at(-1)
+for(const k of ['rsi','macd','signal','ma20','ma200','rvol'])assert(Math.abs(last[k]-old[k])<1e-8,k)
+assert.equal(a[18].upper,undefined)
+assert(Math.abs(a[19].upper-(19.5+2*Math.sqrt(33.25)))<1e-8)
+assert.equal(a[19].vwap,19.5)
+assert.equal(last.ema9,230)
+assert.equal(last.ema21,224)
+assert(Math.abs(last.atr-2)<1e-10)
+assert.equal(last.relative,0)
+assert(Math.abs(last.adx-100)<1e-10)
+assert.equal(last.obv,22400)
+assert.equal(last.cloudB,234-26-25.5)
+assert.equal(last.tight,0)
+assert.equal(groupCandles(bars,'week')[0].v,500)
+assert.equal(groupCandles(bars,'month')[0].h,41)
+assert.equal(groupCandles(bars,'month')[0].c,40)
+const q=volumeBuckets([{h:10,c:10,l:10,v:5},{h:20,c:20,l:20,v:15}])
+assert.equal(q.vwap,17.5);assert.equal(q.buckets.reduce((a,b)=>a+b),20)
+const now=new Date('2025-08-13T22:00Z')
+const engine=alertEngine()
+const state={settings:{...engine.defaults,breakout:true,squeeze:true},items:[],rules:[{id:1,ticker:'ABC',enabled:true,metric:'atr',side:'above',level:1}]}
+last.tech=techValues(a)
+const sample={focus:['ABC'],samples:[{ticker:'ABC',hist:{value:a}}]}
+const hits=engine.evaluate(state,sample,now)
+assert(hits.some(h=>h.kind==='Squeeze'))
+assert(hits.some(h=>h.kind==='Rule'))
+assert.equal(engine.evaluate(state,sample,now).length,0)
+last.tech=techValues([{tight:8,bandWidth:3,bandPct:50},{bandWidth:5,bandPct:110}])
+last.rvol=3
+assert(engine.evaluate(state,sample,now).some(h=>h.kind==='Band breakout'))
+assert(!engine.evaluate(state,sample,now).length)
+console.log('Bands, EMAs, Wilder studies, cloud, SPY, OBV, VWAP, aggregation, squeeze and breakout passed')

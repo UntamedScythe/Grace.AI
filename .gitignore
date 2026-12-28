@@ -1,0 +1,12 @@
+cache/
+*.log
+private/
+*.sqlite
+*.sqlite-*
+*.db
+*.zip
+.env
+.env.*
+sec-contact.txt
+node_modules/
+Grace-*.json

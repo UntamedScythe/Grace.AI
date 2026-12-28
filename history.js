@@ -1,0 +1,189 @@
+let vaultEpoch='',currentThread=null,chatBusy=false,searchVersion=0
+let pendingWrite=null,writeTimer,writeFailed=false
+const initialPrefs={},confirmed={}
+const prefs=new Proxy(initialPrefs,{
+ get(target,key){
+  if(key==='getItem')return k=>target[k]??null
+  if(key==='setItem')return (k,v)=>{prefs[k]=v}
+  if(key==='removeItem')return k=>{delete target[k];queueWrite()}
+  return target[key]
+ },
+ set(target,key,value){
+  if(target[key]!==String(value)){target[key]=String(value);queueWrite()}
+  return true
+ }
+})
+const vault=(action,data={})=>api({kind:'storage',action,...data})
+function pendingChanges(){
+ return [...new Set([...Object.keys(confirmed),...Object.keys(initialPrefs)])].filter(k=>initialPrefs[k]!==confirmed[k]).map(key=>({key,value:initialPrefs[key]??null,before:confirmed[key]??null}))
+}
+function saveStatus(text,err=false){
+ $('syncStatus').textContent=text
+ $('syncStatus').style.color=err?'#ffad93':'#6de4ba'
+ $('dbError').hidden=!err
+ $('dbError').textContent=err?text:''
+}
+function queueWrite(){
+ clearTimeout(writeTimer)
+ saveStatus('Saving changes…')
+ writeTimer=setTimeout(()=>flushPrefs().catch(()=>{}),100)
+}
+async function flushPrefs(){
+ clearTimeout(writeTimer)
+ if(pendingWrite){await pendingWrite;return flushPrefs()}
+ const patch=pendingChanges()
+ if(!patch.length)return
+ pendingWrite=vault('sync',{patch}).then(()=>{
+  for(const {key,value} of patch)if(value===null)delete confirmed[key];else confirmed[key]=value
+  writeFailed=false
+  saveStatus('SQLite · Saved on this PC')
+ }).catch(e=>{writeFailed=true;saveStatus('Unsaved changes · '+e.message,true);throw e}).finally(()=>pendingWrite=null)
+ await pendingWrite
+ if(pendingChanges().length)return flushPrefs()
+}
+window.addEventListener('beforeunload',e=>{
+ if(writeFailed||pendingChanges().length){flushPrefs().catch(()=>{});e.preventDefault();e.returnValue=true}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPrefs().catch(()=>{})})
+function displayThread(c){
+ currentThread=c?.id||null;historyLog=c?.messages||[];generation++
+ $('messages').replaceChildren()
+ $('threadName').textContent=c?.title||'New conversation'
+ $('chatState').textContent=c?'Saved locally':''
+ for(const m of historyLog){
+  const item=element('article')
+  const title=element('small',(m.role==='user'?'You':'Grace')+(m.topic?' · '+m.topic:'')+' · '+new Date(m.time).toLocaleString())
+  const content=element('div')
+  if(m.role==='user')content.textContent=m.content
+  else markdown(content,m.content)
+  item.append(title,content);$('messages').append(item)
+ }
+ $('messages').scrollTop=$('messages').scrollHeight
+}
+function showError(id,e){$(id).textContent=e.message}
+function guarded(id,fn){return async e=>{try{if(chatBusy)throw Error('Wait for the current reply before changing conversations or restoring.');$(id).textContent='';await fn(e)}catch(err){showError(id,err)}}}
+function downloadJSON(name,data){
+ const link=element('a')
+ link.download=name;link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+}
+async function resume(id){
+ const c=await vault('open',{id})
+ displayThread(c)
+ $('historyModal').close()
+ panel('Chat')
+ const t=c.messages.at(-1)?.topic
+ if(t&&t!==selected)choose(t)
+}
+async function findThreads(){
+ const request=++searchVersion
+ const threads=await vault('list',{query:$('queryThread').value.trim()})
+ if(request!==searchVersion)return
+ const box=$('threadList')
+ box.replaceChildren()
+ if(!threads.length)box.textContent='No conversations found.'
+ for(const c of threads){
+  const row=element('div'),id=c.id
+  const button=(label,fn)=>act(label,guarded('libError',fn))
+  const title=button((c.pinned?'★ ':'')+c.title,()=>resume(id))
+  title.append(element('small',new Date(c.updated).toLocaleString()+' · '+c.size+(c.size===1?' message':' messages')))
+  const tools=element('div')
+  tools.append(button(c.pinned?'Unpin':'Pin',async()=>{await vault('pin',{id,pinned:!c.pinned});await findThreads()}),
+   button('Rename',async()=>{const title=prompt('Conversation title',c.title)?.trim()
+    if(!title)return
+    const updated=await vault('rename',{id,title})
+    if(id===currentThread)$('threadName').textContent=updated.title
+    await findThreads()}),
+   button('Export',async()=>downloadJSON('Grace-chat-'+id+'.json',await vault('open',{id}))),
+   button('Delete',async()=>{
+    if(!confirm('Delete “'+c.title+'” from active history? Existing backups may still contain it.'))return
+    await vault('delete',{id});if(id===currentThread)displayThread();await findThreads()}))
+  row.append(title,tools);box.append(row)
+ }
+}
+function showBackups(items){
+ $('copies').replaceChildren(...items.map(b=>new Option(new Date(b.modified).toLocaleString()+' · '+b.name.split(/-\d{4}-/)[0],b.name)))
+ $('restoreCopy').disabled=!items.length
+}
+async function restore(data){
+ if(!confirm('Replace the current conversations, memory, preferences, drawings, portfolio and simulated account with this backup? Older backups restart the simulation at $15,000. Grace will first save a safety copy. Other open tabs must be reloaded.'))return
+ await flushPrefs()
+ await vault('restore',data)
+ location.reload()
+}
+function initHistory(data){
+ const showContact=r=>{$('secConfigured').textContent=r.configured?'Configured':'Setup needed'}
+ $('secSettings').ontoggle=async()=>{
+  if(!$('secSettings').open)return
+  try{showContact(await api({kind:'secContact'}))}catch(e){showError('secFeedback',e)}
+ }
+ $('secSetup').onsubmit=async e=>{
+  e.preventDefault()
+  try{
+   showContact(await api({kind:'secContact',email:$('secEmail').value.trim()}))
+   $('secEmail').value='';$('secFeedback').textContent='Saved locally. Future SEC requests will use this address.'
+  }catch(err){showError('secFeedback',err)}
+ }
+ showBackups(data.backups)
+ $('storageSummary').textContent='Grace.sqlite · Automatic daily and weekly copies while Grace is running. A safety copy is made before database upgrades.'
+ $('library').onclick=()=>{$('historyModal').showModal();$('queryThread').value='';$('libError').textContent='';findThreads().catch(e=>showError('libError',e));$('queryThread').focus()}
+ $('closeHistory').onclick=()=>$('historyModal').close()
+ $('clear').onclick=()=>{if(!chatBusy){displayThread();$('q').value='';$('q').focus()}}
+ $('findThread').onsubmit=e=>{e.preventDefault();findThreads().catch(e=>showError('libError',e))}
+ $('queryThread').oninput=()=>findThreads().catch(e=>showError('libError',e))
+ $('importThread').onclick=guarded('libError',async()=>{
+  const content=$('oldText').value.trim()
+  if(!content)throw Error('Paste the conversation text first.')
+  const r=await vault('importChat',{content,title:'Imported · '+content.slice(0,62)})
+  $('oldText').value='';await resume(r.id)
+ })
+ $('makeCopy').onclick=guarded('backupState',async()=>{
+  await flushPrefs()
+  const r=await vault('backup')
+  showBackups(r.backups);$('backupState').textContent='Saved in private/backups/'+r.name
+ })
+ $('downloadCopy').onclick=guarded('backupState',async()=>{
+  await flushPrefs()
+  downloadJSON('Grace-'+new Date().toISOString().slice(0,10)+'.json',await vault('export'))
+  $('backupState').textContent='Portable backup prepared. Store it somewhere private.'
+ })
+ $('restoreCopy').onclick=guarded('backupState',()=>restore({name:$('copies').value}))
+ $('loadCopy').onclick=()=>$('importCopy').click()
+ $('importCopy').onchange=guarded('backupState',async()=>{
+  const file=$('importCopy').files[0];$('importCopy').value=''
+  if(!file)return
+  const snapshot=JSON.parse(await file.text())
+  if(snapshot.format!=='grace-1')throw Error('Select a portable Grace backup.')
+  await restore({snapshot})
+ })
+}
+async function startGrace(){
+ try{
+  const legacy={}
+  for(const k of Object.keys(localStorage)){
+   if(/^(watchlists|tickers|active|limits|research|graceEngine|gracePanel|graceWidth|grace\.(profile|log|(decisions|marks|note)\.[A-Z0-9-]{0,16}))$/.test(k))legacy[k]=localStorage.getItem(k)
+  }
+  const data=await vault('boot',{legacy})
+  vaultEpoch=data.epoch
+  Object.assign(initialPrefs,data.settings);Object.assign(confirmed,data.settings)
+  lists.push(...(JSON.parse(prefs.watchlists||'null')||[['Starter',prefs.tickers||'AAPL MSFT NVDA GOOGL AMZN META COST AMD']]))
+  Object.assign(limits,JSON.parse(prefs.limits||'{}'))
+  logGrace=savedJSON('log',[])
+  $('online').checked=prefs.research!=='no'
+  initCharts();initWorkspace(data);initHistory(data);initAlerts(data);initDisclosures();initWallet();initPaper();initPanel();initGrace();initVoice();initVideos();initPodcasts();initFinancials();initOptions()
+  selectList(Math.min(lists.length-1,Number(prefs.active)||0));filters();statusAI()
+  saveStatus('SQLite · Saved on this PC')
+  await scan()
+  const recent=[...data.threads].sort((a,b)=>b.updated.localeCompare(a.updated))[0]
+  if(recent&&!chatBusy&&!currentThread){
+   const c=await vault('open',{id:recent.id})
+   if(!chatBusy&&!currentThread){
+    displayThread(c)
+    const ticker=c.messages.at(-1)?.topic
+    if(ticker&&ticker!==selected&&symbols.includes(ticker))choose(ticker,false)
+   }
+  }
+  $('messages').scrollTop=$('messages').scrollHeight
+  setInterval(()=>vault('maintenance').then(r=>showBackups(r.backups)).catch(e=>saveStatus(e.message,true)),3600000)
+ }catch(e){saveStatus('Grace could not load your data · '+e.message,true)}
+}
