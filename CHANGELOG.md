@@ -1,5 +1,10 @@
 # Grace changelog
 
+## 1.0.3
+
+- Simple greetings and thanks reply immediately without loading Ollama. Short social questions use a smaller prompt. Stock questions still receive full financial context.
+- Show Ollama error details and highlight key financial figures even in plain text replies.
+
 ## 1.0.2
 
 - MACD now includes a signed histogram and a value for the selected candle. The SEC refresh button sits beside company search and shows its target ticker.

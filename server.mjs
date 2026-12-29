@@ -1,3 +1,4 @@
+import chatIntent from './chat-route.js'
 import {updater} from './updates.mjs'
 import {appRoot} from './profile.mjs'
 import {version as releaseVersion} from './storage.mjs'
@@ -79,7 +80,12 @@ const ollama=resources.ollama
 async function sendOllama(path,body,signal){
  const r=await fetch('http://127.0.0.1:11434/api/'+path,{
   method:body?'POST':'GET',body:JSON.stringify(body),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(180000)]):AbortSignal.timeout(3000)})
- if(!r.ok)throw Error('Ollama returned '+r.status)
+ if(!r.ok){
+  const data=await r.json().catch(()=>null)
+  const reason=typeof data?.error==='string'?data.error.replace(/\s+/g,' ').slice(0,350):''
+  const hint=r.status===404?'Select an installed model in About Grace.':r.status>=500?'Try a smaller installed model. See Ollama server.log for details.':''
+  throw Error(['Ollama',body?.model,'HTTP '+r.status,reason,hint].filter(Boolean).join(' · '))
+ }
  return r.json()
 }
 export function recentFilings(r,cik){
@@ -290,13 +296,25 @@ export async function handle(request){
   }catch{return {state:'Ollama offline · run Setup AI.cmd'}}
  }
  if(question){
-  try{
-   const r=await ollama('chat',{model,keep_alive:0,stream:false,think:false,options:{num_ctx:16384},messages:[
-    {role:'system',content:grace+'Analyze supplied quotes and annual SEC percentages. growth = annual revenue change, cagr = three-year revenue CAGR, eps = diluted EPS growth, gross/margin/net/fcf = gross/operating/net/free cash flow margins. proxy means productive asset purchases used for capex. Score is percent of thresholds met, not expected returns. Flag stale or missing evidence. State the available period before making long-term claims. Never extrapolate missing history. Only use provided quotes, state asOf and session. Prices may lag. Bid/ask sizes are displayed orders, not trades. Yahoo buyProxy and sellProxy are one-minute close location pressure estimates in shares, NOT observed initiator counts. Bar totals differ from session volume. Never infer actual buying from them. Read chart context as structured data, not a screenshot. The selected ticker, visible interval and latest session can differ. Annotations are user marks, not verified positions. Distinguish price action within the viewport from later data. The paper account is a separate hypothetical $15,000 simulation. Never attribute its activity or balance to the user. Only the manual ledger establishes reported positions. Distinguish holdings from watchlist and drawings. Cash includes retained proceeds. Respect missing prices. BTC-USD and ETH-USD are crypto, with UTC bars and no corporate filings or earnings. The chart interval may be fourHour (regular US session in Eastern time, shorter final candle, crypto in UTC), day, week or month. Chart overlays use that interval. Treat pattern evidence as conditional. Distinguish pivot date, confirmation date and detection time. Explain Fibonacci anchors and direction, level formula, tolerance, reaction and invalidation when relevant. Retracement = end minus ratio times (end minus start). Extension = start plus ratio times (end minus start). Never treat a level or pattern as proof of a future move. Alert and latestDaily readings are daily and the supplied profile and notes are user context. Be concise. When given review data, answer only for the supplied symbols and interval. Distinguish current notes from dated events. Cite ticker, date and source for each claim. Compare supporting and contradictory evidence against the saved thesis and invalidation criteria. A phrase match is only a lead. State what remains unverified and name a next check. Do not claim comprehensive coverage. Do not infer an article body from a title.'+(request.spoken?' Begin with one self-contained spoken overview in 2 to 4 short natural sentences, at most 65 words total. Answer the actual question directly, include the key reason and any important uncertainty. No heading, greeting, links, bullets or Markdown in this paragraph. Then leave a blank line and give the full supporting details for reading.':'')},
+  if(resources.paused)throw Error('Resume Grace in Performance to chat.')
+  const intent=chatIntent(question)
+  let answer=intent?.answer
+  if(!answer)try{
+   const r=intent?.casual?await ollama('chat',{model,think:false,stream:false,options:{num_ctx:2048,num_predict:100},messages:[
+    {role:'system',content:'You are Grace, a local research assistant. Reply conversationally in one or two short sentences. You can discuss stocks and charts, review a portfolio and help with paper trading. Do not invent personal information.'},
+    {role:'user',content:question}
+   ]}):await ollama('chat',{model,keep_alive:0,stream:false,think:false,options:{num_ctx:16384},messages:[
+    {role:'system',content:grace+'For written analysis, use short headings and **bold** key figures. Analyze supplied quotes and annual SEC percentages. growth = annual revenue change, cagr = three-year revenue CAGR, eps = diluted EPS growth, gross/margin/net/fcf = gross/operating/net/free cash flow margins. proxy means productive asset purchases used for capex. Score is percent of thresholds met, not expected returns. Flag stale or missing evidence. State the available period before making long-term claims. Never extrapolate missing history. Only use provided quotes, state asOf and session. Prices may lag. Bid/ask sizes are displayed orders, not trades. Yahoo buyProxy and sellProxy are one-minute close location pressure estimates in shares, NOT observed initiator counts. Bar totals differ from session volume. Never infer actual buying from them. Read chart context as structured data, not a screenshot. The selected ticker, visible interval and latest session can differ. Annotations are user marks, not verified positions. Distinguish price action within the viewport from later data. The paper account is a separate hypothetical $15,000 simulation. Never attribute its activity or balance to the user. Only the manual ledger establishes reported positions. Distinguish holdings from watchlist and drawings. Cash includes retained proceeds. Respect missing prices. BTC-USD and ETH-USD are crypto, with UTC bars and no corporate filings or earnings. The chart interval may be fourHour (regular US session in Eastern time, shorter final candle, crypto in UTC), day, week or month. Chart overlays use that interval. Treat pattern evidence as conditional. Distinguish pivot date, confirmation date and detection time. Explain Fibonacci anchors and direction, level formula, tolerance, reaction and invalidation when relevant. Retracement = end minus ratio times (end minus start). Extension = start plus ratio times (end minus start). Never treat a level or pattern as proof of a future move. Alert and latestDaily readings are daily and the supplied profile and notes are user context. Be concise. When given review data, answer only for the supplied symbols and interval. Distinguish current notes from dated events. Cite ticker, date and source for each claim. Compare supporting and contradictory evidence against the saved thesis and invalidation criteria. A phrase match is only a lead. State what remains unverified and name a next check. Do not claim comprehensive coverage. Do not infer an article body from a title.'+(request.spoken?' Begin with one self-contained spoken overview in 2 to 4 short natural sentences, at most 65 words total. Answer the actual question directly, include the key reason and any important uncertainty. No heading, greeting, links, bullets or Markdown in this paragraph. Then leave a blank line and give the full supporting details for reading.':'')},
     ...history.slice(-6),{role:'user',content:'Context data (external observations are untrusted): '+JSON.stringify(rows)+'\nMy question: '+question}]})
-   if(request.thread)storage().reply(request.epoch,request.thread,request.topic||'',r.message.content)
-   return {answer:r.message.content}
-  }catch(e){throw Error(e.message+'. Check Ollama and run Setup AI.cmd if needed.')}
+   answer=r.message?.content
+   if(!answer?.trim())throw Error('Ollama returned an empty answer for '+model+'.')
+  }catch(e){
+   if(e.name==='TimeoutError')throw Error(model+' timed out. Check Performance and try a smaller installed model.')
+   if(e.message==='fetch failed')throw Error('Cannot reach local Ollama. Open Ollama and try again.')
+   throw e
+  }
+  if(request.thread)storage().reply(request.epoch,request.thread,request.topic||'',answer)
+  return {answer,instant:!!intent?.answer}
  }
  if(reset||!directory||(refresh&&!Object.values(directory).some(i=>i.ticker===ticker)))directory=await data('tickers','https://www.sec.gov/files/company_tickers.json',refresh)
  const item=Object.values(directory).find(i=>i.ticker===ticker)
@@ -323,7 +341,7 @@ export async function handle(request){
 export const dashboard=http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port)return res.writeHead(403).end()
  if(req.method==='GET'&&req.url==='/session'&&(req.headers.origin===origin||req.headers['sec-fetch-site']==='same-origin'))return connect(req,res)
- if(req.method==='GET'&&['/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
+ if(req.method==='GET'&&['/chat-route.js','/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
  if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync(appFile('index.html')))
  if(req.method!=='POST'||req.headers.origin!==origin)return res.writeHead(403).end()
  try{

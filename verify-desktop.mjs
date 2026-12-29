@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.1":"1.0.2")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.2":"1.0.3")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -118,6 +118,29 @@ try{
   await evaluate("$('q').value=''")
   assert.equal(await evaluate("$('q').offsetHeight"),height)
   console.log('Draft growth',height,grown,'wrap, expand, dismiss, Shift+Enter, Enter and reset passed')
+  if(process.argv.includes('--fresh')){
+   const ok=await evaluate(`(()=>{
+    const box=document.createElement('div')
+    markdown(box,'Revenue: $42.50 and 12.4% **growth** __risks__ <img src=x>')
+    return box.querySelectorAll('strong').length===5&&!box.querySelector('img')&&box.textContent.includes('growth')
+   })()`)
+   assert(ok)
+   const reply=await evaluate(`(async()=>{
+    const old=api,requests=[]
+    api=async request=>{if(request.question)requests.push(request);return old(request)}
+    try{
+     $('q').value='Hi'
+     const start=performance.now()
+     await $('chat').onsubmit({preventDefault(){}})
+     const elapsed=Math.round(performance.now()-start)
+     const saved=await vault('open',{id:currentThread})
+     return {elapsed,short:requests.length===1&&!requests[0].rows&&!requests[0].history,
+      saved:saved.messages.at(-1)?.role==='assistant'&&$('chatState').textContent.includes('Instant reply')}
+    }finally{api=old}
+   })()`)
+   console.log('Local greeting with save',reply)
+   assert(reply.short&&reply.saved)
+  }
   const stats=await evaluate("api({kind:'resources'})")
   assert(Number.isFinite(stats.cpu.server)&&stats.rss>0)
   console.log('CPU',stats.cpu,'server MiB',Math.round(stats.rss/1048576),'system GPU',stats.cards)
