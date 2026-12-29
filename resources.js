@@ -10,7 +10,7 @@ function applyGaming(value){
  if(value){
   runId++;batch++;clearTimeout(alertTimer)
   if(pending){epoch++;pending=false;$('prices').disabled=false}
-  voiceOff();vPanel(false)
+  activeChat?.abort();speedRun?.abort();voiceOff();vPanel(false)
   if(videoJob)$('videoCancel').click()
   $('mediaPlayer').pause()
   $('lastRun').textContent='Gaming pause · automatic scans suspended'
@@ -48,7 +48,7 @@ async function refreshResources(){
   for(const card of info.cards)metric(card.name,card.load==null?'Load unavailable':card.load+'% GPU · whole PC',card.used==null||card.total==null?'VRAM unavailable':card.used+' / '+card.total+' MiB VRAM · all apps')
   metric('Ollama · all apps',info.models==null?'Offline':info.models.length+' resident models',info.models?.map(m=>m.name+' · '+mem(m.vram)+' VRAM').join(' / ')||'No model memory reported')
   const ai=info.last
-  metric('Last completed local request',ai?ai.model+' · '+(ai.ms/1000).toFixed(1)+' s':'No requests yet',(info.busy?'Running now · ':'')+(ai?[ai.rate!=null?ai.rate+' tokens/s':'',ai.loadMs!=null?'Load '+ai.loadMs+' ms':'',timeLabel(ai.at)].filter(Boolean).join(' · '):'This server session'))
+  metric('Last completed local request',ai?ai.model+' · '+(ai.ms/1000).toFixed(1)+' s':'No requests yet',(info.busy?'Running now · ':'')+(ai?timingLine(ai)+' · '+timeLabel(ai.at):'This server session'))
   const a=[...drawTimes].sort((x,y)=>x-y)
   metric('Main chart · this tab',a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1)+' ms average':'No draws yet',a.length?'95th percentile '+a[Math.ceil(a.length*.95)-1].toFixed(1)+' ms · last '+a.length+' draws':'Open a chart to measure')
   const scan=resourceLast
@@ -58,6 +58,7 @@ async function refreshResources(){
  finally{$('resourceRefresh').disabled=false}
 }
 function initResources(session){
+ initSpeedTest()
  session?.addEventListener('gaming',e=>applyGaming(JSON.parse(e.data)))
  const modal=$('resourceDialog')
  $('ai').onclick=$('resourceButton').onclick=$('gamingResume').onclick=()=>{

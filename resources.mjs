@@ -46,22 +46,35 @@ export function resourceManager(send){
   for(const res of clients)notify(res)
   return {paused}
  }
- async function ollama(path,body){
+ async function ollama(path,body,flow){
   if(!body)return send(path)
   if(paused)throw Error('Resume Grace in Performance before starting local AI.')
   if(controller)throw Error('Grace is already using the local model. Wait for the current request.')
   controller=new AbortController()
+  const signal=flow?.signal?AbortSignal.any([controller.signal,flow.signal]):controller.signal
   const start=performance.now()
+  let firstMs=null
   try{
+   signal.throwIfAborted()
+   flow?.emit({stage:'Checking Ollama'})
    // Leave a model that was already resident under its existing owner's control.
-   const loaded=(await send('ps')).models.some(m=>m.name===body.model)
-   controller.signal.throwIfAborted()
+   const loaded=(await send('ps',undefined,signal)).models.some(m=>m.name===body.model)
+   signal.throwIfAborted()
    const request={...body,keep_alive:0}
    if(loaded)delete request.keep_alive
-   const result=await send(path,request,controller.signal)
+   flow?.emit({stage:loaded?'Processing prompt':'Waiting for model and prompt'})
+   const result=await send(path,request,signal,flow?event=>{
+    if(event.text&&firstMs===null)firstMs=Math.round(performance.now()-start)
+    flow.emit(event)
+   }:undefined)
+   signal.throwIfAborted()
    last={model:body.model,ms:Math.round(performance.now()-start),at:new Date().toISOString(),
+    firstMs,promptTokens:result.prompt_eval_count,
+    promptMs:Number.isFinite(result.prompt_eval_duration)?Math.round(result.prompt_eval_duration/1e6):null,
+    generateMs:Number.isFinite(result.eval_duration)?Math.round(result.eval_duration/1e6):null,
     tokens:result.eval_count,rate:result.eval_duration>0?Math.round(result.eval_count*1e9/result.eval_duration):null,
     loadMs:Number.isFinite(result.load_duration)?Math.round(result.load_duration/1e6):null,loaded}
+   flow?.emit({metrics:last})
    return result
   }finally{controller=null}
  }

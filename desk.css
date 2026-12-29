@@ -686,3 +686,10 @@ body:has(#paper:target) #videos{display:none}
 header #fileStatus{flex-basis:100%;margin:0;overflow-wrap:anywhere}
 header #fileStatus:empty{display:none}
 @media(max-width:720px){#searchTools{order:2;flex-basis:100%;max-width:none}}
+
+#chat #cancelChat,#speedStop{background:#472630;color:#ffb3b0;border-color:#994655;min-height:42px}
+#chat [hidden],#speedPanel [hidden]{display:none!important}
+#speedPanel{border-block:1px solid #284055;margin:12px 0;padding:12px 0}
+#speedPanel p{margin:5px 0;overflow-wrap:anywhere}
+#speedStatus{color:#93caff}
+#chatState{overflow-wrap:anywhere;max-height:5em;overflow:auto}

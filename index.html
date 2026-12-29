@@ -17,13 +17,13 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <div class="line wide"><button class=main id=setupSave>Save preferences</button><small id=setupResult role=status></small></div>
 </form>
 <details><summary>AI and voice setup</summary><p>Run Configure Grace.cmd from the extracted installer to choose a local Qwen model or download optional English voice files. Then reopen this panel. You can use the dashboard without Ollama. Review preferences in Memory.</p></details>
-<details><summary>What’s new</summary><p>Instant greetings, lighter small talk, clearer local AI errors and highlighted financial figures. Updates require access to the source repository.</p><button id=setupUpdates>Updates &amp; rollback →</button></details>
+<details><summary>What’s new</summary><p>Streaming chat, cancellation, focused prompts and a local speed test with exportable timings in Performance. Updates require access to the source repository.</p><button id=setupUpdates>Updates &amp; rollback →</button></details>
 <details><summary>Feedback &amp; diagnostics</summary><p>Tell the tester what you did, what you expected and what happened. Review the report below before sharing. Nothing is sent automatically.</p>
 <label>Area <select id=setupArea><option>General</option><option>Installation</option><option>Voice</option><option>Local AI</option><option>Charts</option><option>Data</option></select></label>
 <pre id=setupPreview></pre><button id=setupExport disabled>Save diagnostics JSON</button></details>
 </dialog>
 <dialog id=draftDialog aria-labelledby=draftTitle><div class=line><h2 id=draftTitle>Message Grace</h2><button id=collapseDraft>Back to chart ↙</button></div><small>Enter to send · Shift+Enter for a new line · Esc to return</small></dialog>
-<header><b>◈ &nbsp; Grace <small>1.0.3</small></b>
+<header><b>◈ &nbsp; Grace <small>1.0.4</small></b>
 <div id=searchTools><div id=finder><input autocomplete=off id=search placeholder="Search companies or tickers    Ctrl K" aria-label="Find company"><div id=matches></div></div><button id=filing disabled title="Refresh SEC financials for the selected stock">SEC ↓</button></div><nav aria-label="Main navigation"><a href="#desk">Overview</a><a id=alertLink href="#alerts">Alerts</a><a href="#videos">Research</a><a href="#disclosures">Disclosures</a><a href="#portfolio">Portfolio</a><a href="#options">Options</a><a href="#paper">Paper</a><a href="#ideas">Discover</a><a href="#calendar">Earnings</a><a href="#fund">Financials</a><a href="#market">Quotes</a><a href="#desk" id=openChat>Ask Grace</a><a id=memoryLink href="#memory">Memory</a></nav><div id=voiceHub>
 <button id=vOpen aria-expanded=false aria-controls=vPanel><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg> <span id=vLabel>Voice</span></button>
 <div id=vPanel hidden>
@@ -46,6 +46,10 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <div hidden id=gamingBanner>Gaming pause is on · <button id=gamingResume>Performance &amp; resume</button></div>
 <dialog id=resourceDialog aria-labelledby=resourceTitle>
 <div class=line><div><small id=resourceMode></small><h2 id=resourceTitle>Performance</h2></div><button id=resourceClose aria-label="Close performance">✕</button></div>
+<div id=speedPanel>
+<div class=line><strong>Local model speed test</strong><div><button id=speedRun>Test my PC</button> <button id=speedStop hidden>Cancel test</button> <button id=speedExport hidden>Export timings</button></div></div>
+<small>Runs a fictional finance question twice on the selected model. Direct Ollama first, then Grace with financial context. Closing this panel cancels the test. Exports only timing and model details.</small>
+<p id=speedStatus role=status></p><div id=speedResults></div></div>
 <div id=resourceMetrics></div>
 <p id=resourceTime role=status></p>
 <div class=line><button id=resourceRefresh>Refresh snapshot</button><button id=gamingToggle class=main>Pause for gaming</button></div>
@@ -406,7 +410,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <small id=chartScope></small><div id=chatOptions><select aria-label="Local model" id=engine><option value=1.7b>1.7B · Light</option><option value=4b>4B · Compact</option><option value=8b>8B · Fast</option><option value=14b>14B · Larger</option></select>
 <select id=mode><option>Analyst</option><option>Researcher</option><option>Devil’s advocate</option></select> <button id=challenge>Challenge my thesis</button></div>
 <div id=messages aria-live=polite></div>
-<form id=chat><textarea id=q rows=1 aria-label="Message Grace" required maxlength=1800 placeholder="Ask about this chart…" title="Enter to send · Shift+Enter for a new line"></textarea><button class=main id=send>Send ↑</button><button type=button id=expandDraft aria-haspopup=dialog>Expand ↗</button><button type=button id=keep>Save last question to journal</button></form>
+<form id=chat><textarea id=q rows=1 aria-label="Message Grace" required maxlength=1800 placeholder="Ask about this chart…" title="Enter to send · Shift+Enter for a new line"></textarea><button class=main id=send>Send ↑</button><button type=button id=cancelChat hidden>Cancel</button><button type=button id=expandDraft aria-haspopup=dialog>Expand ↗</button><button type=button id=keep>Save last question to journal</button></form>
 </section><section id=memory>
 <div id=decisions><div class=line><h2>Predictions &amp; decision review</h2><div><button id=reviewAll>All symbols</button> <button class=main id=track>Record decision</button></div></div>
 <p>Reviews use the first available daily close on or after the review date once the UTC day has ended. Price changes exclude dividends and fees. Check splits and data gaps. These are research notes, separate from your portfolio.</p>
@@ -548,10 +552,10 @@ function selectList(i){
  $('tickers').value=lists[i][1]
  $('listTitle').textContent='Watchlist · '+lists[i][0]
 }
-async function api(data){
+async function api(data,signal){
  data.epoch=vaultEpoch
  data.engine=prefs.graceEngine||'8b'
- const response=await fetch('/',{method:'POST',body:JSON.stringify(data)}).catch(()=>{throw Error('Server unavailable. Restart Start MyAgent.cmd.')})
+ const response=await fetch('/',{method:'POST',signal,body:JSON.stringify(data)}).catch(()=>{throw Error('Server unavailable. Restart Start MyAgent.cmd.')})
  const result=await response.json()
  if(result.error)throw Error(result.error)
  return result
@@ -621,20 +625,22 @@ $('chat').onsubmit=async e=>{
  const question=$('q').value.trim(),token=generation,topic=selected; if(!question||chatBusy)return;panel('Chat');chatBusy=true;$('chatState').textContent='Saving…'
  if($('draftDialog').open)$('collapseDraft').click()
  $('q').value='';$('send').disabled=true;bubble('You · '+topic,question)
- const msg=bubble('Grace','Working locally…')
+ const msg=bubble('Grace','Working locally…'),job=beginChat(msg)
+ let questionSaved=false
  try{
  const voiceToken=takeVoiceQuestion(question)
  const intent=chatIntent(question)
  const memories=intent?null:contextGrace(question),review=intent?null:reviewForQuestion(question)
- const saved=await vault('append',{content:question,id:currentThread,topic})
+ const saved=await api({kind:'storage',action:'append',content:question,id:currentThread,topic},job.signal)
+ questionSaved=true
   currentThread=saved.id
   if(!historyLog.length)$('threadName').textContent=(topic+' · '+question).slice(0,80)
   $('chatState').textContent='Question saved'
   historyLog.push({topic,role:'user',content:question})
-  const {answer,instant}=await api(intent?{question,thread:currentThread,topic}:{question,spoken:voiceToken!=null,thread:currentThread,topic,rows:review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{ ...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)},history:review?[]:historyLog.slice(0,-1).slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})
- if(token===generation){markdown(msg,'Grace\n'+answer);voiceAnswer(answer,voiceToken);historyLog.push({topic,role:'assistant',content:answer});$('chatState').textContent=instant?'Instant reply · Saved locally':'Saved locally';$('messages').scrollTop=msg.offsetTop-$('messages').offsetTop}
- }catch(e){voiceChatFailure();msg.textContent=e.message;if($('chatState').textContent!=='Question saved')$('q').value=question}
- finally{chatBusy=false;$('send').disabled=false;if(!chatIntent(question)?.answer)statusAI()}
+  const {answer,instant}=await job.ask(intent?{question,thread:currentThread,topic}:{question,spoken:voiceToken!=null,thread:currentThread,topic,rows:review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{ ...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)},history:review?[]:historyLog.slice(0,-1).slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})
+ if(token===generation){markdown(msg,'Grace\n'+answer);voiceAnswer(answer,voiceToken);historyLog.push({topic,role:'assistant',content:answer});job.finish(instant);$('messages').scrollTop=msg.offsetTop-$('messages').offsetTop}
+ }catch(e){voiceChatFailure();job.fail(e);if(!questionSaved&&!$('q').value)$('q').value=question}
+ finally{job.close();chatBusy=false;$('send').disabled=false;if(!chatIntent(question)?.answer)statusAI()}
 }
 
-</script><script src="/resources.js"></script><script src="/chat-route.js"></script><script src="/welcome.js"></script><script src="/history.js"></script><script src="/grace.js"></script><script src="/panel.js"></script><script src="/wallet.js"></script><script src="/technicals.js"></script><script src="/signals.js"></script><script src="/podcasts.js"></script><script src="/relationships.js"></script><script src="/media.js"></script><script src="/videos.js"></script><script src="/catchup.js"></script><script src="/alerts.js"></script><script src="/disclosures.js"></script><script src="/paper.js"></script><script src="/workspace.js"></script><script src="/wake.js"></script><script src="/voice.js"></script><script src="/patterns.js"></script><script src="/pattern-view.js"></script><script src="/charts.js"></script><script src="/chart-extras.js"></script><script src="/finance-plot.js"></script><script src="/fundamentals.js"></script><script src="/peers.js"></script><script src="/dcf.js"></script><script src="/quality.js"></script><script src="/financials.js"></script><script src="/discovery.js"></script><script src="/options.js"></script><script src="/desk.js"></script>
+</script><script src="/resources.js"></script><script src="/chat-route.js"></script><script src="/live-chat.js"></script><script src="/welcome.js"></script><script src="/history.js"></script><script src="/grace.js"></script><script src="/panel.js"></script><script src="/wallet.js"></script><script src="/technicals.js"></script><script src="/signals.js"></script><script src="/podcasts.js"></script><script src="/relationships.js"></script><script src="/media.js"></script><script src="/videos.js"></script><script src="/catchup.js"></script><script src="/alerts.js"></script><script src="/disclosures.js"></script><script src="/paper.js"></script><script src="/workspace.js"></script><script src="/wake.js"></script><script src="/voice.js"></script><script src="/patterns.js"></script><script src="/pattern-view.js"></script><script src="/charts.js"></script><script src="/chart-extras.js"></script><script src="/finance-plot.js"></script><script src="/fundamentals.js"></script><script src="/peers.js"></script><script src="/dcf.js"></script><script src="/quality.js"></script><script src="/financials.js"></script><script src="/discovery.js"></script><script src="/options.js"></script><script src="/desk.js"></script>

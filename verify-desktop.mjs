@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.2":"1.0.3")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.3":"1.0.4")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -140,6 +140,44 @@ try{
    })()`)
    console.log('Local greeting with save',reply)
    assert(reply.short&&reply.saved)
+   await evaluate(`(()=>{
+    window.realFetch=window.fetch
+    window.fetch=(url,opts)=>{
+     if(!opts?.body||typeof opts.body!=='string'||!opts.body.includes('"live":true'))return window.realFetch(url,opts)
+     const req=JSON.parse(opts.body)
+     if(req.kind==='speedTest'){
+      const metric={model:'qwen3:4b',ms:1200,rate:5,firstMs:100,loadMs:70,promptMs:20,generateMs:1100}
+      return Promise.resolve(new Response([{test:'Direct Ollama'},{metrics:metric},{test:'Grace Finance'},{metrics:metric},{result:{complete:true}}].map(x=>JSON.stringify(x)).join(String.fromCharCode(10))))
+     }
+     return Promise.resolve(new Response(new ReadableStream({start(s){
+      window.sendFrame=frame=>s.enqueue(new TextEncoder().encode(JSON.stringify(frame)+String.fromCharCode(10)))
+      opts.signal.addEventListener('abort',()=>s.error(opts.signal.reason))
+     }})))
+    }
+   })()`)
+   for(const partial of [false,true]){
+    await evaluate("window.sendFrame=null;$('q').value='Review my portfolio';$('chat').requestSubmit()")
+    await until(()=>evaluate("!!window.sendFrame && $('cancelChat').offsetWidth>0"))
+    if(partial){
+     await evaluate("window.sendFrame({text:'First words'})")
+     await until(()=>evaluate("$('messages').lastElementChild.textContent.includes('First words')"))
+    }
+    await evaluate("$('cancelChat').click()")
+    await until(()=>evaluate("!chatBusy && $('cancelChat').hidden && !$('send').disabled"))
+    assert(await evaluate("$('chatState').textContent==='Cancelled'"))
+   }
+   await evaluate("$('resourceButton').click();$('speedRun').click()")
+   await until(()=>evaluate("!$('speedExport').hidden && !$('speedRun').disabled"))
+   assert(await evaluate("$('speedResults').children.length===4"))
+   assert(await evaluate(`(()=>{
+    const old=downloadJSON
+    let report
+    downloadJSON=(_,data)=>{report=data}
+    try{$('speedExport').click();return report.tests.length===2&&!JSON.stringify(report).includes('portfolio')}
+    finally{downloadJSON=old}
+   })()`))
+   await evaluate("$('resourceClose').click();window.fetch=window.realFetch")
+   console.log('Cancel button before and during streaming, benchmark panel and report passed')
   }
   const stats=await evaluate("api({kind:'resources'})")
   assert(Number.isFinite(stats.cpu.server)&&stats.rss>0)

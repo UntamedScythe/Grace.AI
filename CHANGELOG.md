@@ -1,5 +1,10 @@
 # Grace changelog
 
+## 1.0.4
+
+- Stream chat replies with elapsed time and cancel before or during generation. Only completed replies are saved.
+- Reduce unrelated context for targeted stock questions and standalone definitions. Performance now compares a direct model call with a synthetic Grace finance prompt and exports timings.
+
 ## 1.0.3
 
 - Simple greetings and thanks reply immediately without loading Ollama. Short social questions use a smaller prompt. Stock questions still receive full financial context.
