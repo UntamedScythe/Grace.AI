@@ -678,3 +678,11 @@ body:has(#paper:target) #videos{display:none}
 #setupForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px}
 #setupForm .wide{grid-column:1/-1}
 #setupForm select,#setupFocus{display:block;width:100%;margin-top:5px;color:#e6edf7}
+
+#searchTools{display:flex;align-items:center;gap:7px;flex:1 1 290px;max-width:500px;min-width:0}
+#searchTools #finder{min-width:0;max-width:none}
+#filing{white-space:nowrap;color:#67e1bc;background:#102e30;border-color:#28564f;padding-inline:10px}
+#filing:disabled{color:#91a6b9}
+header #fileStatus{flex-basis:100%;margin:0;overflow-wrap:anywhere}
+header #fileStatus:empty{display:none}
+@media(max-width:720px){#searchTools{order:2;flex-basis:100%;max-width:none}}

@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.0":"1.0.1")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.1":"1.0.2")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -63,6 +63,38 @@ try{
  if(previous)assert.equal(await evaluate('prefs.graceEngine'),'4b')
  if(previous)assert.equal(await evaluate("JSON.parse(prefs['grace.note.MP'])"),'Desktop sample')
  if(!previous){
+  const checks=await evaluate(`(async()=>{
+   const original={selected,api,plotBars,fill:ctx.fillRect,text:ctx.fillText}
+   const calls=[],draws=[]
+   try{
+    selected='MSFT';updateFilingButton()
+    const button=$('filing'),target=button.textContent
+    const search=$('search').getBoundingClientRect(),sec=button.getBoundingClientRect()
+    if(!search.width||sec.left<search.right||Math.abs(search.top-sec.top)>10)throw Error('SEC placement')
+    api=async req=>{calls.push(req);throw Error('Mock SEC response')}
+    button.click();button.click()
+    await Promise.resolve()
+    if(button.disabled||!target.includes('MSFT')||calls.length!==1||!calls[0].refresh||calls[0].ticker!=='MSFT')throw Error('SEC action')
+    selected='BTC-USD';updateFilingButton()
+    if(!button.disabled)throw Error('SEC on Bitcoin')
+    selected=original.selected
+    api=original.api
+    plotBars=technicals(Array.from({length:140},(_,i)=>({date:new Date(Date.UTC(2025,0,i+1)).toISOString().slice(0,10),o:100,c:100+8*Math.sin(i/3),l:90,h:110,v:100})))
+    ctx.fillRect=function(...a){
+     if(this.fillStyle.includes('55, 220, 162')||this.fillStyle.includes('255, 101, 121')||['#37dca2ad','#ff6579b8'].includes(this.fillStyle))draws.push(a[3])
+     return original.fill.apply(this,a)
+    }
+    let label=''
+    ctx.fillText=function(...a){if(String(a[0]).startsWith('Hist '))label=a[0];return original.text.apply(this,a)}
+    visible.add('macd');paint()
+    return [draws.some(h=>h>0),draws.some(h=>h<0),!!label]
+   }finally{
+    ctx.fillRect=original.fill;ctx.fillText=original.text;plotBars=original.plotBars
+    visible.delete('macd');api=original.api;selected=original.selected;updateFilingButton();$('fileStatus').textContent='';paint()
+   }
+  })()`)
+  assert.deepEqual(checks,[true,true,true])
+  console.log('SEC placement, repeat-click guard, crypto and MACD bars passed')
   await evaluate("panel('Chat');$('q').focus()")
   const height=await evaluate("$('q').offsetHeight")
   await command('Input.insertText',{text:'Review free cash flow and margins. '.repeat(12)})

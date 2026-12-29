@@ -1,5 +1,9 @@
 # Grace changelog
 
+## 1.0.2
+
+- MACD now includes a signed histogram and a value for the selected candle. The SEC refresh button sits beside company search and shows its target ticker.
+
 ## 1.0.1
 
 - Chat now wraps and grows with your draft. Expand opens a wider editor. Enter sends, Shift+Enter adds a line and Escape returns to the chart without discarding text.

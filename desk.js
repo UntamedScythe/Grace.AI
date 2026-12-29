@@ -1,6 +1,6 @@
 const help={
  'RSI':'Relative strength index compares gains and losses over 14 sessions. Around 50 is neutral. Above 70 is often called overbought and below 30 oversold. Strong trends can persist at either extreme.',
- 'MACD':'12-day minus 26-day exponential moving average. Above zero indicates stronger recent momentum. Crossing above the 9-day signal line can indicate acceleration. There is no fixed good value.',
+ 'MACD':'Blue is the 12-period EMA minus the 26-period EMA. Orange is its 9-period signal. Histogram = MACD minus signal. Green bars are above the signal, red below. Taller bars mean a wider gap.',
  'SMA':'Simple moving average of daily closes. Trading above a rising average can suggest an uptrend. Shorter windows react faster and give more false signals.',
  'RVOL':'Trading volume divided by the prior 20-session average. 1× is typical. This screen flags 2× or more. Incomplete sessions can look unusually quiet. High volume alone gives no direction.',
  'Sales YoY':'Annual revenue change vs the preceding year. The default growth screen uses 15% or more. Check whether acquisitions or a weak prior year explain the increase.',
@@ -109,11 +109,20 @@ function drawMainChart(){
   trace('rsi',py,styles.rsi[1]);label('RSI '+fmt(b.rsi,1),3,row+11);row+=pane
  }
  if(visible.has('macd')){
-  const max=Math.max(.001,...bars.flatMap(t=>[Math.abs(t.macd),Math.abs(t.signal)]))
+  const max=Math.max(.001,...bars.flatMap(t=>[Math.abs(t.macd),Math.abs(t.signal),Math.abs(t.macdHist??0)]))
   const py=v=>row+pane*(.56-.39*v/max)
-  line(0,py(0),width,py(0),'#344158');label('0',width+6,py(0))
+  const barWidth=Math.min(22,dx*.78),zero=py(0)
+  bars.forEach((t,i)=>{
+   if(!Number.isFinite(t.macdHist)||!t.macdHist)return
+   ctx.fillStyle=t.macdHist>0?'#37dca2ad':'#ff6579b8'
+   ctx.fillRect(x(i)-barWidth/2,zero,barWidth,py(t.macdHist)-zero)
+  })
+  line(0,zero,width,zero,'#536679');label('0',width+6,zero)
   trace('macd',py,styles.macd[1]);trace('signal',py,'#ffbd72')
-  label('MACD '+fmt(b.macd,2),3,row+12,styles.macd[1]);label('Signal '+fmt(b.signal,2),100,row+12,'#ffbd72')
+  const digits=max<.1?4:max<1?3:2
+  label('MACD '+fmt(b.macd,digits),3,row+12,styles.macd[1])
+  label('Signal '+fmt(b.signal,digits),w/3,row+12,'#ffbd72')
+  label('Hist '+fmt(b.macdHist,digits),w*2/3,row+12,b.macdHist>0?'#67e1bc':b.macdHist<0?'#ff8392':'#a4b7cb')
  }
  if(visible.has('macd'))row+=pane
  paintPanes({bars,sub,b,row,pane,width,line,label,trace})

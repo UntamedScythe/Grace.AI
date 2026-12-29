@@ -36,6 +36,7 @@ function technicals(input,frame='day',benchmark=[]){
   const fast=exponential(12,12,i,c),slow=exponential(26,26,i,c)
   b.macd=slow==null?null:fast-slow
   b.signal=slow==null?null:exponential('signal',9,i-25,b.macd)
+  b.macdHist=b.signal==null?null:b.macd-b.signal
   if(p){
    const ch=c-p.c,h=b.h-p.h,l=p.l-b.l
    up=wilder(up,Math.max(ch,0),i);down=wilder(down,Math.max(-ch,0),i)

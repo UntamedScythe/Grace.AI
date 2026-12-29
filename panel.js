@@ -27,8 +27,15 @@ function contextPanel(){
  const chart=bars.length?{interval:typeof chartFrame==='undefined'?'day':chartFrame,logScale:typeof chartLog!=='undefined'&&chartLog,start:bars[0].date,end:bars.at(-1).date,sessions:bars.length,high:Math.max(...bars.map(b=>b.h)),low:Math.min(...bars.map(b=>b.l)),changePct:100*(prices.at(-1)/prices[0]-1),indicators:[...visible],endBar:bars.at(-1),sampledCloses:bars.filter((_,i)=>i%Math.ceil(bars.length/18)===0).map(b=>[b.date,b.c]),comparison}:null
  return {chart,marks,patterns:typeof patternContext==='function'?patternContext():{},headlines:[...$('news').querySelectorAll('a')].slice(0,4).map(n=>n.textContent.slice(0,260)),priorAnalysis:activeReport?.answer?.slice(0,1300)}
 }
+let filingBusy=false
+function updateFilingButton(){
+ const button=$('filing'),stock=selected&&!isCoin(selected)
+ button.disabled=filingBusy||!stock
+ button.textContent=stock?'SEC ↓ '+selected:'SEC ↓'
+ button.title=stock?'Refresh SEC financials for '+selected:'Select a US stock to refresh SEC financials'
+}
 function syncPanel(){
- activeReport=null;$('filing').disabled=$('deep').disabled=isCoin(selected);scope([]);$('reportsBody').replaceChildren();$('reportTitle').textContent=selected+' research'
+ activeReport=null;updateFilingButton();$('deep').disabled=isCoin(selected);scope([]);$('reportsBody').replaceChildren();$('reportTitle').textContent=selected+' research'
  $('fileStatus').textContent='';showChecks();showOutcomes()
 }
 function showChecks(){
@@ -57,15 +64,15 @@ function mergeRow(row){
 }
 async function downloadSelected(){
  const ticker=selected
- if(!ticker)return
- $('filing').disabled=true;$('fileStatus').textContent='Fetching '+ticker+'…'
+ if(!ticker||filingBusy||isCoin(ticker))return
+ filingBusy=true;updateFilingButton();$('fileStatus').textContent='Fetching '+ticker+'…'
  try{
   const row=await api({ticker,refresh:true})
   mergeRow(row)
   $('fileStatus').textContent=ticker+' · FY '+row.end+(row.issue?' · Check source notes':' loaded')
   if(selected===ticker)panel('Research')
  }catch(e){$('fileStatus').textContent=e.message}
- finally{$('filing').disabled=isCoin(selected)}
+ finally{filingBusy=false;updateFilingButton()}
 }
 async function analyze(kind,link){
  const ticker=selected,version=view

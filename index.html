@@ -17,14 +17,14 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <div class="line wide"><button class=main id=setupSave>Save preferences</button><small id=setupResult role=status></small></div>
 </form>
 <details><summary>AI and voice setup</summary><p>Run Configure Grace.cmd from the extracted installer to choose a local Qwen model or download optional English voice files. Then reopen this panel. You can use the dashboard without Ollama. Review preferences in Memory.</p></details>
-<details><summary>What’s new</summary><p>Chat grows as you type. Use Shift+Enter for a new line or Expand to review a long draft. Updates require access to the source repository.</p><button id=setupUpdates>Updates &amp; rollback →</button></details>
+<details><summary>What’s new</summary><p>Turn on MACD for a histogram with candle values. Refresh SEC financials beside company search. Updates require access to the source repository.</p><button id=setupUpdates>Updates &amp; rollback →</button></details>
 <details><summary>Feedback &amp; diagnostics</summary><p>Tell the tester what you did, what you expected and what happened. Review the report below before sharing. Nothing is sent automatically.</p>
 <label>Area <select id=setupArea><option>General</option><option>Installation</option><option>Voice</option><option>Local AI</option><option>Charts</option><option>Data</option></select></label>
 <pre id=setupPreview></pre><button id=setupExport disabled>Save diagnostics JSON</button></details>
 </dialog>
 <dialog id=draftDialog aria-labelledby=draftTitle><div class=line><h2 id=draftTitle>Message Grace</h2><button id=collapseDraft>Back to chart ↙</button></div><small>Enter to send · Shift+Enter for a new line · Esc to return</small></dialog>
-<header><b>◈ &nbsp; Grace <small>1.0.1</small></b>
-<div id=finder><input autocomplete=off id=search placeholder="Search companies or tickers    Ctrl K" aria-label="Find company"><div id=matches></div></div><nav aria-label="Main navigation"><a href="#desk">Overview</a><a id=alertLink href="#alerts">Alerts</a><a href="#videos">Research</a><a href="#disclosures">Disclosures</a><a href="#portfolio">Portfolio</a><a href="#options">Options</a><a href="#paper">Paper</a><a href="#ideas">Discover</a><a href="#calendar">Earnings</a><a href="#fund">Financials</a><a href="#market">Quotes</a><a href="#desk" id=openChat>Ask Grace</a><a id=memoryLink href="#memory">Memory</a></nav><div id=voiceHub>
+<header><b>◈ &nbsp; Grace <small>1.0.2</small></b>
+<div id=searchTools><div id=finder><input autocomplete=off id=search placeholder="Search companies or tickers    Ctrl K" aria-label="Find company"><div id=matches></div></div><button id=filing disabled title="Refresh SEC financials for the selected stock">SEC ↓</button></div><nav aria-label="Main navigation"><a href="#desk">Overview</a><a id=alertLink href="#alerts">Alerts</a><a href="#videos">Research</a><a href="#disclosures">Disclosures</a><a href="#portfolio">Portfolio</a><a href="#options">Options</a><a href="#paper">Paper</a><a href="#ideas">Discover</a><a href="#calendar">Earnings</a><a href="#fund">Financials</a><a href="#market">Quotes</a><a href="#desk" id=openChat>Ask Grace</a><a id=memoryLink href="#memory">Memory</a></nav><div id=voiceHub>
 <button id=vOpen aria-expanded=false aria-controls=vPanel><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg> <span id=vLabel>Voice</span></button>
 <div id=vPanel hidden>
 <div class=line><b>Talk to Grace</b><button id=vClose aria-label="Close voice panel">✕</button></div>
@@ -42,7 +42,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <button id=vPreview>Preview voice</button> <button id=vRead>Read last answer</button>
 <p>Try “Open MP”, “Add this to my growth watchlist”, “Open paper account” or ask about the chart. Review watchlist changes before saving.</p>
 <small>Say “Hey Grace” with your request, or pause and wait for the listening indicator. Up to 30 seconds per request. Audio stays in memory on this PC. Submitted questions enter chat history. Esc stops voice.</small>
-</details></div></div><button id=ai title="Open Performance">Local AI</button></header>
+</details></div></div><button id=ai title="Open Performance">Local AI</button><small id=fileStatus role=status></small></header>
 <div hidden id=gamingBanner>Gaming pause is on · <button id=gamingResume>Performance &amp; resume</button></div>
 <dialog id=resourceDialog aria-labelledby=resourceTitle>
 <div class=line><div><small id=resourceMode></small><h2 id=resourceTitle>Performance</h2></div><button id=resourceClose aria-label="Close performance">✕</button></div>
@@ -59,7 +59,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <div id=activePane><div id=coins><button id=bitcoin>₿ BTC</button><button id=ether>◆ ETH</button></div><div id=symbols></div>
 <p id=volflag></p></div><small role=status id=watchStatus></small>
 <label><input type=checkbox id=online> Auto research</label><p>Yahoo + Nasdaq · <span id=cadence>every 15 min</span> while open. Prices may lag. Optional SEC checks send your saved contact.</p>
-<button id=aboutGrace>About Grace</button> <button id=resourceButton>Performance</button> <button id=reload>Refresh now</button> <button id=filing>SEC ↓</button><small id=fileStatus role=status></small>
+<button id=aboutGrace>About Grace</button> <button id=resourceButton>Performance</button> <button id=reload>Refresh now</button>
 </aside>
 <main>
 <div class=line><div><small id=corp></small><div class=chartHeading><h1 id=selected>—</h1><button id=addNow>☆ Watch</button><button id=recordHere>Record decision</button></div></div><div id=last></div></div>

@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto'
 import {appRoot,locations,stableRoot,verifyDatabase} from './profile.mjs'
 
 // Only this pair has been verified to have the same schema and model preferences.
-const old='1.0.0',current='1.0.1'
+const old='1.0.1',current='1.0.2'
 const previous=path.resolve(process.argv[2])
 const test=process.argv[3]==='--test'
 if(test)assert(process.env.GRACE_PROFILE_ROOT&&process.env.GRACE_DESKTOP_TEST==='1')

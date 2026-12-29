@@ -2,7 +2,7 @@ param([switch]$Mic)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $dir="$PSScriptRoot\cache\desktop\test-$([guid]::NewGuid())"
-Expand-Archive -LiteralPath dist\Grace-1.0.1-Setup.zip -DestinationPath $dir
+Expand-Archive -LiteralPath dist\Grace-1.0.2-Setup.zip -DestinationPath $dir
 $env:GRACE_PROFILE_ROOT="$dir\Isolated"
 $env:GRACE_DESKTOP_TEST='1'
 function Invoke-TestSetup {
@@ -15,7 +15,7 @@ function Test-GraceWindow {
     if ($LASTEXITCODE) {throw 'Desktop check failed'}
 }
 Invoke-TestSetup
-$app="$dir\Preview\1.0.1"
+$app="$dir\Preview\1.0.2"
 Set-Content -LiteralPath "$app\resources.js" -Value 'repair fixture'
 Invoke-TestSetup -Repair
 if ((Get-Content "$app-before-repair-*\resources.js") -ne 'repair fixture') {throw 'Missing preserved files'}
@@ -27,9 +27,9 @@ $env:GRACE_PROFILE_ROOT="$dir\Isolated"
 node --input-type=module -e "import {createStore} from './storage.mjs';const db=createStore(process.argv[1]);db.dispatch({action:'boot',legacy:{research:'no','grace.note.AAPL':JSON.stringify('Browser sample')}});db.close()" "$app\private"
 if ($LASTEXITCODE) {throw 'Sample database failed'}
 if ($Mic) {Test-GraceWindow --migrated --mic} else {Test-GraceWindow --migrated}
-if (Test-Path -LiteralPath dist\Grace-1.0.0-Setup.zip) {
-    Expand-Archive -LiteralPath dist\Grace-1.0.0-Setup.zip -DestinationPath "$dir\Old"
-    Copy-Item -LiteralPath "$dir\Old\app" -Destination "$dir\Preview\1.0.0" -Recurse
+if (Test-Path -LiteralPath dist\Grace-1.0.1-Setup.zip) {
+    Expand-Archive -LiteralPath dist\Grace-1.0.1-Setup.zip -DestinationPath "$dir\Old"
+    Copy-Item -LiteralPath "$dir\Old\app" -Destination "$dir\Preview\1.0.1" -Recurse
     Invoke-TestSetup -Rollback
     Test-GraceWindow --migrated --previous
     Invoke-TestSetup
