@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.3":"1.0.4")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.4":"1.0.5")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -159,13 +159,18 @@ try{
     await evaluate("window.sendFrame=null;$('q').value='Review my portfolio';$('chat').requestSubmit()")
     await until(()=>evaluate("!!window.sendFrame && $('cancelChat').offsetWidth>0"))
     if(partial){
-     await evaluate("window.sendFrame({text:'First words'})")
-     await until(()=>evaluate("$('messages').lastElementChild.textContent.includes('First words')"))
+     await evaluate("window.sendFrame({stage:'Preparing your answer'});window.sendFrame({text:'First words'})")
+     await until(()=>evaluate("$('messages').lastElementChild.textContent.includes('Preparing your answer') && !$('messages').textContent.includes('First words')"))
     }
     await evaluate("$('cancelChat').click()")
     await until(()=>evaluate("!chatBusy && $('cancelChat').hidden && !$('send').disabled"))
     assert(await evaluate("$('chatState').textContent==='Cancelled'"))
    }
+   await evaluate("window.sendFrame=null;$('q').value='Review my portfolio';$('chat').requestSubmit()")
+   await until(()=>evaluate("!!window.sendFrame && !!document.querySelector('.chatProgress')"))
+   await evaluate("window.sendFrame({stage:'Preparing your answer'});window.sendFrame({result:{answer:'**Summary** ready'}})")
+   await until(()=>evaluate("!chatBusy && !document.querySelector('.chatProgress') && $('messages').lastElementChild.querySelector('strong')?.textContent==='Summary'"))
+   assert(await evaluate("!$('messages').textContent.includes('Preparing your answer')"))
    await evaluate("$('resourceButton').click();$('speedRun').click()")
    await until(()=>evaluate("!$('speedExport').hidden && !$('speedRun').disabled"))
    assert(await evaluate("$('speedResults').children.length===4"))

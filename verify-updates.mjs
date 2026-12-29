@@ -25,7 +25,7 @@ try{
      if($('journal').value!=='Simulated note')throw Error('Migration not loaded')
      $('updatesPanel').open=true
      await new Promise(done=>setTimeout(done,300))
-     if(!$('updateCurrent').textContent.includes('1.0.4'))throw Error('Version indicator')
+     if(!$('updateCurrent').textContent.includes('1.0.5'))throw Error('Version indicator')
      await $('updateCheck').onclick()
      if($('updateInstall').hidden||!$('updateNotes').textContent.includes('<b>Test</b>')||$('updateNotes').querySelector('b'))throw Error('Notes preview')
      window.confirm=()=>false
@@ -52,7 +52,7 @@ try{
   for await(const chunk of req)body+=chunk
   if(body&&JSON.parse(body).kind==='updates'){
    const {action}=JSON.parse(body)
-   return res.end(JSON.stringify({version:'1.0.4',previous:'0.9.9.1',previousHash:'old',pending:action==='install'?'1.0.5':action==='rollback'?'0.9.9.1':undefined,offer:action==='check'?{version:'1.0.5',commit:'0123456789abcdef',hash:'new',notes:'Offline simulation · <b>Test</b>'}:undefined}))
+   return res.end(JSON.stringify({version:'1.0.5',previous:'0.9.9.1',previousHash:'old',pending:action==='install'?'1.0.6':action==='rollback'?'0.9.9.1':undefined,offer:action==='check'?{version:'1.0.6',commit:'0123456789abcdef',hash:'new',notes:'Offline simulation · <b>Test</b>'}:undefined}))
   }
   if(body&&JSON.parse(body).online){networkAttempts++;return res.end(JSON.stringify({error:'Offline test'}))}
   const r=await fetch(origin+req.url,{method:req.method,headers:{origin},body:body||undefined})

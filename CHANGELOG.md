@@ -1,5 +1,10 @@
 # Grace changelog
 
+## 1.0.5
+
+- Show a single timed status line until Grace replaces it with the finished reply. Keep draft fragments out of chat, speech and history.
+- Default to a short finance conclusion and up to three supporting points. Ask for a deep dive for longer analysis. Flag unfinished answers for retry.
+
 ## 1.0.4
 
 - Stream chat replies with elapsed time and cancel before or during generation. Only completed replies are saved.

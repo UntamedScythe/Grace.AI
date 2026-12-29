@@ -62,10 +62,12 @@ export function resourceManager(send){
    signal.throwIfAborted()
    const request={...body,keep_alive:0}
    if(loaded)delete request.keep_alive
-   flow?.emit({stage:loaded?'Processing prompt':'Waiting for model and prompt'})
+   flow?.emit({stage:loaded?'Reading your question':'Waiting for the model'})
    const result=await send(path,request,signal,flow?event=>{
-    if(event.text&&firstMs===null)firstMs=Math.round(performance.now()-start)
-    flow.emit(event)
+    if(event.text&&firstMs===null){
+     firstMs=Math.round(performance.now()-start)
+     flow.emit({stage:'Preparing your answer'})
+    }
    }:undefined)
    signal.throwIfAborted()
    last={model:body.model,ms:Math.round(performance.now()-start),at:new Date().toISOString(),

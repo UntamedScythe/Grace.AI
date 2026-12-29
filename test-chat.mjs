@@ -9,7 +9,7 @@ globalThis.fetch=async(url,options)=>{
  if(url.endsWith('/ps'))return Response.json({models:[]})
  assert(url.endsWith('/chat'))
  body=JSON.parse(options.body)
- return fail?Response.json({error:'model runner failed to load'},{status:500}):Response.json({message:{content:'ok'}})
+ return fail?Response.json({error:'model runner failed to load'},{status:500}):Response.json({message:{content:body.format?JSON.stringify({answer:'ok',points:[]}):'ok'}})
 }
 try{
  for(const question of ['hi','Hey Grace!', 'Hello, Grace.', 'Thanks!', 'Good morning', 'Are you there?']){
@@ -25,6 +25,9 @@ try{
  await handle({question:'Hi, what about MP?',engine:'1.7b',rows:{selected:'MP'}})
  assert.equal(body.options.num_ctx,16384)
  assert(body.messages.at(-1).content.includes('"selected":"MP"'))
+ assert.equal(body.format.type,'object')
+ await handle({question:'Give me a detailed analysis of MP',rows:{selected:'MP'}})
+ assert.equal(body.format,undefined)
  fail=true
  await assert.rejects(handle({question:'Analyze MP',engine:'14b'}),/qwen3:14b.*HTTP 500.*model runner failed to load/)
  console.log('Greeting bypass, mixed prompts, lightweight chat, finance and Ollama error details passed')

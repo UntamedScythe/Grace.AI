@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
-import {contextFor,readGeneration} from './inference.mjs'
+import {finalReply,contextFor,readGeneration} from './inference.mjs'
 const enc=new TextEncoder()
 const line=o=>JSON.stringify(o)+'\n'
 const frames=line({message:{content:'Hi 🌍'}})+line({done:true,message:{content:'!'},eval_count:2})
@@ -41,6 +41,7 @@ globalThis.fetch=async(url,opts)=>{
   s.enqueue(enc.encode(line({message:{content:'first fragment'}})))
   opts.signal.addEventListener('abort',()=>{cancelled++;s.error(opts.signal.reason)})
  }}))
+ if(req.format)return new Response(line({done:true,message:{content:JSON.stringify({answer:'Hi 🌍!',points:['**Fact**']})}}))
  return new Response(frames.trim())
 }
 async function until(check){
@@ -61,7 +62,8 @@ try{
   if(mode==='partial'){
    const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
    let text=''
-   while(!text.includes('first fragment'))text+=(await reader.read()).value
+   while(!text.includes('Preparing your answer')){const chunk=await reader.read();assert(!chunk.done);text+=chunk.value}
+   assert(!text.includes('first fragment'))
   }
   stop.abort()
   await until(()=>cancelled>before)
@@ -69,7 +71,12 @@ try{
  }
  mode='done'
  const answer=await (await post(chat)).text()
- assert(answer.includes('Hi 🌍!'))
+ assert(answer.includes('Hi 🌍!\\n\\n• **Fact**'))
+ assert(!answer.includes('"text":'))
+ assert.throws(()=>finalReply({message:{content:'We are given some context'}}))
+ assert.throws(()=>finalReply({message:{content:'half'},done_reason:'length'}))
+ assert.throws(()=>finalReply({message:{content:'{"answer":"Plan: draft","points":[]}'}},true))
+ assert.equal(finalReply({message:{content:'<think>draft</think>Done'}}),'Done')
  assert.equal((await api({kind:'storage',action:'open',epoch,id})).messages.length,2)
  const sample=await (await post({kind:'speedTest',live:true,engine:'1.7b'})).text()
  assert.equal(sample.match(/"metrics":/g).length,2)

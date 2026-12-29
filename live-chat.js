@@ -25,9 +25,11 @@ function beginChat(msg){
  const controller=new AbortController(),start=performance.now()
  const signal=controller.signal
  const cancel=$('cancelChat')
- let stage='Saving question',partial='',first=null
+ let stage='Saving question'
+ $('chatState').textContent=''
+ msg.classList.add('chatProgress')
  const show=()=>{
-  $('chatState').textContent=stage+' · '+((performance.now()-start)/1000).toFixed(1)+' s'
+  msg.textContent=stage+' · '+((performance.now()-start)/1000).toFixed(1)+' s'
  }
  const timer=setInterval(show,250)
  const stop=()=>controller.abort()
@@ -43,24 +45,19 @@ function beginChat(msg){
    if(chatIntent(data.question)?.answer)return api(data,signal)
    return receiveLive(data,signal,frame=>{
     if(frame.stage){stage=frame.stage;show()}
-    if(frame.text){
-     const box=$('messages'),follow=box.scrollHeight-box.scrollTop-box.clientHeight<70
-     if(!partial){first=Math.round(performance.now()-start);stage='Writing';msg.textContent='Grace\n';show()}
-     partial+=frame.text
-     msg.append(frame.text)
-     if(follow)box.scrollTop=box.scrollHeight
-    }
+
    })
   },
   finish(instant){
-   $('chatState').textContent=instant?'Instant reply · Saved locally':'Saved · '+(first==null?'':'first text '+(first/1000).toFixed(1)+' s · ')+((performance.now()-start)/1000).toFixed(1)+' s total'
+   $('chatState').textContent=instant?'Instant reply · Saved locally':'Saved locally'
   },
   fail(error){
    const reason=signal.aborted?(signal.reason?.name==='TimeoutError'?'Request timed out':'Cancelled'):error.message
    $('chatState').textContent=reason
-   msg.textContent=(partial?partial+'\n\nIncomplete · ':'')+reason
+   msg.textContent=reason
   },
   close(){
+   msg.classList.remove('chatProgress')
    clearInterval(timer);clearTimeout(watchdog)
    activeChat=null;cancel.hidden=true;cancel.onclick=null;$('send').hidden=false
   }
@@ -69,7 +66,7 @@ function beginChat(msg){
 
 function timingLine(stats){
  const seconds=n=>Number.isFinite(n)?(n/1000).toFixed(2)+' s':'—'
- return ['Load '+seconds(stats.loadMs),'prompt '+seconds(stats.promptMs),'first text '+seconds(stats.firstMs),
+ return ['Load '+seconds(stats.loadMs),'prompt '+seconds(stats.promptMs),'first model text '+seconds(stats.firstMs),
   'generation '+seconds(stats.generateMs),'total '+seconds(stats.ms), (stats.rate??'—')+' tokens/s',
   (stats.promptTokens??'—')+' input tokens',stats.loaded?'already loaded':'not previously loaded'].join(' · ')
 }
@@ -94,7 +91,6 @@ function initSpeedTest(){
    await receiveLive({kind:'speedTest'},controller.signal,event=>{
     if(event.test)step=event.test
     if(event.stage)stage=event.stage
-    if(event.text)stage='Generating'
     if(event.metrics){
      const m=event.metrics
      report.tests.push({test:step,model:m.model,loaded:m.loaded,loadMs:m.loadMs,promptMs:m.promptMs,
@@ -104,7 +100,7 @@ function initSpeedTest(){
     }
     show()
    })
-   status.textContent='Complete · '+model.toUpperCase()+' · timings overlap. Compare prompt time and first text.'
+   status.textContent='Complete · '+model.toUpperCase()+' · timings overlap. Compare prompt time and first model text.'
   }catch(e){
    const cancelled=controller.signal.aborted
    status.textContent=cancelled?controller.signal.reason.message:e.message

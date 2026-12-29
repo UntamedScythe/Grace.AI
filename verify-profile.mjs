@@ -21,12 +21,12 @@ async function check(){
    if(result.error)throw Error(result.error)
    return result
   }
-  assert((await (await fetch(origin)).text()).includes('1.0.4'))
+  assert((await (await fetch(origin)).text()).includes('1.0.5'))
   assert((await (await fetch(origin+'/history.js')).text()).includes('profileLocations'))
   assert.equal((await api({kind:'profileLocations'})).data,paths.data)
   const boot=await api({kind:'storage',action:'boot'})
   const backup=await api({kind:'storage',action:'export',epoch:boot.epoch})
-  assert.equal(backup.version,'1.0.4')
+  assert.equal(backup.version,'1.0.5')
   assert.equal(backup.book.entries.length,boot.count)
   assert.equal(backup.chats.length,boot.threads.length)
   assert((await api({kind:'secContact'})).configured)
