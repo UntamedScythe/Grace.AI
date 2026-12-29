@@ -1,26 +1,52 @@
+// One valuation path for the dashboard and local assistant.
 function valuation(data){
- const row=data.ttm.at(-1),list=data.listing,bar=data.bar
- const useList=list?.price>0&&(!bar||list.date>=bar.date)
+ const row=data.ttm?.at(-1),list=data.listing,bar=data.bar
+ const valid=n=>Number.isFinite(n)&&n>0
+ const days=(a,b)=>(Date.parse(a)-Date.parse(b))/86400000
+ const useList=valid(list?.price)&&(!valid(bar?.c)||list.date>=bar.date)
  const price=useList?list.price:bar?.c,date=useList?list.date:bar?.date
- const age=(Date.parse(date)-Date.parse(row?.end))/86400000
- const aligned=price>0&&age>=0&&age<=190
+ const aligned=d=>days(d,row?.end)>=0&&days(d,row?.end)<=190
  const get=k=>row?.d[k]?.v
- const direct=useList&&Number.isFinite(list.eps)
- const eps=direct?list.eps:aligned?get('eps'):null
- const cap=useList&&list.cap>0?list.cap:aligned&&get('shares')>0?price*get('shares'):null
- const estimate=!(useList&&list.cap>0)
+ const split=data.qualitySplits?.some(d=>d>row?.end&&d<=date)
+ const freshListing=useList&&Number.isFinite(Date.parse(date))
+ const direct=freshListing&&Number.isFinite(list.eps)
+ const eps=direct?list.eps:aligned(date)&&!split?get('eps'):null
+ const snap=data.capSnapshot
+ const fromNasdaq=valid(snap?.cap)&&aligned(snap.date)&&(!date||Math.abs(days(snap.date,date))<=5)
+ const fromList=freshListing&&valid(list.cap)&&aligned(date)
+ const shares=get('shares')
+ const cap=fromList?list.cap:fromNasdaq?snap.cap:valid(price)&&aligned(date)&&valid(shares)&&!split?price*shares:null
+ const estimate=!fromList&&!fromNasdaq
+ const capSource=fromList?'Yahoo · '+date:fromNasdaq?'Nasdaq · retrieved '+snap.date:valid(cap)?'Yahoo close × SEC period-end shares · '+date:'No matching market cap'
  const metrics=[]
+ const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:6})
  function add(name,a,b,why,approx=false){
-  const label=!Number.isFinite(a)||!Number.isFinite(b)?'—':b<=0?'N/M':(approx?'≈ ':'')+(a/b).toFixed(2)+'×'
-  metrics.push({name,label,why,inputs:Number.isFinite(a)&&Number.isFinite(b)?a.toLocaleString('en-US',{maximumFractionDigits:5})+' ÷ '+b.toLocaleString('en-US',{maximumFractionDigits:5}):'Comparable data unavailable'})
+  const missing=!valid(a)||!Number.isFinite(b)
+  const status=missing?'Unavailable':b<=0?'N/M':approx?'Estimated':'Calculated'
+  const label=status==='N/M'?'N/M':missing?'—':(approx?'≈ ':'')+(a/b).toFixed(2)+'×'
+  const inputs=missing?'Missing or mismatched inputs.':fmt(a)+' ÷ '+fmt(b)
+  metrics.push({name,label,status,why,inputs})
  }
- if(Number.isFinite(eps))add('Trailing P/E',price,eps,'Price per share divided by '+(direct?'Yahoo trailing EPS.':'reported SEC diluted EPS for the trailing year.'))
- else add('Trailing P/E',aligned?cap:null,get('common')??get('net'),'Market capitalization divided by trailing '+(get('common')!=null?'income available to common shareholders.':'net income. This proxy can differ from diluted P/E.'),true)
- add('Price / sales',aligned?cap:null,get('revenue'),'Market capitalization divided by trailing revenue.',estimate)
- add('Price / book',aligned?cap:null,get('equity'),'Market capitalization divided by period-end shareholders’ equity.',estimate)
- add('Price / FCF',aligned?cap:null,get('fcf'),'Market capitalization divided by trailing free cash flow.',estimate)
- return {metrics,price,date,cap,estimate,end:row?.end}
+ function provider(name,n,why,reported=false){
+  const status=!Number.isFinite(n)?'Unavailable':n<=0?'N/M':reported?'Reported':'Estimated'
+  metrics.push({name,status,why,label:valid(n)?(reported?'':'≈ ')+n.toFixed(2)+'×':status==='N/M'?'N/M':'—',inputs:valid(n)?'Provider multiple · '+date:'No usable provider multiple for this quote.'})
+ }
+ const missing=!row?'No four consecutive SEC quarters.':split?'A split affects the share basis.':!aligned(date)?'Check price and earnings dates.':'Missing price, shares or income.'
+ if(Number.isFinite(eps)&&valid(price))add('Trailing P/E',price,eps,'Yahoo price on '+date+' divided by '+(direct?'Yahoo trailing EPS.':'SEC diluted EPS for the year ended '+row.end+'.'))
+ else if(freshListing&&valid(list.pe))provider('Trailing P/E',list.pe,'Yahoo trailing P/E · '+date+'.',true)
+ else add('Trailing P/E',cap,get('common')??get('net'),valid(cap)?capSource+' market cap divided by trailing SEC '+(get('common')!=null?'common earnings':'net income')+' ending '+row.end+'. Proxy may differ from diluted P/E.':missing+' Refresh SEC with online data enabled.',true)
+ add('Price / sales',cap,get('revenue'),'Market cap divided by trailing revenue.',estimate)
+ add('Price / book',cap,get('equity'),'Market cap divided by period-end equity.',estimate)
+ add('Price / FCF',cap,get('fcf'),'Market cap divided by trailing operating cash flow less capital spending.',estimate)
+ if(freshListing&&Number.isFinite(list.forwardEPS))add('Forward P/E',price,list.forwardEPS,'Yahoo price divided by estimated forward EPS · '+date+'.',true)
+ else provider('Forward P/E',freshListing?list.forwardPE:null,'Yahoo forward multiple requires a matching analyst estimate.')
+ provider('PEG',freshListing?list.peg:null,'Yahoo PEG uses estimated earnings growth. Check the forecast horizon before comparing companies.')
+ for(const m of metrics){
+  if(m.status==='N/M')m.why+=' Nonpositive denominator or provider multiple.'
+ }
+ return {metrics,price,date,cap,capSource,estimate,end:row?.end}
 }
+if(typeof module!=='undefined')module.exports={valuation}
 const ratioChecks=[
  ['Current ratio','current','due','Current assets ÷ current liabilities'],
  ['Cash ratio','liquid','due','Cash and short-term investments ÷ current liabilities'],
@@ -47,14 +73,26 @@ function renderFundamentals(data,display,format,trace,refresh){
  root.replaceChildren()
  const head=element('div');head.className='line'
  head.append(element('h3','Latest valuation'),filingLink(v.price?'Yahoo · '+format(v.price,'price')+' · '+v.date:'Price unavailable','https://finance.yahoo.com/quote/'+data.ticker))
- const grid=element('div'),note=element('p');grid.className='valGrid'
- for(const m of v.metrics){
-  const b=act('',()=>{note.textContent=m.name+' · '+m.why+' '+m.inputs})
-  b.append(element('small',m.name),element('strong',m.label));b.title=m.why;grid.append(b)
+ const grid=element('div'),note=element('p'),ask=act('Ask Grace',()=>researchDraft(data.ticker,'Explain '+data.ticker+' '+chosen.name+' and its limitations. Saved valuation · '+chosen.label+' · '+chosen.status+' · '+chosen.why+' '+chosen.inputs))
+ grid.className='valGrid'
+ let chosen
+ function select(m){
+  chosen=m
+  note.textContent=m.name+' · '+m.status+' · '+m.why+' '+m.inputs
+  ask.textContent='Ask about '+m.name
+  Array.from(grid.children).forEach((b,i)=>b.setAttribute('aria-pressed',v.metrics[i]===m))
  }
- note.textContent=v.metrics[0].why+' '+v.metrics[0].inputs
- const info=element('small','Trailing year ending '+(v.end||'—')+' · '+(v.estimate?'Estimated market cap uses price × period-end shares.':'Market cap from Yahoo screener.')+' ≈ estimate · N/M means nonpositive denominator · — missing or mismatched inputs. '+(v.date&&Date.now()-Date.parse(v.date)>5*86400000?'Older price. Refresh before relying on these figures.':''))
- root.append(head,grid,note,info)
+ for(const m of v.metrics){
+  const b=act('',()=>select(m))
+  b.append(element('small',m.name),element('strong',m.label),element('small',m.status))
+  b.title=m.why+' '+m.inputs;b.dataset.status=m.status;grid.append(b)
+ }
+ select(v.metrics[0])
+ const count=v.metrics.filter(m=>m.status!=='Unavailable').length
+ head.append(element('small',count+' of '+v.metrics.length+' covered · N/M means not meaningful'))
+ const info=element('details')
+ info.append(element('summary','Sources and coverage'),element('p','SEC trailing year ending '+(v.end||'unavailable')+' · Market cap · '+v.capSource+'. Estimates use ≈. '+(v.date&&Date.now()-Date.parse(v.date)>5*86400000?'Older price. Refresh before relying on these figures.':'')),filingLink('SEC financials',$('finSource').href),element('span','  '),filingLink('Nasdaq summary','https://www.nasdaq.com/market-activity/stocks/'+data.ticker.toLowerCase()))
+ root.append(head,grid,note,ask,info)
  const ratios=element('details');ratios.append(element('summary','Liquidity, leverage, returns & efficiency'))
  const wrap=element('div'),t=element('table'),th=t.createTHead().insertRow()
  wrap.className='finNumbers'

@@ -11,7 +11,7 @@ function switchGrace(){
  $('compare').textContent='Compare';$('pen').value='Pan';$('hint').textContent=''
  const thesis=savedJSON('thesis.'+selected,{})
  $('thesisFor').value=thesis.support||'';$('thesisAgainst').value=thesis.challenge||'';$('thesisOn').checked=!!thesis.on
- $('journal').value=savedJSON('note.'+selected,'');$('noteLabel').textContent=selected
+ $('journal').value=selected?savedJSON('note.'+selected,''):'';$('noteLabel').textContent=selected
 
  $('saved').textContent=''
 }

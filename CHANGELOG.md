@@ -1,5 +1,11 @@
 # Grace changelog
 
+## 1.1.0
+
+- Separate EPS growth from reported basic and diluted amounts. Look up selected-company EPS and P/E locally.
+- Show valuation coverage, source details, forward P/E and PEG where supplied. Add a Nasdaq capitalization fallback for estimated multiples on online SEC refresh.
+- Route finance questions to targeted local guidance. Add manual correction flags in Memory, a shared contributor guide and 60 finance checks.
+
 ## 1.0.5
 
 - Show a single timed status line until Grace replaces it with the finished reply. Keep draft fragments out of chat, speech and history.

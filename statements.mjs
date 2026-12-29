@@ -1,7 +1,7 @@
 const flows={
  revenue:'RevenueFromContractWithCustomerExcludingAssessedTax Revenues SalesRevenueNet RevenueFromContractWithCustomerIncludingAssessedTax',
  cost:'CostOfRevenue CostOfGoodsAndServicesSold',gross:'GrossProfit',research:'ResearchAndDevelopmentExpense',admin:'SellingGeneralAndAdministrativeExpense',
- operating:'OperatingIncomeLoss',interest:'InterestExpenseNonOperating InterestExpense',tax:'IncomeTaxExpenseBenefit',net:'NetIncomeLoss',common:'NetIncomeLossAvailableToCommonStockholdersBasic',eps:'EarningsPerShareDiluted',
+ operating:'OperatingIncomeLoss',interest:'InterestExpenseNonOperating InterestExpense',tax:'IncomeTaxExpenseBenefit',net:'NetIncomeLoss',common:'NetIncomeLossAvailableToCommonStockholdersBasic',eps:'EarningsPerShareDiluted',basicEPS:'EarningsPerShareBasic',
  ocf:'NetCashProvidedByUsedInOperatingActivities',capex:'PaymentsToAcquirePropertyPlantAndEquipment',invest:'NetCashProvidedByUsedInInvestingActivities',finance:'NetCashProvidedByUsedInFinancingActivities',comp:'ShareBasedCompensation',buybacks:'PaymentsForRepurchaseOfCommonStock',dividends:'PaymentsOfDividends PaymentsOfDividendsCommonStock'
 }
 const points={
@@ -33,7 +33,7 @@ export function statements(doc,ticker){
  if(!gaap)throw Error('No US GAAP statements in this filing.')
  const refs=[],index={}
  for(const [k,tags] of Object.entries({...flows,...points})){
-  const map=index[k]=new Map(),unit=k==='eps'?'USD/shares':k==='shares'?'shares':'USD'
+  const map=index[k]=new Map(),unit=['eps','basicEPS'].includes(k)?'USD/shares':k==='shares'?'shares':'USD'
   for(const tag of tags.split(' '))for(const f of gaap[tag]?.units?.[unit]||[]){
    if(!/^10-[KQ](?:\/A)?$/.test(f.form)||!Number.isFinite(f.val)||!f.end||!!f.start!==!!flows[k])continue
    const key=(f.start||'')+'|'+f.end
@@ -86,7 +86,7 @@ export function statements(doc,ticker){
   for(const k of Object.keys(flows)){
    const map=index[k]
    d[k]=single(map.get(start+'|'+end))
-   if(d[k]||annual||k==='eps')continue
+   if(d[k]||annual||k==='eps'||k==='basicEPS')continue
    const total=[...map.values()].findLast(r=>r.end===end&&span(r.start,end)>150&&span(r.start,end)<=381&&map.has(r.start+'|'+new Date((day(start)-1)*86400000).toISOString().slice(0,10)))
    if(total){
     const prior=map.get(total.start+'|'+new Date((day(start)-1)*86400000).toISOString().slice(0,10))
@@ -104,7 +104,7 @@ export function statements(doc,ticker){
   const d={}
   for(const k of Object.keys(flows)){
    d[k]=single(index[k].get(start+'|'+end))
-   if(!d[k]&&k!=='eps')d[k]=calc('Sum of four consecutive fiscal quarters',sum,...four.map(p=>p.d[k]))
+   if(!d[k]&&k!=='eps'&&k!=='basicEPS')d[k]=calc('Sum of four consecutive fiscal quarters',sum,...four.map(p=>p.d[k]))
   }
   ttm.push(finish({start,end,d}))
  }

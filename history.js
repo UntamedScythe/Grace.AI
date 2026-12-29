@@ -45,6 +45,35 @@ window.addEventListener('beforeunload',e=>{
  if(writeFailed||pendingChanges().length){flushPrefs().catch(()=>{});e.preventDefault();e.returnValue=true}
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPrefs().catch(()=>{})})
+// The untickered note belongs to Memory. Keeping the existing note format
+// preserves backup and rollback compatibility. No symbols or model context use it.
+function readFlags(){
+ try{
+  const flags=JSON.parse(savedJSON('note.','[]'))
+  return Array.isArray(flags)?flags.filter(r=>r&&[r.topic,r.at,r.excerpt,r.note].every(t=>typeof t==='string')).slice(0,40):[]
+ }catch{return []}
+}
+function saveFlags(items){storeJSON('note.',JSON.stringify(items));showFlags()}
+function flagReply(node,topic,answer){
+ const button=act('Flag for review',()=>{
+  const flags=readFlags()
+  if(flags.length>=40)return alert('Review saved flags in Memory first.')
+  const note=prompt('What should be checked? Saves a local note and the first 400 characters of this reply in Memory.','')
+  if(!note?.trim())return
+  flags.unshift({topic:String(topic||'Chat'),at:new Date().toISOString(),note:note.trim().slice(0,500),excerpt:answer.slice(0,400)})
+  saveFlags(flags);button.textContent='Flagged in Memory';button.disabled=true
+ })
+ button.className='flagReply';node.append(button)
+}
+function showFlags(){
+ const items=readFlags(),root=$('reviewFlags')
+ root.replaceChildren(element('summary','Flagged answers · '+items.length),element('p','Local notes for review. These excerpts remain here after chat deletion until you remove them. Grace does not learn from unverified corrections.'))
+ items.forEach((r,i)=>{
+  const card=element('article')
+  card.append(element('small',r.topic+' · '+r.at.slice(0,10)),element('p',r.excerpt),element('strong',r.note),act('Remove flag',()=>{items.splice(i,1);saveFlags(items)}))
+  root.append(card)
+ })
+}
 function displayThread(c){
  currentThread=c?.id||null;historyLog=c?.messages||[];generation++
  $('messages').replaceChildren()
@@ -55,7 +84,7 @@ function displayThread(c){
   const title=element('small',(m.role==='user'?'You':'Grace')+(m.topic?' · '+m.topic:'')+' · '+new Date(m.time).toLocaleString())
   const content=element('div')
   if(m.role==='user')content.textContent=m.content
-  else markdown(content,m.content)
+  else {markdown(content,m.content);flagReply(content,m.topic,m.content)}
   item.append(title,content);$('messages').append(item)
  }
  $('messages').scrollTop=$('messages').scrollHeight
@@ -178,7 +207,7 @@ async function startGrace(){
   }
   const data=await vault('boot',{legacy})
   vaultEpoch=data.epoch
-  Object.assign(initialPrefs,data.settings);Object.assign(confirmed,data.settings)
+  Object.assign(initialPrefs,data.settings);Object.assign(confirmed,data.settings);showFlags()
   lists.push(...(JSON.parse(prefs.watchlists||'null')||[['Starter',prefs.tickers||'AAPL MSFT NVDA GOOGL AMZN META COST AMD']]))
   Object.assign(limits,JSON.parse(prefs.limits||'{}'))
   logGrace=savedJSON('log',[])

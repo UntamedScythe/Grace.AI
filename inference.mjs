@@ -26,11 +26,13 @@ export async function readGeneration(response,emit){
 
 export function contextFor(question,rows,history){
  const q=question.trim()
- if(!rows||rows.review)return {rows,history:history.slice(-6)}
+ if(!rows||rows.review)return {rows:rows?.company?{...rows,company:companyContext(rows.company)}:rows,history:history.slice(-6)}
  // Only standalone definitions omit the screen and prior conversation.
- if(/^(?:what (?:is|does)|explain|define) (?:the )?(?:rsi|macd|p\/e|pe ratio|eps|free cash flow|fcf|vwap|bollinger bands)(?: mean| indicator)?[?.!]*$/i.test(q))
+ if(/^(?:what (?:is|does)|explain|define) (?:the )?(?:rsi|macd|p\/e|pe ratio|(?:(?:basic|diluted) )?(?:eps|earnings per share)|free cash flow|fcf|vwap|bollinger bands)(?: mean| indicator)?[?.!]*$/i.test(q))
   return {definition:true,history:[],rows:{}}
  const data={...rows}
+ if(Array.isArray(data.companies))data.companies=data.companies.map(companyContext)
+ if(data.limits)data.limits=companyContext(data.limits)
  const broad=/\b(portfolio|positions?|allocations?|holdings?|exposure|own|shares|transactions?|gains?|losses?|my stocks|balance|cash|account|ledger|bought|sold|cost basis|investments?)\b/i.test(q)
  const paper=/\b(simulation|simulated|strategy|practice|paper|your trades|your account)\b/i.test(q)
  const multi=broad||paper||/\b(compare|versus|vs|both|these|watchlist|screen|scan|all|rank|stocks|companies|peers|market|them|best|worst)\b/i.test(q)
@@ -75,4 +77,57 @@ export function finalReply(result,structured){
  }
  if(!text||/<\/?think>|^(?:[•#*\s-]*)(?:we are given\b|the user (?:asks|wants|is asking)\b|(?:my )?(?:plan|thinking|analysis plan)\s*:|i need to (?:analyze|answer|respond)\b)/im.test(text))retry()
  return text
+}
+
+// 'eps' is a growth percentage in screening rows only. Never send it as a dollar field.
+export function companyContext(row){
+ if(!row||!Object.hasOwn(row,'eps'))return row
+ const {eps,...company}=row
+ company.annualDilutedEpsGrowthPct=eps
+ if(row.sources?.eps){
+  const {eps:source,...sources}=row.sources
+  company.sources={...sources,annualDilutedEpsGrowthPct:source}
+ }
+ return company
+}
+
+const epsWords=/\beps\b|\bearnings\s+per\s+share\b|\bnet income\s*(?:\/|divided by|per)\s*(?:weighted.average\s+)?shares?\b/i
+export function asksEps(question,history){
+ return epsWords.test(question)||(/\bnot growth\b/i.test(question)&&history.slice(-2).some(m=>epsWords.test(m.content)))
+}
+
+// Answer simple lookups from exact SEC periods. Leave analysis and comparisons to chat.
+export function epsLookup(question,ticker,report){
+ const q=question.toLowerCase().replace(/[’']s\b/g,'').replace(/[?!.,/()$]/g,' ')
+ const other=q.split(/\s+/).filter(w=>w&&w!==ticker.toLowerCase()&&!/^(?:what|is|was|are|the|its|their|for|of|on|in|this|stock|company|give|tell|show|me|please|can|you|i|want|actual|no|nope|not|growth|basic|diluted|eps|earnings|per|share|net|income|shares|outstanding|divided|by|weighted|average|latest|last|current|reported|gaap|ttm|trailing|12|twelve|months|annual|year|fiscal|fy|quarter|quarterly|qtr|and|yoy|ratio|dollars|usd)$/.test(w))
+ if(other.length)return
+ const growth=/\bgrowth\b/.test(q)&&!/\bnot growth\b/.test(q)
+ const missing='Refresh SEC financials for '+ticker+' to check the latest filings.'
+ if(!report)return ticker+(/\bbasic\b/.test(q)?' basic':' diluted')+' EPS is unavailable in saved SEC data. '+missing
+ const basic=/\bbasic\b/.test(q),key=basic?'basicEPS':'eps',kind=basic?'basic':'diluted'
+ const fy=report.annual.at(-1),quarter=report.quarter.at(-1),ttm=report.ttm.at(-1)
+ const latest=[fy?.end,quarter?.end,ttm?.end].filter(Boolean).sort().at(-1)
+ const lines=[]
+ function show(label,row){
+  const number=row?.d[key]?.v
+  if(!Number.isFinite(number))return
+  const ref=report.refs[row.d[key].ids[0]]
+  const usd=number.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:6})
+  lines.push('• '+label+' ended '+row.end+' **'+usd+'** per share ('+ref.form+', filed '+ref.filed+').')
+ }
+ if(/\b(ttm|trailing|12|twelve)\b/.test(q)){
+  if(ttm&&ttm.end===latest)show('TTM',ttm)
+  if(!lines.length)lines.push('No directly reported TTM figure in the saved filings. Other periods are listed separately.')
+ }
+ if(!fy||quarter?.end>fy.end)show('Quarter',quarter)
+ show('Fiscal year',fy)
+ if(growth){
+  const prev=report.annual.at(-2),base=prev?.d[key]?.v,current=fy?.d[key]?.v
+  if(base>0&&Number.isFinite(current)&&Date.parse(fy.start)-Date.parse(prev.end)===86400000){
+   lines.push('Annual '+kind+' EPS growth vs '+prev.end+' **'+((current/base-1)*100).toFixed(2)+'%**.')
+  }else lines.push('Comparable annual EPS growth unavailable.')
+ }
+ if(!lines.some(l=>l.startsWith('•')))return ticker+' '+kind+' EPS is unavailable for the requested periods. '+missing
+ if(/\bnot growth\b|\bshares\b/.test(q))lines.push('Diluted EPS uses weighted-average shares adjusted for dilutive securities. EPS growth is a percentage.')
+ return '**'+ticker+' '+kind+' EPS** · saved SEC filings\n'+lines.join('\n')
 }

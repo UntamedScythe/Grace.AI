@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.4":"1.0.5")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.0.5":"1.1.0")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -140,6 +140,21 @@ try{
    })()`)
    console.log('Local greeting with save',reply)
    assert(reply.short&&reply.saved)
+   assert(await evaluate(`(async()=>{
+    renderFundamentals({ticker:'DEMO',listing:{price:60,eps:3,date:'2026-11-23'},ttm:[],annual:[]},[],String,()=>{},()=>{})
+    const cards=$('finExtra').querySelectorAll('.valGrid button')
+    if(cards.length!==6||!cards[0].textContent.includes('20.00×'))return false
+    cards[4].click()
+    if(!$('finExtra').textContent.includes('Ask about Forward P/E'))return false
+    const old=window.prompt
+    try{window.prompt=()=>'Verify EPS';$('messages').querySelector('.flagReply').click()}finally{window.prompt=old}
+    await flushPrefs()
+    if(!$('reviewFlags').textContent.includes('Verify EPS'))return false
+    $('reviewFlags').querySelector('button').click()
+    await flushPrefs()
+    return !readFlags().length
+   })()`))
+   console.log('Valuation details, ask control and local flag save/remove passed')
    await evaluate(`(()=>{
     window.realFetch=window.fetch
     window.fetch=(url,opts)=>{

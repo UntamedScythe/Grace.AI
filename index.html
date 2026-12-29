@@ -24,7 +24,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <pre id=setupPreview></pre><button id=setupExport disabled>Save diagnostics JSON</button></details>
 </dialog>
 <dialog id=draftDialog aria-labelledby=draftTitle><div class=line><h2 id=draftTitle>Message Grace</h2><button id=collapseDraft>Back to chart ↙</button></div><small>Enter to send · Shift+Enter for a new line · Esc to return</small></dialog>
-<header><b>◈ &nbsp; Grace <small>1.0.5</small></b>
+<header><b>◈ &nbsp; Grace <small>1.1.0</small></b>
 <div id=searchTools><div id=finder><input autocomplete=off id=search placeholder="Search companies or tickers    Ctrl K" aria-label="Find company"><div id=matches></div></div><button id=filing disabled title="Refresh SEC financials for the selected stock">SEC ↓</button></div><nav aria-label="Main navigation"><a href="#desk">Overview</a><a id=alertLink href="#alerts">Alerts</a><a href="#videos">Research</a><a href="#disclosures">Disclosures</a><a href="#portfolio">Portfolio</a><a href="#options">Options</a><a href="#paper">Paper</a><a href="#ideas">Discover</a><a href="#calendar">Earnings</a><a href="#fund">Financials</a><a href="#market">Quotes</a><a href="#desk" id=openChat>Ask Grace</a><a id=memoryLink href="#memory">Memory</a></nav><div id=voiceHub>
 <button id=vOpen aria-expanded=false aria-controls=vPanel><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg> <span id=vLabel>Voice</span></button>
 <div id=vPanel hidden>
@@ -342,7 +342,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 </section><section id=fund>
 <div id=finDesk>
 <div class=line><div><small>SEC FILINGS &nbsp; / &nbsp; FINANCIALS</small><h2 id=finName>Company financials</h2></div>
-<form id=finForm><input id=finTicker placeholder=Ticker list=alertSymbols maxlength=13 aria-label="Company ticker"><button>Open</button><button type=button id=finCurrent>Use chart</button><button type=button id=finDownload title="Refresh SEC facts and annual filing with your saved contact. Online research also checks the market price.">Refresh SEC</button></form></div>
+<form id=finForm><input id=finTicker placeholder=Ticker list=alertSymbols maxlength=13 aria-label="Company ticker"><button>Open</button><button type=button id=finCurrent>Use chart</button><button type=button id=finDownload title="Refresh SEC facts and annual filing with your saved contact. Online research also checks prices and Nasdaq market cap.">Refresh SEC</button></form></div>
 <div id=finStatus role=status></div>
 <details id=finHealth hidden><summary id=finCount></summary><p id=finGaps></p><a id=finSource target=_blank rel=noopener>SEC Company Facts ↗</a></details>
 <details id=dcfDesk hidden>
@@ -441,7 +441,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <details><summary>Restore a local backup</summary><select id=copies aria-label="Backup date"></select> <button id=restoreCopy>Restore selected</button></details>
 <p id=backupState role=status></p>
 <p>Plaintext copies include conversations, preferences, saved research, notes, charts and transactions. They exclude models, public market caches and the SEC contact. Keep them private. Restoring replaces current data after taking a safety copy.</p>
-<details><summary>Local model comparison</summary><div id=bench></div></details><h2>Grace’s memory</h2><p>Your profile, selected company notes and recent research inform local replies. Chat history stays in SQLite across rescans and restarts. Grace recalls up to five relevant decisions plus a short excerpt from the current chat. Proposed lessons only enter your profile when you add them.</p>
+<details><summary>Local model comparison</summary><div id=bench></div></details><h2>Grace’s memory</h2><details id=reviewFlags></details><p>Your profile, selected company notes and recent research inform local replies. Chat history stays in SQLite across rescans and restarts. Grace recalls up to five relevant decisions plus a short excerpt from the current chat. Proposed lessons only enter your profile when you add them.</p>
 <div class=mem><label>Preferences and lessons<textarea id=profile maxlength=2400></textarea></label><label><span id=noteLabel>Company</span> · thesis, decisions and outcomes<textarea id=journal maxlength=2400></textarea></label></div>
 <div id=thesisTools><h3>Monitor this thesis</h3><div class=mem>
 <label>Possible support<input id=thesisFor maxlength=240 placeholder="contract award, raised guidance"></label>
@@ -638,7 +638,7 @@ $('chat').onsubmit=async e=>{
   if(!historyLog.length)$('threadName').textContent=(topic+' · '+question).slice(0,80)
   historyLog.push({topic,role:'user',content:question})
   const {answer,instant}=await job.ask(intent?{question,thread:currentThread,topic}:{question,spoken:voiceToken!=null,thread:currentThread,topic,rows:review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{ ...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)},history:review?[]:historyLog.slice(0,-1).slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})
- if(token===generation){markdown(msg,'Grace\n'+answer);voiceAnswer(answer,voiceToken);historyLog.push({topic,role:'assistant',content:answer});job.finish(instant);$('messages').scrollTop=msg.offsetTop-$('messages').offsetTop}
+ if(token===generation){markdown(msg,'Grace\n'+answer);flagReply(msg,topic,answer);voiceAnswer(answer,voiceToken);historyLog.push({topic,role:'assistant',content:answer});job.finish(instant);$('messages').scrollTop=msg.offsetTop-$('messages').offsetTop}
  }catch(e){voiceChatFailure();job.fail(e);if(!questionSaved&&!$('q').value)$('q').value=question}
  finally{job.close();chatBusy=false;$('send').disabled=false;if(!chatIntent(question)?.answer)statusAI()}
 }

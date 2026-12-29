@@ -134,10 +134,16 @@ async function researchData(kind,ticker){
   const bar=fs.existsSync(path)?JSON.parse(fs.readFileSync(path)).value.at(-1):null
   return fourHour(feed.chart.result[0],ticker,Date.now(),bar)
  }
+ if(kind==='capitalization'){
+  const feed=await read('https://api.nasdaq.com/api/quote/'+ticker+'/summary?assetclass=stocks',300000)
+  const cap=number(feed.data?.summaryData?.MarketCap?.value||'')
+  if(feed.data?.symbol!==ticker||!(cap>0))throw Error('Missing Nasdaq capitalization')
+  return {cap,date:new Date().toISOString().slice(0,10)}
+ }
  if(kind==='discover'){
   const feed=await read(yahoo+'v1/finance/screener/predefined/saved?scrIds=most_actives&count=40',900000)
   return feed.finance.result[0].quotes.filter(q=>/^[A-Z][A-Z0-9-]{0,9}$/.test(q.symbol)&&q.quoteType==='EQUITY'&&q.currency==='USD').map(q=>({
-   ticker:q.symbol,name:q.shortName,pe:q.trailingPE,cap:q.marketCap,eps:q.epsTrailingTwelveMonths,year:q.fiftyTwoWeekChangePercent,price:q.regularMarketPrice,day:q.regularMarketChangePercent,
+   ticker:q.symbol,name:q.shortName,pe:q.trailingPE,forwardEPS:q.epsForward,forwardPE:q.forwardPE,peg:q.pegRatio,cap:q.marketCap,eps:q.epsTrailingTwelveMonths,year:q.fiftyTwoWeekChangePercent,price:q.regularMarketPrice,day:q.regularMarketChangePercent,
    ratio:q.averageDailyVolume3Month>0?q.regularMarketVolume/q.averageDailyVolume3Month:null,
    trend:q.fiftyDayAverage>0?100*(q.regularMarketPrice/q.fiftyDayAverage-1):null,
    date:new Date(q.regularMarketTime*1000).toISOString().slice(0,10)
@@ -254,7 +260,7 @@ async function daily(ticker,saved,repair){
  return best
 }
 export async function research(kind,ticker,online,repair=false){
- if(!['asset','filingPrices','fourHour','history','news','earnings','discover','events','minutes'].includes(kind)||!/^[A-Z][A-Z0-9-]{0,12}$/.test(ticker))throw Error('Invalid research request')
+ if(!['capitalization','asset','filingPrices','fourHour','history','news','earnings','discover','events','minutes'].includes(kind)||!/^[A-Z][A-Z0-9-]{0,12}$/.test(ticker))throw Error('Invalid research request')
  const path=cacheDir+kind+'-'+ticker+'.json'
  const saved=fs.existsSync(path)?JSON.parse(fs.readFileSync(path,'utf8')):null
  if(online){
