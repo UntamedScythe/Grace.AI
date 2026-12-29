@@ -46,7 +46,11 @@ function initFinancials(){
  function yoy(r,k){
   const prev=data[r.interval].find(b=>Math.abs((Date.parse(r.end)-Date.parse(b.end))/86400000-365)<14)
   const n=value(r,k),p=value(prev,k)
-  if(!Number.isFinite(n)||!Number.isFinite(p))return ''
+  if(!Number.isFinite(n)||!Number.isFinite(p)||r.d[k].basis!==prev.d[k].basis)return ''
+  if(['eps','basicEPS','shares'].includes(k)){
+   const [a,b]=[r,prev].map(x=>data.refs[x.d[k].ids[0]].filed).sort()
+   if(data.qualitySplits?.some(d=>d>a&&d<=b))return ''
+  }
   const sign=n>=p?'+':''
   return sign+(k.endsWith('Margin')?fmt(n-p,2)+' pp':p>0&&n>=0?fmt(100*(n/p-1),1)+'%':format(n-p,k))
  }
@@ -242,7 +246,7 @@ function initFinancials(){
    if(data.refreshIssue)$('finStatus').textContent='Refresh failed · showing saved filings from '+timeLabel(data.saved)+' · '+data.refreshIssue
    $('finHealth').hidden=false
    $('finCount').textContent='SEC coverage · '+data.annual.length+' annual periods · '+data.quarter.length+' quarters · '+data.ttm.length+' trailing periods'
-   $('finGaps').textContent=coverage()+'. Use Refresh SEC to recheck. Short histories can reflect limited filings. Missing values stay blank.'
+   $('finGaps').textContent=(data.coverageNote?data.coverageNote+' ':'')+coverage()+'. Use Refresh SEC to recheck. Short histories can reflect limited filings. Missing values stay blank.'
    $('finSource').href='https://data.sec.gov/api/xbrl/companyfacts/CIK'+data.cik.padStart(10,'0')+'.json'
    $('finContent').hidden=false;render()
    renderQuality(data,names,format,trace)

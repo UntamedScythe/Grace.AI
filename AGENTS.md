@@ -18,4 +18,4 @@ Run node test-academy.mjs, node test-chat.mjs, node test-stream.mjs and node tes
 
 ## Next work
 
-Interactive citations and comparison tables precede expanded reports and valuation methods. Keep correction review manual until a verified learning workflow exists. Document methodology changes and unresolved limitations in the changelog.
+Follow the current plan in ROADMAP.md. Work on the requested release only. Market-open updates and optional streaming belong to v1.1.1.5, after the v1.1.1 accuracy fixes. Keep correction review manual until a verified learning workflow exists. Document methodology changes and unresolved limitations in the changelog.

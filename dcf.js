@@ -28,12 +28,13 @@ function dcfInputs(data,quote,now=Date.now()){
  const annual=data.annual.at(-1),ttm=data.ttm.at(-1)
  const row=ttm&&(!annual||ttm.end>=annual.end)?ttm:annual
  const split=data.qualitySplits?.some(date=>date>row?.end)
+ const unverified=!(data.splitCoverage?.through>=(quote.date||row?.end))
  const fcf=row?.d.fcf?.v,shares=row?.d.shares?.v
  const reported=Number.isFinite(fcf)&&shares>0?fcf/shares:null
  const age=date=>(now-Date.parse(date))/86400000
  const stale=!(age(row?.end)>=0&&age(row?.end)<=(row===ttm?190:500))
  const price=quote.price>0&&age(quote.date)>=0&&age(quote.date)<=7&&(!row||quote.date>=row.end)?quote.price:null
- return {row,interval:row===ttm?'ttm':'annual',reported,split,stale,price,cash:!split&&!stale&&reported>0?reported:null}
+ return {row,interval:row===ttm?'ttm':'annual',reported,split,unverified,stale,price,cash:!split&&!unverified&&!stale&&reported>0?reported:null}
 }
 function renderDCF(data,names,format,trace){
  const desk=$('dcfDesk'),facts=$('dcfFacts'),root=$('dcfResults'),notice=$('dcfNotice'),audit=$('dcfTrace')
@@ -51,7 +52,7 @@ function renderDCF(data,names,format,trace){
   b.disabled=!cell;facts.append(b)
  }
  if(quote.price>0)facts.append(filingLink('Yahoo '+money(quote.price)+' · '+quote.date,'https://finance.yahoo.com/quote/'+data.ticker+'/history/'))
- input('cash').placeholder=source.reported==null?'Enter assumption':money(source.reported)
+ input('cash').placeholder=source.reported==null||source.split||source.unverified?'Enter assumption':money(source.reported)
  input('price').placeholder=source.price?money(source.price):'Enter assumption'
  function populate(options){
   for(const k of fields)input(k).value=options[k]
@@ -80,6 +81,7 @@ function renderDCF(data,names,format,trace){
   }
   const notes=[]
   if(source.split)notes.push('A split follows the share date. Verify per-share values.')
+  else if(source.unverified&&row)notes.push('Split history is not verified through the price date. Refresh SEC with online data enabled.')
   if(source.stale&&row)notes.push('Financial period is stale.')
   if(source.reported===null)notes.push('Comparable FCF or share count missing.')
   else if(source.reported<=0)notes.push('Reported FCF per share is '+money(source.reported)+'.')

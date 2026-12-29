@@ -55,7 +55,7 @@ function showChecks(){
   }else p.append('No matching annual figure')
   node.append(p)
  }
- if(row.proxy)node.append(element('p','FCF uses purchases of productive assets as a spending estimate.'))
+ if(row.proxy)node.append(element('p','FCF uses purchases of productive assets. These can include intangible or rental assets.'))
  node.append(element('b','Review flags'))
  for(const flag of row.flags?.length?row.flags:['No triggered checks in available data. Missing facts can limit coverage.'])node.append(element('p',flag))
 }

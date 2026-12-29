@@ -2,7 +2,7 @@
 
 Grace is a personal Windows research dashboard with a local Node server and optional Ollama and speech models. Paper trades are simulated. Prices may lag and financial coverage can be incomplete.
 
-## Desktop · 1.1.0
+## Desktop · 1.1.1
 
 **Financials** — Open a US ticker and use Refresh SEC. Online data also requests a Yahoo price and Nasdaq capitalization. Select a valuation to see its inputs or draft a question. An estimated market-cap multiple may differ from diluted P/E. Forecast fields depend on coverage. A dash indicates unavailable data. N/M indicates a nonpositive denominator or multiple.
 
@@ -13,10 +13,10 @@ See [START HERE](START%20HERE.md) for personal setup and the optional AI and voi
 Grace opens in a Microsoft Edge app window with its own browser profile. The desktop and browser launchers share the stable SQLite database and one local server. You may need to grant microphone and notification permissions again. Wait for the saved status before closing. The server exits about five seconds after the last window or browser tab closes. Ollama is managed separately.
 
 1. Use Windows with Microsoft Edge and Node.js with built-in SQLite. For a legacy installation still using private and cache folders, complete the migration below before opening the desktop version.
-2. From a Git checkout, run `./build-desktop.ps1` in PowerShell. Extract the entire `dist/Grace-1.1.0-Setup.zip` and double-click **Install Grace.cmd**. The installer copies application files to `%LOCALAPPDATA%\Programs\Grace\1.1.0` and creates Desktop and Start menu shortcuts for your account.
+2. From a Git checkout, run `./build-desktop.ps1` in PowerShell. Extract the entire `dist/Grace-1.1.1-Setup.zip` and double-click **Install Grace.cmd**. The installer copies application files to `%LOCALAPPDATA%\Programs\Grace\1.1.1` and creates Desktop and Start menu shortcuts for your account.
 3. Close earlier Grace tabs and wait five seconds. Open **Grace**. If another stable server is already running, its version stays active until the last tab closes. For browser mode, use **Start MyAgent.cmd**. To work on source changes use **Start Development.cmd** in the repository.
 
-**Recovery** — Close all windows and tabs and wait five seconds. In the extracted ZIP, **Repair Grace.cmd** preserves a damaged application folder beside the replacement. **Rollback Grace.cmd** switches the shortcuts back to an installed 1.0.5. It checks storage compatibility and backs up the database before changing its version marker. This works only for this pair of versions. Use Memory → Updates for Git-managed releases. Run **Install Grace.cmd** again to return to 1.1.0.
+**Recovery** — Close all windows and tabs and wait five seconds. In the extracted ZIP, **Repair Grace.cmd** preserves a damaged application folder beside the replacement. **Rollback Grace.cmd** switches the shortcuts back to an installed 1.1.0. It checks storage compatibility and backs up the database before changing its version marker. This works only for this pair of versions. Use Memory → Updates for Git-managed releases. Run **Install Grace.cmd** again to return to 1.1.1.
 
 **Chat and speed test** — Grace shows one timed progress line until the answer is ready. Finance replies default to a short conclusion and up to three points. Ask for a “deep dive” for longer analysis. Cancel stops a pending request. Incomplete responses stay out of saved history. Performance → Test my PC compares direct Ollama and Grace Finance on the same fictional example, using the selected model. It can load that model twice. First text overlaps load and prompt processing, so do not add these times together. The timing export omits prompts, responses and account details.
 
@@ -59,7 +59,7 @@ Use **Start Development.cmd** to run this checkout on port 4796 with its own emp
 
 **Start MyAgent.cmd** launches the stable dashboard on port 4791. Until a tagged update is installed, it uses the checkout itself, so source edits are visible to that launcher. After an installation it runs the selected snapshot under Stable\Updates and leaves the working tree untouched. Use the development launcher for new edits.
 
-In **Memory → Updates & rollback**, choose **Check GitHub**. This uses Git with your existing credentials to read numeric tags such as v1.1.0 from UntamedScythe/Grace.AI. GitHub Desktop's bundled Git is a fallback. No tokens are stored by Grace. The checker fetches the candidate tag to a separate bare repository, checks its commit and file contents, and previews CHANGELOG.md. This verifies consistency with the GitHub tag, not the identity of the author. Only approve a trusted release.
+In **Memory → Updates & rollback**, choose **Check GitHub**. This uses Git with your existing credentials to read numeric tags such as v1.1.1 from UntamedScythe/Grace.AI. GitHub Desktop's bundled Git is a fallback. No tokens are stored by Grace. The checker fetches the candidate tag to a separate bare repository, checks its commit and file contents, and previews CHANGELOG.md. This verifies consistency with the GitHub tag, not the identity of the author. Only approve a trusted release.
 
 To publish a candidate, commit the version change in storage.mjs and index.html with a matching changelog heading. Test it and push the commit. Publish a matching Git version tag separately when ready. Use the existing flat source layout and keep application entry points compatible with launch.mjs. Ordinary pushes do not create releases.
 

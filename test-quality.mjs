@@ -6,7 +6,7 @@ const annual=[2021,2022,2023,2024].map((year,i)=>{
  const values={revenue:100+25*i,net:20+i,netMargin:14,operatingMargin:15,ocf:32,fcf:22,fcfMargin:12,assets:200,debt:60,due:30,current:60,shares:100,comp:2,inventory:25,receivables:20}
  return {start:year+'-01-01',end:year+'-12-31',d:Object.fromEntries(Object.entries(values).map(([k,v])=>[k,{v}]))}
 })
-const data={ticker:'SIM',annual}
+const data={ticker:'SIM',annual,splitCoverage:{status:'verified',checked:'2025-01-02',through:'2025-01-02'}}
 const run=()=>qualityReport(data,'annual',annual.at(-1))
 assert.equal(run().score,100)
 assert.equal(run().covered,12)

@@ -76,7 +76,7 @@ function collectReview(scope,days,now=new Date()){
   const price=prior&&last&&Date.parse(through)-Date.parse(last.date)<=(/-USD$/.test(t)?1:4)*86400000&&Date.parse(from)-Date.parse(prior.date)<=7*86400000?{from:prior.date,to:last.date,change:100*(last.c/prior.c-1)}:null
   const gaps=[...(alertBook.last?.errors||[]).filter(msg=>msg.startsWith(t+' ')),...((alertBook.last?.gaps||[]).includes(t)?['Price unavailable']:[])]
   const decision=decisions.find(d=>d.ticker===t)
-  return {t,held:held.has(t),gaps,thesis,rule,price,events,decision:decision?{date:decision.date,note:decision.note,invalidate:decision.invalidate,result:decision.result}:undefined}
+  return {t,held:held.has(t),gaps,thesis,rule,price,events,decision:decision?{date:decision.date,note:decision.note,invalidate:decision.invalidate,result:decisionContext(decision).result,resultStatus:decisionContext(decision).resultStatus}:undefined}
  })
  entries.sort((a,b)=>Number(!!b.events[0]?.flags.length)-Number(!!a.events[0]?.flags.length)||Number(b.held)-Number(a.held)||Math.abs(b.price?.change||0)-Math.abs(a.price?.change||0))
  return {scope,from,through,scan:alertBook.last?.at,entries}

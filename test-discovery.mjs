@@ -14,10 +14,10 @@ assert.equal(technicalRank(bars,[]).evidence[4].dir,null)
 assert(technicalRank([],[]).issue)
 const stocks=[[1,2],[3,4],[3,0],[2,0]].map(([bull,bear])=>({score:{bull,bear}})).sort(rankOrder)
 assert.deepEqual(stocks.map(r=>[r.score.bull,r.score.bear]),[[3,0],[3,4],[2,0],[1,2]])
-const v={listing:{eps:5,price:100,date:'2025-04-01'},ttm:[{end:'2024-12-31',d:{}}]}
-assert.equal(valuation(v).metrics[0].label,'20.00×')
+const v={listing:{eps:5,price:100,date:'2025-04-01'},ttm:[{end:'2024-12-31',d:{}}]},clock=Date.parse('2025-04-02')
+assert.equal(valuation(v,clock).metrics[0].label,'20.00×')
 v.listing.eps=-1
-assert.equal(valuation(v).metrics[0].label,'N/M')
+assert.equal(valuation(v,clock).metrics[0].label,'N/M')
 assert.equal(ratioValue({}, {d:{current:{v:40},due:{v:20}}},['x','current','due']),'2.00×')
 for(const [ticker,id] of [['AAPL','0000320193'],['MP','0001801368']]){
  const file='cache/annual-'+id+'.htm'

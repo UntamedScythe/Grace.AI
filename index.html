@@ -24,7 +24,7 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <pre id=setupPreview></pre><button id=setupExport disabled>Save diagnostics JSON</button></details>
 </dialog>
 <dialog id=draftDialog aria-labelledby=draftTitle><div class=line><h2 id=draftTitle>Message Grace</h2><button id=collapseDraft>Back to chart ↙</button></div><small>Enter to send · Shift+Enter for a new line · Esc to return</small></dialog>
-<header><b>◈ &nbsp; Grace <small>1.1.0</small></b>
+<header><b>◈ &nbsp; Grace <small>1.1.1</small></b>
 <div id=searchTools><div id=finder><input autocomplete=off id=search placeholder="Search companies or tickers    Ctrl K" aria-label="Find company"><div id=matches></div></div><button id=filing disabled title="Refresh SEC financials for the selected stock">SEC ↓</button></div><nav aria-label="Main navigation"><a href="#desk">Overview</a><a id=alertLink href="#alerts">Alerts</a><a href="#videos">Research</a><a href="#disclosures">Disclosures</a><a href="#portfolio">Portfolio</a><a href="#options">Options</a><a href="#paper">Paper</a><a href="#ideas">Discover</a><a href="#calendar">Earnings</a><a href="#fund">Financials</a><a href="#market">Quotes</a><a href="#desk" id=openChat>Ask Grace</a><a id=memoryLink href="#memory">Memory</a></nav><div id=voiceHub>
 <button id=vOpen aria-expanded=false aria-controls=vPanel><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5m-4 0h8"/></svg> <span id=vLabel>Voice</span></button>
 <div id=vPanel hidden>
@@ -277,13 +277,13 @@ article strong{font-weight:750;color:#9bf4d5}#quotes td{font-size:14px}#quotes t
 <p>SPY and QQQ track the S&amp;P 500 and Nasdaq-100 respectively. Both start with the same $15,000 at the first aligned observation. Price returns exclude dividends, interest and taxes. Check for splits. Drawdown uses observed values only. Simulation never connects to a broker.</p></details></div></div>
 <div id=pTrials>
 <div class=line><div><small class=paperTag>FORWARD TEST  /  SIMULATION ONLY</small><h3>Strategy comparison</h3></div>
-<div class=line><button id=pLock>Lock strategy</button><button id=pBaseline hidden>Restore Trend &amp; lock</button><button id=pCompareAsk>Ask Grace</button></div></div>
+<div class=line><button id=pLock>Hide leader notes</button><button id=pBaseline hidden>Restore Trend</button><button id=pCompareAsk>Ask Grace</button></div></div>
 <p id=pTrialState></p><div id=pTrialRows></div>
 <p id=pTrialStatus></p>
-<details><summary>How Grace switches strategies &amp; version history</summary>
+<details><summary>How strategies are compared &amp; version history</summary>
 <p>Each trial starts with its own $15,000 on the first shared market scan. Only the RSI entry range differs. All use the same quotes, costs, five-position limit, 18% entry cap and exit rules. Results start here, separate from earlier paper performance and historical replay.</p>
-<p>Automatic changes require 30 observed sessions since launch or the last change and 10 closed trades each in the active and winning trials. The challenger must lead by at least 2 percentage points since launch, with maximum observed drawdown no higher than the active trial and at most 10%. These are experimental rules. Short samples can be misleading.</p>
-<p>Changes affect future paper entries only. Existing orders keep their original entry checks. Locking keeps trials running. Pausing the simulation stops all three.</p>
+<p>Grace names a leader after 30 observed sessions since launch or the last change and 10 closed trades each in the active and leading trials. The leader must be at least 2 percentage points ahead since launch, with maximum observed drawdown no higher than the active trial and at most 10%. Similar strategies often produce a leader by chance, so Grace never switches on her own.</p>
+<p>Restoring Trend affects future paper entries only. Existing orders keep their original entry checks. Hiding leader notes keeps trials running. Pausing the simulation stops all three.</p>
 <div id=pChanges></div></details></div>
 <div id=pTabs></div><div id=pRows></div>
 <details id=pLab><summary>Backtest a stock · separate from the paper account</summary>
@@ -637,7 +637,7 @@ $('chat').onsubmit=async e=>{
   currentThread=saved.id
   if(!historyLog.length)$('threadName').textContent=(topic+' · '+question).slice(0,80)
   historyLog.push({topic,role:'user',content:question})
-  const {answer,instant}=await job.ask(intent?{question,thread:currentThread,topic}:{question,spoken:voiceToken!=null,thread:currentThread,topic,rows:review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{ ...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)},history:review?[]:historyLog.slice(0,-1).slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})
+  const {answer,instant}=await job.ask(intent?{question,thread:currentThread,topic}:{question,...(draftedText&&question.includes(draftedText)&&{supplied:draftedText}),spoken:voiceToken!=null,thread:currentThread,topic,rows:review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{ ...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)},history:review?[]:historyLog.slice(0,-1).slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})
  if(token===generation){markdown(msg,'Grace\n'+answer);flagReply(msg,topic,answer);voiceAnswer(answer,voiceToken);historyLog.push({topic,role:'assistant',content:answer});job.finish(instant);$('messages').scrollTop=msg.offsetTop-$('messages').offsetTop}
  }catch(e){voiceChatFailure();job.fail(e);if(!questionSaved&&!$('q').value)$('q').value=question}
  finally{job.close();chatBusy=false;$('send').disabled=false;if(!chatIntent(question)?.answer)statusAI()}

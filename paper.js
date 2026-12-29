@@ -155,9 +155,9 @@ function initPaper(){
 function renderTrials(s){
  const c=s.comparison,box=$('pTrialRows'),log=$('pChanges')
  box.replaceChildren();log.replaceChildren()
- $('pLock').textContent=c.locked?'Enable automatic changes':'Lock strategy'
+ $('pLock').textContent=c.locked?'Show leader notes':'Hide leader notes'
  $('pBaseline').hidden=c.current==='Trend 1.0'
- $('pTrialState').textContent=c.current+' active · '+(c.locked?'Locked':'Automatic changes on')+' · '+c.count+' shared sessions'+(c.from?' · '+c.from+' to '+c.to:'')
+ $('pTrialState').textContent=c.current+' active · '+(c.promote?c.promote+' leads, not applied':'Strategy never changes automatically')+' · '+c.count+' shared sessions'+(c.from?' · '+c.from+' to '+c.to:'')
  $('pTrialStatus').textContent=(s.active?c.status:'Simulation paused')+' · '+c.reason
  for(const r of c.rows){
   const col=element('div'),head=element('div'),stats=element('div')

@@ -1,8 +1,9 @@
+import {selectSeries,revenueTags,capexTags} from './series.mjs'
 const flows={
- revenue:'RevenueFromContractWithCustomerExcludingAssessedTax Revenues SalesRevenueNet RevenueFromContractWithCustomerIncludingAssessedTax',
+ revenue:revenueTags.join(' '),
  cost:'CostOfRevenue CostOfGoodsAndServicesSold',gross:'GrossProfit',research:'ResearchAndDevelopmentExpense',admin:'SellingGeneralAndAdministrativeExpense',
  operating:'OperatingIncomeLoss',interest:'InterestExpenseNonOperating InterestExpense',tax:'IncomeTaxExpenseBenefit',net:'NetIncomeLoss',common:'NetIncomeLossAvailableToCommonStockholdersBasic',eps:'EarningsPerShareDiluted',basicEPS:'EarningsPerShareBasic',
- ocf:'NetCashProvidedByUsedInOperatingActivities',capex:'PaymentsToAcquirePropertyPlantAndEquipment',invest:'NetCashProvidedByUsedInInvestingActivities',finance:'NetCashProvidedByUsedInFinancingActivities',comp:'ShareBasedCompensation',buybacks:'PaymentsForRepurchaseOfCommonStock',dividends:'PaymentsOfDividends PaymentsOfDividendsCommonStock'
+ ocf:'NetCashProvidedByUsedInOperatingActivities',capex:capexTags.join(' '),invest:'NetCashProvidedByUsedInInvestingActivities',finance:'NetCashProvidedByUsedInFinancingActivities',comp:'ShareBasedCompensation',buybacks:'PaymentsForRepurchaseOfCommonStock',dividends:'PaymentsOfDividends PaymentsOfDividendsCommonStock'
 }
 const points={
  cash:'CashAndCashEquivalentsAtCarryingValue',liquid:'CashCashEquivalentsAndShortTermInvestments',securities:'ShortTermInvestments MarketableSecuritiesCurrent',receivables:'AccountsReceivableNetCurrent',inventory:'InventoryNet',current:'AssetsCurrent',ppe:'PropertyPlantAndEquipmentNet',assets:'Assets',payables:'AccountsPayableCurrent',due:'LiabilitiesCurrent',short:'ShortTermBorrowings',paper:'CommercialPaper',debtCurrent:'LongTermDebtCurrent',debtNon:'LongTermDebtNoncurrent',debt:'LongTermDebt',liabilities:'Liabilities',equity:'StockholdersEquity',shares:'CommonStockSharesOutstanding'
@@ -33,6 +34,7 @@ export function statements(doc,ticker){
  if(!gaap)throw Error('No US GAAP statements in this filing.')
  const refs=[],index={}
  for(const [k,tags] of Object.entries({...flows,...points})){
+  if(k==='revenue'||k==='capex'){index[k]=selectSeries(gaap,tags.split(' '));continue}
   const map=index[k]=new Map(),unit=['eps','basicEPS'].includes(k)?'USD/shares':k==='shares'?'shares':'USD'
   for(const tag of tags.split(' '))for(const f of gaap[tag]?.units?.[unit]||[]){
    if(!/^10-[KQ](?:\/A)?$/.test(f.form)||!Number.isFinite(f.val)||!f.end||!!f.start!==!!flows[k])continue
@@ -45,13 +47,15 @@ export function statements(doc,ticker){
  function single(f){
   if(!f)return
   if(!sourceIds.has(f)){sourceIds.set(f,refs.length);refs.push(f)}
-  return {v:f.val,ids:[sourceIds.get(f)]}
+  return {v:f.val,ids:[sourceIds.get(f)],...(f.basis&&{basis:f.basis})}
  }
  function calc(note,fn,...inputs){
   if(inputs.some(x=>!x))return
   const v=fn(...inputs.map(x=>x.v))
   if(!Number.isFinite(v))return
-  return {v,note,ids:[...new Set(inputs.flatMap(x=>x.ids))]}
+  // A result inherits every definition used, so later comparisons can check it.
+  const basis=[...new Set(inputs.map(x=>x.basis).filter(Boolean))].join(' + ')
+  return {v,note,ids:[...new Set(inputs.flatMap(x=>x.ids))],...(basis&&{basis})}
  }
  const subtract=(a,b)=>a-b,sum=(...n)=>n.reduce((a,b)=>a+b,0)
  function finish(row){
@@ -62,7 +66,7 @@ export function statements(doc,ticker){
   d.liquid??=calc('Cash + short-term investments',sum,d.cash,d.securities)
   d.cover=calc('Cash and short-term investments minus long-term debt only',subtract,d.liquid,d.debt)
   d.gross??=calc('Revenue minus cost of sales',subtract,d.revenue,d.cost)
-  d.fcf=calc('Operating cash flow minus purchases of property and equipment',subtract,d.ocf,d.capex)
+  d.fcf=calc(d.capex?.basis==='PaymentsToAcquireProductiveAssets'?'Operating cash flow minus productive assets purchased. May include intangible or rental assets':'Operating cash flow minus purchases of property and equipment',subtract,d.ocf,d.capex)
   for(const k of ['gross','operating','net','fcf'])if(d.revenue?.v>0)d[k+'Margin']=calc(k+' divided by revenue × 100',(a,b)=>100*a/b,d[k],d.revenue)
   return row
  }
@@ -90,7 +94,7 @@ export function statements(doc,ticker){
    const total=[...map.values()].findLast(r=>r.end===end&&span(r.start,end)>150&&span(r.start,end)<=381&&map.has(r.start+'|'+new Date((day(start)-1)*86400000).toISOString().slice(0,10)))
    if(total){
     const prior=map.get(total.start+'|'+new Date((day(start)-1)*86400000).toISOString().slice(0,10))
-    if(prior.tag===total.tag)d[k]=calc('Cumulative amount minus earlier cumulative amount for the same fiscal year',subtract,single(total),single(prior))
+    if((prior.basis||prior.tag)===(total.basis||total.tag))d[k]=calc('Cumulative amount minus earlier cumulative amount for the same fiscal year',subtract,single(total),single(prior))
    }
   }
   return finish({start,end,d})
@@ -104,10 +108,12 @@ export function statements(doc,ticker){
   const d={}
   for(const k of Object.keys(flows)){
    d[k]=single(index[k].get(start+'|'+end))
-   if(!d[k]&&k!=='eps'&&k!=='basicEPS')d[k]=calc('Sum of four consecutive fiscal quarters',sum,...four.map(p=>p.d[k]))
+   if(!d[k]&&k!=='eps'&&k!=='basicEPS'&&new Set(four.map(p=>p.d[k]?.basis)).size===1)d[k]=calc('Sum of four consecutive fiscal quarters',sum,...four.map(p=>p.d[k]))
   }
   ttm.push(finish({start,end,d}))
  }
  if(!annual.length&&!q.length)throw Error('No comparable SEC reporting periods. Coverage is limited to supported US GAAP issuers.')
- return {ticker,company:doc.entityName,cik:String(doc.cik),annual,quarter:q,ttm,refs}
+ // Never merge another registrant automatically. A successor's earlier history sits under a different SEC number.
+ const coverageNote=annual.length?undefined:'No annual report under SEC registrant '+doc.cik+'. This can be a recent listing or a successor company. Earlier results filed by a predecessor are not included.'
+ return {ticker,company:doc.entityName,cik:String(doc.cik),annual,quarter:q,ttm,refs,...(coverageNote&&{coverageNote})}
 }

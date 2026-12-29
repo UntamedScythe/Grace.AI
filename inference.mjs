@@ -33,7 +33,14 @@ export function contextFor(question,rows,history){
  const data={...rows}
  if(Array.isArray(data.companies))data.companies=data.companies.map(companyContext)
  if(data.limits)data.limits=companyContext(data.limits)
- const broad=/\b(portfolio|positions?|allocations?|holdings?|exposure|own|shares|transactions?|gains?|losses?|my stocks|balance|cash|account|ledger|bought|sold|cost basis|investments?)\b/i.test(q)
+ // The dashboard's chart change covers the whole visible range. Say so, or models call it a daily move.
+ if(Number.isFinite(data.chart?.changePct)){
+  const {changePct,...chart}=data.chart
+  data.chart={...chart,visibleRangeChangePct:changePct}
+ }
+ // "Free cash flow" is a company metric, not the cash in an account.
+ const personal=q.replace(/\b(?:free |operating )?cash flows?\b|\bbalance sheets?\b|\bshares outstanding\b/gi,' ')
+ const broad=/\b(portfolio|positions?|allocations?|holdings?|exposure|own|shares|transactions?|gains?|losses?|my stocks|balance|cash|account|ledger|bought|sold|cost basis|investments?)\b/i.test(personal)
  const paper=/\b(simulation|simulated|strategy|practice|paper|your trades|your account)\b/i.test(q)
  const multi=broad||paper||/\b(compare|versus|vs|both|these|watchlist|screen|scan|all|rank|stocks|companies|peers|market|them|best|worst)\b/i.test(q)
  const words=new Set(q.toUpperCase().match(/[A-Z][A-Z0-9.-]*/g)||[])
@@ -79,6 +86,26 @@ export function finalReply(result,structured){
  return text
 }
 
+// Some small models write out their planning unless they fill a field.
+export const writtenFormat={type:'object',additionalProperties:false,required:['answer'],properties:{answer:{type:'string'}}}
+export const writtenRule=' Return JSON with only the finished text in "answer". Omit planning.'
+// A report must fill its sections. A title alone is not a report.
+export const reportParts={conclusion:'Conclusion',business:'Business quality',cash:'Cash flow',risks:'Warning signs',counter:'Counterargument',missing:'Missing evidence',watch:'What to watch'}
+export const reportFormat={type:'object',additionalProperties:false,required:Object.keys(reportParts),properties:Object.fromEntries(Object.keys(reportParts).map(k=>[k,{type:'string'}]))}
+export function writtenReply(result,parts){
+ const text=finalReply(result)
+ if(!text.startsWith('{'))return text
+ let answer
+ try{
+  const data=JSON.parse(text)
+  if(parts){
+   const filled=Object.keys(parts).filter(k=>typeof data[k]==='string'&&data[k].trim())
+   if(filled.includes('conclusion')&&filled.length>=5)answer=filled.map(k=>'**'+parts[k]+'**\n'+data[k].trim()).join('\n\n')
+  }else answer=data.answer
+ }catch{ /* An unreadable reply is unfinished. */ }
+ return finalReply({message:{content:typeof answer==='string'?answer:''}})
+}
+
 // 'eps' is a growth percentage in screening rows only. Never send it as a dollar field.
 export function companyContext(row){
  if(!row||!Object.hasOwn(row,'eps'))return row
@@ -101,13 +128,14 @@ export function epsLookup(question,ticker,report){
  const q=question.toLowerCase().replace(/[’']s\b/g,'').replace(/[?!.,/()$]/g,' ')
  const other=q.split(/\s+/).filter(w=>w&&w!==ticker.toLowerCase()&&!/^(?:what|is|was|are|the|its|their|for|of|on|in|this|stock|company|give|tell|show|me|please|can|you|i|want|actual|no|nope|not|growth|basic|diluted|eps|earnings|per|share|net|income|shares|outstanding|divided|by|weighted|average|latest|last|current|reported|gaap|ttm|trailing|12|twelve|months|annual|year|fiscal|fy|quarter|quarterly|qtr|and|yoy|ratio|dollars|usd)$/.test(w))
  if(other.length)return
+ if(/\bbasic\b/.test(q)&&/\bdiluted\b/.test(q))return ['diluted','basic'].map(k=>epsLookup(q.replaceAll(k,' '),ticker,report)).join('\n\n')
  const growth=/\bgrowth\b/.test(q)&&!/\bnot growth\b/.test(q)
  const missing='Refresh SEC financials for '+ticker+' to check the latest filings.'
  if(!report)return ticker+(/\bbasic\b/.test(q)?' basic':' diluted')+' EPS is unavailable in saved SEC data. '+missing
  const basic=/\bbasic\b/.test(q),key=basic?'basicEPS':'eps',kind=basic?'basic':'diluted'
  const fy=report.annual.at(-1),quarter=report.quarter.at(-1),ttm=report.ttm.at(-1)
  const latest=[fy?.end,quarter?.end,ttm?.end].filter(Boolean).sort().at(-1)
- const lines=[]
+ const lines=report.coverageNote?['Note. '+report.coverageNote]:[]
  function show(label,row){
   const number=row?.d[key]?.v
   if(!Number.isFinite(number))return
@@ -123,7 +151,10 @@ export function epsLookup(question,ticker,report){
  show('Fiscal year',fy)
  if(growth){
   const prev=report.annual.at(-2),base=prev?.d[key]?.v,current=fy?.d[key]?.v
-  if(base>0&&Number.isFinite(current)&&Date.parse(fy.start)-Date.parse(prev.end)===86400000){
+  // Figures filed on either side of a split use different share counts.
+  const filed=[prev,fy].map(r=>report.refs[r?.d[key]?.ids?.[0]]?.filed).sort()
+  const split=report.qualitySplits?.some(d=>d>filed[0]&&d<=filed[1])
+  if(!split&&base>0&&Number.isFinite(current)&&Date.parse(fy.start)-Date.parse(prev.end)===86400000){
    lines.push('Annual '+kind+' EPS growth vs '+prev.end+' **'+((current/base-1)*100).toFixed(2)+'%**.')
   }else lines.push('Comparable annual EPS growth unavailable.')
  }

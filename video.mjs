@@ -42,7 +42,7 @@ export async function videoFindings(request,model,ollama){
   {role:'user',content:JSON.stringify(parts.map((text,i)=>({passage:i+1,text})))}
  ]})
  let data
- try{data=JSON.parse(result.message.content)}catch{}
+ if(result.done_reason!=='length')try{data=JSON.parse(result.message.content)}catch{}
  if(!Array.isArray(data?.findings))throw Error('Incomplete model response. Try a shorter transcript or retry.')
  const findings=data.findings.filter(f=>Number.isInteger(f?.passage)&&parts[f.passage-1]&&[f.claim,f.importance,f.check].every(s=>typeof s==='string'&&s.trim())).slice(0,4).map(f=>({index:f.passage-1,claim:f.claim.slice(0,500),importance:f.importance.slice(0,400),check:f.check.slice(0,400)}))
  if(data.findings.length&&!findings.length)throw Error('No valid passage references. Retry the analysis.')

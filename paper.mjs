@@ -162,7 +162,7 @@ export function paper(req,store){
  }else if(req.operation==='baseline'){
   const lab=s.trials??=newTrials()
   lab.locked=true
-  if(lab.current!==version)changeStrategy(s,version,'Manual return to baseline and lock',new Date().toISOString())
+  if(lab.current!==version)changeStrategy(s,version,'Manual return to baseline',new Date().toISOString())
   s.revision++
  }else if(req.operation==='toggle') {s.active=!s.active;s.revision++}
  else if(req.operation==='scan'&&s.active){
@@ -241,7 +241,7 @@ function comparison(lab){
  })
  const current=rows.find(r=>r.name===lab.current),sessions=points.length-lab.since
  const winner=rows.filter(r=>r.closed>=10&&r.total-current.total>=capital*.02&&r.drawdown<=Math.min(10,current.drawdown)).sort((a,b)=>b.total-a.total)[0]
- const reason=lab.locked?'Strategy locked. Trials continue.':sessions<30?'Collecting evidence · '+sessions+' / 30 sessions since start or last change.':current.closed<10?'Active trial needs 10 closed trades.':!winner?'No alternative clears all performance and risk checks.':'Eligible for review on a fresh scan.'
+ const reason=lab.locked?'Leader notes are hidden. Trials continue.':sessions<30?'Collecting evidence · '+sessions+' / 30 sessions since start or last change.':current.closed<10?'Active trial needs 10 closed trades.':!winner?'No alternative leads on every comparison check.':winner.name+' leads. This can be chance. No change was made.'
  return {current:lab.current,locked:lab.locked,status:lab.status,required:required(lab),rows,count:points.length,from:points[0]?.date,to:points.at(-1)?.date,reason,
   promote:!lab.locked&&sessions>=30&&current.closed>=10&&winner?winner.name:null}
 }
@@ -271,9 +271,6 @@ export function runTrials(s,feeds,candidates,now){
  const last=lab.books[0].points.at(-1)
  if(last&&last.at>=now)return
  lab.books.forEach((book,i)=>step(book,shared,eligibleNames,now,strategies[i]))
+ // A lead is reported by comparison(). Repeated looks at overlapping strategies make it weak evidence, so nothing switches here.
  lab.status=eligibleNames.length+' stocks screened together · '+date
- const result=comparison(lab)
- if(result.promote&&eligibleNames.length&&s.last?.complete){
-  changeStrategy(s,result.promote,'Automatic · at least 2 percentage points ahead after costs with equal or lower observed drawdown',now)
- }
 }

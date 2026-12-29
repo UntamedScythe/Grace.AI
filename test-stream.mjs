@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
-import {finalReply,contextFor,readGeneration} from './inference.mjs'
+import {finalReply,writtenReply,reportParts,contextFor,readGeneration} from './inference.mjs'
 const enc=new TextEncoder()
 const line=o=>JSON.stringify(o)+'\n'
 const frames=line({message:{content:'Hi 🌍'}})+line({done:true,message:{content:'!'},eval_count:2})
@@ -23,6 +23,9 @@ assert.deepEqual(focused.companies,[{ticker:'MP'}])
 assert(!focused.portfolio&&focused.chart)
 assert(contextFor('Compare MP and AAPL',data,[]).rows.companies.length===2)
 assert(contextFor('Review my portfolio',data,[]).rows.portfolio)
+assert.deepEqual(contextFor('Analyze MP',{...data,chart:{changePct:8}},[]).rows.chart,{visibleRangeChangePct:8})
+for(const q of ['MP free cash flow','MP operating cash flow and balance sheet'])assert(!contextFor(q,data,[]).rows.portfolio)
+assert(contextFor('How much cash do I have for MP?',data,[]).rows.portfolio)
 
 process.argv[3]='test'
 const {dashboard,startDashboard}=await import('./server.mjs')
@@ -77,6 +80,13 @@ try{
  assert.throws(()=>finalReply({message:{content:'half'},done_reason:'length'}))
  assert.throws(()=>finalReply({message:{content:'{"answer":"Plan: draft","points":[]}'}},true))
  assert.equal(finalReply({message:{content:'<think>draft</think>Done'}}),'Done')
+ assert.equal(writtenReply({message:{content:'{"answer":"First [1].\\n\\nSecond [2]."}'}}),'First [1].\n\nSecond [2].')
+ assert.equal(writtenReply({message:{content:'Plain reply'}}),'Plain reply')
+ const parts=Object.fromEntries(Object.keys(reportParts).map(k=>[k,'Text for '+k+'.'])),report=o=>writtenReply({message:{content:JSON.stringify(o)}},reportParts)
+ assert(report(parts).startsWith('**Conclusion**\nText for conclusion.\n\n**Business quality**'))
+ assert(!report({...parts,counter:''}).includes('Counterargument'))
+ for(const o of [{conclusion:'Research report on DEMO'},{...parts,conclusion:''},{answer:'Research report'}])assert.throws(()=>report(o),/did not finish/)
+ for(const content of ['{"answer":"cut','{"answer":""}','{"answer":"The user wants a digest"}','{"note":1}'])assert.throws(()=>writtenReply({message:{content}}),/did not finish/)
  assert.equal((await api({kind:'storage',action:'open',epoch,id})).messages.length,2)
  const sample=await (await post({kind:'speedTest',live:true,engine:'1.7b'})).text()
  assert.equal(sample.match(/"metrics":/g).length,2)

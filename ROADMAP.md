@@ -2,6 +2,27 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
+## Current plan after v1.1.0
+
+### v1.1.1 · Financial accuracy and reliability
+
+Resolve the eight audit defects and protect existing profiles. Check split coverage, company selection, consolidated revenue, capital spending, numeric claims, decision scoring, strategy suggestions and incomplete model output. Use the [implementation brief](claude-v1.1.1.md) and reproduce the nine regression cases. This release stays on the current data providers.
+
+### v1.1.1.5 · Market open and optional streaming
+
+- **Standard is the default.** Keep the app usable without a new account, key or subscription. Refresh the active watchlist at the US market open using the existing providers. Respect exchange holidays, early closes, daylight saving time, provider limits and cache expiry. Show source, trade time, local retrieval time and stale or delayed status. Polling alone never earns a live label.
+- **Enhanced is opt-in per PC.** Explore Alpaca paper-only credentials for market data. Check current entitlements and streaming limits before implementation. Clearly label IEX-only prices and volume. Never share keys between installations, include them in exports or request trading access. Grace must work when no credentials are configured.
+- Update charts and watchlists as data arrives. Handle disconnects, stale feeds and symbol limits explicitly. Fall back to Standard with a visible status change. Keep quote timestamps separate from chart intervals. Test the opening transition, extended hours, reconnect and fallback with simulated feeds.
+- Respect gaming pause and stop all streams and timers on last-window exit. No changes to real orders or paper execution rules.
+
+### Later milestones
+
+1. **v1.1.2** · Shared financial facts with ticker, period, units, provenance and display formatting.
+2. **v1.1.3** · Model exams for correctness, refusal quality, response time and resource use.
+3. **v1.1.4** · Enterprise value, debt, dilution and DCF scenarios.
+4. **v1.1.5** · Interactive comparison tables, charts and checked citations.
+5. **v1.2 and beyond** · Reviewed memory, investment strategy evaluation, local filing search and optional assistant roles. Evaluate changes before considering fine-tuning.
+
 ## 0.7.5 · Local continuity
 
 SQLite storage, named and searchable chat sessions, migration, backups, restore and portable exports. See CHANGELOG.md for testing and recovery notes.

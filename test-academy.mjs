@@ -7,10 +7,11 @@ let checks=0
 function check(actual,expected){assert.deepEqual(actual,expected);checks++}
 const date='2026-11-23',end='2026-09-30',bar={date,c:60}
 const d={shares:{v:100},common:{v:300},net:{v:400},revenue:{v:2000},fcf:{v:500},equity:{v:600}}
-const base={bar,ttm:[{end,d}]}
+const base={bar,ttm:[{end,d}],splitCoverage:{status:'verified',checked:'2027-08-01',through:'2027-08-01'}}
 const listing={price:60,date,cap:6000,eps:3,forwardEPS:4,peg:1.4,pe:22}
 const snapshot={cap:9000,date}
-const value=(override={})=>finance.valuation({...base,...override})
+const clock=Date.parse('2026-11-24')
+const value=(override={})=>finance.valuation({...base,...override},clock)
 const labels=o=>value(o).metrics.map(m=>m.label)
 const first=o=>value(o).metrics[0]
 check(labels(),['≈ 20.00×','≈ 3.00×','≈ 10.00×','≈ 12.00×','—','—'])
@@ -53,4 +54,6 @@ const report=statements({facts:{'us-gaap':{Revenues:{units:{USD:fact(100)}},Earn
 check(epsLookup('basic EPS','DEMO',report).includes('$3.00'),true)
 check(epsLookup('diluted EPS','DEMO',report).includes('$2.00'),true)
 check(epsLookup('TTM EPS','DEMO',report).includes('No directly reported'),true)
+check(epsLookup('basic and diluted EPS','DEMO',report).match(/\$[23]\.00/g),['$3.00','$2.00'])
+check(epsLookup('EPS for MSFT','DEMO',report),undefined)
 console.log(checks,'finance regression checks passed')

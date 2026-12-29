@@ -22,7 +22,7 @@ for(const cash of [null,0,-3,undefined,NaN]){
 assert.equal(cashValue(1,2,{...dcfDefaults,terminal:10}),null)
 assert.equal(impliedGrowth(2,1e12,dcfDefaults),null)
 const now=Date.parse('2026-04-15'),quote={date:'2026-04-14',price:120}
-const data={annual:[],ttm:[{end:'2026-03-31',d:{fcf:{v:300},shares:{v:100}}}]}
+const data={splitCoverage:{status:'verified',checked:'2026-04-14',through:'2026-04-14'},annual:[],ttm:[{end:'2026-03-31',d:{fcf:{v:300},shares:{v:100}}}]}
 assert.equal(dcfInputs(data,quote,now).cash,3)
 assert.equal(dcfInputs(data,{...quote,date:'2026-04-01'},now).price,null)
 assert.equal(dcfInputs(data,quote,now+365*86400000).cash,null)

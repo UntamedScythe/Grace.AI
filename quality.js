@@ -8,12 +8,14 @@ function qualityReport(data,interval,row){
  const v=(key,i=0)=>years[i]?.d[key]?.v
  const pct=n=>Number.isFinite(n)?n.toFixed(1)+'%':'—'
  const pp=n=>Number.isFinite(n)?n.toFixed(1)+' pp':'—'
- const growth=k=>v(k,1)>0?100*(v(k)/v(k,1)-1):NaN
+ // Changed revenue or spending definitions leave a check unscored.
+ const same=(k,n=1)=>years.slice(0,n+1).every(y=>y?.d[k]?.basis===years[0]?.d[k]?.basis)
+ const growth=k=>v(k,1)>0&&same(k)?100*(v(k)/v(k,1)-1):NaN
  const groups=[],reviews=[]
  function group(name){groups.push({name,tests:[]})}
  function add(label,value,grade,rule,keys,n=1){
   const inputs=years.slice(0,n).flatMap(y=>y?keys.split(' ').map(k=>({row:y,k})):[])
-  const missing=inputs.length<n*keys.split(' ').length||inputs.some(x=>!Number.isFinite(x.row.d[x.k]?.v))
+  const missing=inputs.length<n*keys.split(' ').length||inputs.some(x=>!Number.isFinite(x.row.d[x.k]?.v))||n>1&&!keys.split(' ').every(k=>same(k,n-1))
   groups.at(-1).tests.push({label,value:missing?'—':value,grade:missing?null:grade,rule,inputs})
  }
  function warn(label,value,rule,keys){
@@ -32,7 +34,7 @@ function qualityReport(data,interval,row){
  group('Cash generation')
  const conversion=net>0?ocf/net:NaN
  add('Operating cash / income',net>0?pct(100*conversion):'N/M',net>0?conversion>=1?2:conversion>=.75?1:0:null,'2 points at 100% or above, 1 at 75% or above. Losses and zero income have no meaningful conversion ratio.','ocf net')
- add('Free cash flow',fcf>0?'Positive':fcf===0?'Zero':'Negative',fcf>0?2:fcf===0?1:0,'Operating cash less purchases of property and equipment. Positive earns 2 points, zero earns 1. Check expansion spending.','fcf')
+ add('Free cash flow',fcf>0?'Positive':fcf===0?'Zero':'Negative',fcf>0?2:fcf===0?1:0,'Operating cash less capital spending. Select the figure to see which purchases it covers. Positive earns 2 points, zero earns 1. Check expansion spending.','fcf')
  group('Financial stability')
  const leverage=i=>v('assets',i)>0?100*v('debt',i)/v('assets',i):NaN
  const shift=leverage(0)-leverage(1)
@@ -42,8 +44,10 @@ function qualityReport(data,interval,row){
  group('Shareholder dilution')
  const shares=growth('shares')
  const split=data.qualitySplits?.some(d=>d>years[1]?.end&&d<=row.end)
- const uncertain=split||Math.abs(shares)>=50
- add('Share count change',uncertain?'Verify split':pct(shares),uncertain||!Number.isFinite(shares)?null:shares<=0?2:shares<=3?1:0,'Period-end common shares. 2 points for flat or falling counts, 1 for increases up to 3%. Known split periods and moves of 50% or more are excluded. Check acquisitions and issuance.','shares',2)
+ const filing=i=>data.refs?.[years[i]?.d.shares?.ids?.[0]]?.accn
+ const unverified=!(filing(0)&&filing(0)===filing(1))&&!(data.splitCoverage?.through>=row.end)
+ const uncertain=split||unverified||Math.abs(shares)>=50
+ add('Share count change',uncertain?'Verify split':pct(shares),uncertain||!Number.isFinite(shares)?null:shares<=0?2:shares<=3?1:0,'Period-end common shares. 2 points for flat or falling counts, 1 for increases up to 3%. Known split periods, unverified split history and moves of 50% or more are excluded. Check acquisitions and issuance.','shares',2)
  const comp=v('revenue')>0?100*v('comp')/v('revenue'):NaN
  add('Stock compensation / sales',pct(comp),!Number.isFinite(comp)?null:comp<=3?2:comp<=8?1:0,'2 points up to 3%, 1 up to 8%. Compensation expense measures cost and may differ from actual shares issued.','comp revenue')
  group('Earnings consistency')
@@ -68,7 +72,7 @@ function qualityReport(data,interval,row){
  }
  const usable=graded.length>=8&&groups.filter(g=>g.count).length>=5
  const score=usable?Math.round(points(graded)*50/graded.length):null
- const declining=['net','ocf','netMargin'].filter(k=>Number.isFinite(v(k))&&Number.isFinite(v(k,1))&&v(k)<v(k,1))
+ const declining=['net','ocf','netMargin'].filter(k=>Number.isFinite(v(k))&&Number.isFinite(v(k,1))&&same(k)&&v(k)<v(k,1))
  const concerns=tests.filter(t=>t.grade===0)
  return {groups,score,declining,covered:graded.length,reviews,concerns,end:row.end,interval}
 }

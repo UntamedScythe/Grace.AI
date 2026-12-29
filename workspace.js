@@ -119,10 +119,25 @@ function initWorkspace(data){
  }
  initReviews()
 }
+// Adjusted bars must still contain the recorded price on the decision date. Null means it cannot be checked.
+function priceBasis(d,bars){
+ if(d.source||!d.date)return true
+ const base=bars.find(x=>x.date===d.date)
+ return base?d.price>=base.l*.995&&d.price<=base.h*1.005:null
+}
+const basisChanged='The recorded price is outside that day’s adjusted range. Check for a split.'
+// A disputed result stays in the record but never reaches the model as a measured outcome.
+function decisionContext(d,bars=typeof allBars==='undefined'?undefined:allBars[d.ticker]?.value){
+ const issue=d.result?.disputed||(bars&&priceBasis(d,bars)===false?basisChanged:'')
+ if(!issue)return d
+ const {result,...rest}=d
+ return {...rest,resultStatus:(result?'Saved result disputed. ':'Not scored. ')+issue}
+}
 function reviewResult(d,bars,today,updated){
  if(!d.due||d.result||d.due>=today||!(d.price>0)||!bars.length||bars[0].date>d.due)return null
  const b=bars.find(x=>x.date>=d.due&&x.date<today&&x.c>0)
  if(!b||Date.parse(b.date)-Date.parse(d.due)>7*86400000)return null
+ if(!priceBasis(d,bars))return null
  const change=100*(b.c/d.price-1)
  if(d.source){
   const base=bars.find(x=>x.date===d.anchor.date)
@@ -140,6 +155,14 @@ function settleReviews(t,bars,updated=allBars[t]?.updated){
  for(const d of notes){
   const result=reviewResult(d,bars,today,updated)
   if(result){d.result=result;changed=true}
+  if(d.result){
+   const suspect=priceBasis(d,bars)===false
+   if(suspect!==!!d.result.disputed){
+    if(suspect)d.result.disputed=basisChanged
+    else delete d.result.disputed
+    changed=true
+   }
+  }
  }
  if(changed){storeJSON(key,notes);showOutcomes()}
 }
@@ -154,7 +177,7 @@ function relevantDecisions(question){
   const count=[...words].filter(w=>overlap.has(w)).length
   const score=(d.ticker===selected?6:0)+(mentioned.has(d.ticker)?8:0)+(count>=2?count:0)
   return {d,score}
- }).filter(x=>x.score).sort((a,b)=>b.score-a.score).slice(0,5).map(x=>x.d)
+ }).filter(x=>x.score).sort((a,b)=>b.score-a.score).slice(0,5).map(x=>decisionContext(x.d))
 }
 function showOutcomes(){
  const box=$('outcomes')
@@ -167,12 +190,12 @@ function showOutcomes(){
  $('reviewAll').textContent=reviewEvery?'Selected symbol':'All symbols'
  if(!notes.length)box.append(element('p','No decisions here yet. Record an idea from a chart to review it later.'))
  for(const d of notes){
-  const r=d.result,b=allBars[d.ticker]?.value?.at(-1)
-  const move=b&&b.date>=d.date&&d.price>0?' · '+pct(100*(b.c/d.price-1))+' as of '+b.date:''
-  const status=r?r.verdict+' · '+pct(r.change)+' at '+usd(r.price)+' on '+r.date:d.due?(d.due>=new Date().toISOString().slice(0,10)?'Pending':'Awaiting close · open chart to check')+move:'Journal'+move
+  const r=d.result,saved=allBars[d.ticker]?.value,b=saved?.at(-1),mismatch=!!saved&&priceBasis(d,saved)===false
+  const move=b&&!mismatch&&b.date>=d.date&&d.price>0?' · '+pct(100*(b.c/d.price-1))+' as of '+b.date:''
+  const status=r?(r.disputed?'Disputed · ':'')+r.verdict+' · '+pct(r.change)+' at '+usd(r.price)+' on '+r.date:d.due?(d.due>=new Date().toISOString().slice(0,10)?'Pending':'Awaiting close · open chart to check')+move:'Journal'+move
   const card=element('article'),head=element('div'),label=element('strong',status)
   head.className='line'
-  if(r?.verdict==='Missed')label.style.color='var(--coral)'
+  if(r?.verdict==='Missed'&&!r.disputed)label.style.color='var(--coral)'
   head.append(act(d.ticker,()=>openSignal(d.ticker)),label)
   const expectation=d.direction==='flat'?'Sideways':d.direction==='up'?'Rise':d.direction==='down'?'Fall':'Decision'
   card.append(head,element('small',forecastLabel(d)+' · '+(d.created?'Recorded '+d.created.slice(0,10)+' · ':'')+usd(d.price)+' on '+d.date+' · '+expectation+(d.due?' · review '+d.due:'')),element('p',d.note))
@@ -181,14 +204,16 @@ function showOutcomes(){
    if(r)card.append(element('p','Expected '+expectation.toLowerCase()+' · actual '+(r.actual==='flat'?'sideways':r.actual)+'. A price result alone cannot establish the cause.'))
    else if(d.due<new Date().toISOString().slice(0,10))card.append(element('p','Not scored yet. Check for missing or revised prices, splits or a stale close.'))
   }
+  if(r?.disputed||mismatch)card.append(element('p','Price basis changed. '+(r?.disputed||basisChanged)+(r?' Grace does not use this result.':' This decision will not be scored.')))
+  else if(!d.source&&!r&&d.due&&d.due<new Date().toISOString().slice(0,10)&&saved&&priceBasis(d,saved)===null)card.append(element('p','Not scored. No saved price for the decision date, so its price basis cannot be checked.'))
   if(d.invalidate)card.append(element('p','Reconsider if '+d.invalidate))
-  card.append(act('Review with Grace',()=>researchDraft(d.ticker,'Critique this dated decision. Distinguish process from outcome, identify uncertainty and a strong counterargument, and tell me what could change the conclusion. '+JSON.stringify(d))))
+  card.append(act('Review with Grace',()=>researchDraft(d.ticker,'Critique this dated decision. Distinguish process from outcome, identify uncertainty and a strong counterargument, and tell me what could change the conclusion. '+JSON.stringify(decisionContext(d)))))
   const lesson=act('Suggest lesson',async()=>{
    if(!$('lessonBox').hidden&&!confirm('Replace the current unsaved lesson?'))return
    $('lessonBox').hidden=false;$('lessonBox').scrollIntoView({block:'nearest'});$('lesson').value='';$('lessonStatus').textContent=' Asking your local model…'
    const seq=++lessonRequest
    try{
-    const result=await api({kind:'lesson',rows:d})
+    const result=await api({kind:'lesson',rows:decisionContext(d)})
     if(seq!==lessonRequest)return
     if(!$('lesson').value)$('lesson').value=result.answer.trim().slice(0,500)
     $('lessonStatus').textContent=' Review before adding. Your profile is unchanged.'
@@ -243,9 +268,9 @@ function forecastSummary(records){
  box.replaceChildren()
  for(const [key,label] of [['model','Grace model'],['paper','Paper strategy'],['mine','My calls']]){
   const group=records.filter(d=>(d.source||'mine')===key&&['up','down','flat'].includes(d.direction))
-  const scored=group.filter(d=>d.result),wins=scored.filter(d=>d.result.verdict==='Matched').length
+  const scored=group.filter(d=>d.result&&!d.result.disputed),disputed=group.filter(d=>d.result?.disputed).length,wins=scored.filter(d=>d.result.verdict==='Matched').length
   const tile=element('div')
-  tile.append(element('small',label),element('strong',scored.length?wins+' / '+scored.length+' matched · '+Math.round(wins/scored.length*100)+'%':'No scores yet'),element('small',(group.length-scored.length)+' pending'))
+  tile.append(element('small',label),element('strong',scored.length?wins+' / '+scored.length+' matched · '+Math.round(wins/scored.length*100)+'%':'No scores yet'),element('small',(group.length-scored.length-disputed)+' pending'+(disputed?' · '+disputed+' disputed':'')))
   box.append(tile)
  }
  const filter=$('forecastFilter').value,source=$('forecastSource').value

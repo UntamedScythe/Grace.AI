@@ -1,5 +1,5 @@
 // One valuation path for the dashboard and local assistant.
-function valuation(data){
+function valuation(data,now=Date.now()){
  const row=data.ttm?.at(-1),list=data.listing,bar=data.bar
  const valid=n=>Number.isFinite(n)&&n>0
  const days=(a,b)=>(Date.parse(a)-Date.parse(b))/86400000
@@ -8,16 +8,19 @@ function valuation(data){
  const aligned=d=>days(d,row?.end)>=0&&days(d,row?.end)<=190
  const get=k=>row?.d[k]?.v
  const split=data.qualitySplits?.some(d=>d>row?.end&&d<=date)
- const freshListing=useList&&Number.isFinite(Date.parse(date))
+ // Reported shares and EPS need split coverage through the price date. Provider figures carry their own basis.
+ const covered=data.splitCoverage?.through>=date,comparable=!split&&covered
+ const age=(now-Date.parse(date))/86400000,freshListing=useList&&age>=0&&age<8
  const direct=freshListing&&Number.isFinite(list.eps)
- const eps=direct?list.eps:aligned(date)&&!split?get('eps'):null
+ const eps=direct?list.eps:aligned(date)&&comparable?get('eps'):null
  const snap=data.capSnapshot
  const fromNasdaq=valid(snap?.cap)&&aligned(snap.date)&&(!date||Math.abs(days(snap.date,date))<=5)
  const fromList=freshListing&&valid(list.cap)&&aligned(date)
  const shares=get('shares')
- const cap=fromList?list.cap:fromNasdaq?snap.cap:valid(price)&&aligned(date)&&valid(shares)&&!split?price*shares:null
+ const cap=fromList?list.cap:fromNasdaq?snap.cap:valid(price)&&aligned(date)&&valid(shares)&&comparable?price*shares:null
  const estimate=!fromList&&!fromNasdaq
- const capSource=fromList?'Yahoo · '+date:fromNasdaq?'Nasdaq · retrieved '+snap.date:valid(cap)?'Yahoo close × SEC period-end shares · '+date:'No matching market cap'
+ const missing=!row?'No four consecutive SEC quarters.':split?'A split affects the share basis.':!aligned(date)?'Check price and earnings dates.':!covered?'Split history is not verified through '+date+'.'+(data.splitCoverage?.reason?' '+data.splitCoverage.reason:''):'Missing price, shares or income.'
+ const capSource=fromList?'Yahoo · '+date:fromNasdaq?'Nasdaq · retrieved '+snap.date:valid(cap)?'Yahoo close × SEC period-end shares · '+date:'No matching market cap. '+missing
  const metrics=[]
  const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:6})
  function add(name,a,b,why,approx=false){
@@ -31,13 +34,13 @@ function valuation(data){
   const status=!Number.isFinite(n)?'Unavailable':n<=0?'N/M':reported?'Reported':'Estimated'
   metrics.push({name,status,why,label:valid(n)?(reported?'':'≈ ')+n.toFixed(2)+'×':status==='N/M'?'N/M':'—',inputs:valid(n)?'Provider multiple · '+date:'No usable provider multiple for this quote.'})
  }
- const missing=!row?'No four consecutive SEC quarters.':split?'A split affects the share basis.':!aligned(date)?'Check price and earnings dates.':'Missing price, shares or income.'
+ const gap=valid(cap)?'':' '+missing+' Refresh SEC with online data enabled.'
  if(Number.isFinite(eps)&&valid(price))add('Trailing P/E',price,eps,'Yahoo price on '+date+' divided by '+(direct?'Yahoo trailing EPS.':'SEC diluted EPS for the year ended '+row.end+'.'))
  else if(freshListing&&valid(list.pe))provider('Trailing P/E',list.pe,'Yahoo trailing P/E · '+date+'.',true)
- else add('Trailing P/E',cap,get('common')??get('net'),valid(cap)?capSource+' market cap divided by trailing SEC '+(get('common')!=null?'common earnings':'net income')+' ending '+row.end+'. Proxy may differ from diluted P/E.':missing+' Refresh SEC with online data enabled.',true)
- add('Price / sales',cap,get('revenue'),'Market cap divided by trailing revenue.',estimate)
- add('Price / book',cap,get('equity'),'Market cap divided by period-end equity.',estimate)
- add('Price / FCF',cap,get('fcf'),'Market cap divided by trailing operating cash flow less capital spending.',estimate)
+ else add('Trailing P/E',cap,get('common')??get('net'),valid(cap)?capSource+' market cap divided by trailing SEC '+(get('common')!=null?'common earnings':'net income')+' ending '+row.end+'. Proxy may differ from diluted P/E.':gap.trim(),true)
+ add('Price / sales',cap,get('revenue'),'Market cap divided by trailing revenue.'+gap,estimate)
+ add('Price / book',cap,get('equity'),'Market cap divided by period-end equity.'+gap,estimate)
+ add('Price / FCF',cap,get('fcf'),'Market cap divided by trailing operating cash flow less capital spending.'+gap,estimate)
  if(freshListing&&Number.isFinite(list.forwardEPS))add('Forward P/E',price,list.forwardEPS,'Yahoo price divided by estimated forward EPS · '+date+'.',true)
  else provider('Forward P/E',freshListing?list.forwardPE:null,'Yahoo forward multiple requires a matching analyst estimate.')
  provider('PEG',freshListing?list.peg:null,'Yahoo PEG uses estimated earnings growth. Check the forecast horizon before comparing companies.')
@@ -63,6 +66,11 @@ function ratioValue(data,r,check){
  if(!Number.isFinite(top)||!Number.isFinite(den)||avg&&r.interval==='quarter')return '—'
  if(den<=0)return 'N/M'
  return a==='net'?(top/den*100).toFixed(2)+'%':(top/den).toFixed(2)+'×'
+}
+function splitNote(data){
+ const c=data.splitCoverage
+ if(!c?.through)return 'Split history not verified'+(c?.checked?' since '+c.checked:'')+'.'
+ return 'Splits checked '+c.checked+(c.status==='inferred'?', inferred through '+c.through+' from matching prices':'')+'.'
 }
 function segmentLabel(key){
  if(key.startsWith('country:'))try{return new Intl.DisplayNames(['en'],{type:'region'}).of(key.slice(8))}catch{}
@@ -91,7 +99,7 @@ function renderFundamentals(data,display,format,trace,refresh){
  const count=v.metrics.filter(m=>m.status!=='Unavailable').length
  head.append(element('small',count+' of '+v.metrics.length+' covered · N/M means not meaningful'))
  const info=element('details')
- info.append(element('summary','Sources and coverage'),element('p','SEC trailing year ending '+(v.end||'unavailable')+' · Market cap · '+v.capSource+'. Estimates use ≈. '+(v.date&&Date.now()-Date.parse(v.date)>5*86400000?'Older price. Refresh before relying on these figures.':'')),filingLink('SEC financials',$('finSource').href),element('span','  '),filingLink('Nasdaq summary','https://www.nasdaq.com/market-activity/stocks/'+data.ticker.toLowerCase()))
+ info.append(element('summary','Sources and coverage'),element('p','SEC trailing year ending '+(v.end||'unavailable')+' · Market cap · '+v.capSource+'. '+splitNote(data)+' Estimates use ≈. '+(v.date&&Date.now()-Date.parse(v.date)>5*86400000?'Older price. Refresh before relying on these figures.':'')),filingLink('SEC financials',$('finSource').href),element('span','  '),filingLink('Nasdaq summary','https://www.nasdaq.com/market-activity/stocks/'+data.ticker.toLowerCase()))
  root.append(head,grid,note,ask,info)
  const ratios=element('details');ratios.append(element('summary','Liquidity, leverage, returns & efficiency'))
  const wrap=element('div'),t=element('table'),th=t.createTHead().insertRow()
@@ -120,7 +128,7 @@ function renderFundamentals(data,display,format,trace,refresh){
  if(data.segmentIssue)panel.append(element('p','SEC refresh unavailable · '+data.segmentIssue+' · showing saved coverage if available.'))
  const rows=(report?.rows||[]).filter(x=>data.annual.some(r=>r.end===x.end&&r.d.revenue?.v===x.total))
  if(!rows.length){
-  panel.append(element('small',report?'No supported breakdown reconciles to reported annual revenue. See the filing for additional disclosures.':'Refresh SEC to check the latest annual report for products, business segments and geography. Uses your saved SEC contact.'))
+  panel.append(element('small',report?'No supported breakdown reconciles to reported annual revenue. Refresh SEC if this breakdown was saved by an earlier version, or see the filing.':'Refresh SEC to check the latest annual report for products, business segments and geography. Uses your saved SEC contact.'))
   if(!report)panel.append(act('Load SEC breakdown',refresh))
   return
  }

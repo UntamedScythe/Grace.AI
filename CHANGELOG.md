@@ -1,5 +1,18 @@
 # Grace changelog
 
+## 1.1.1
+
+- **Chat verification.** Grace rejects unsupported currency changes and checks undated valuation answers against the requested historical period.
+
+- **Revenue and cash flow.** Statements and screening now choose the broadest reported revenue and capital spending definition, using the same rules. Some saved percentages will change after a refresh, mainly for companies that report lease, insurance or membership income separately. Growth, margins and derived quarters stay blank when definitions differ. Free cash flow based on productive assets is labelled.
+- **Splits.** SEC per-share figures, price × shares and DCF inputs need split history checked through the price date. Refresh SEC with online data enabled to fetch it. Provider market caps and EPS still work. Provider quotes older than seven days are no longer treated as current.
+- **Decision scoring.** A recorded price outside that day's adjusted range is left unscored. Saved results with this problem are marked disputed, kept in the record and withheld from Grace.
+- **Chat.** Grace finds the company named in the question before adding context, including lower-case, one-letter and dictated symbols and names such as "is nvda undervalued", "compare F and GME" or "is ford or apple cheaper". It asks when a name is ambiguous and says when a symbol is unknown, however long the question is. Figures in replies are checked against saved data for company, metric, period, unit, scale and direction. Unsupported points are removed. If the conclusion fails, Grace retries once and then shows the saved figures. A price, market cap or multiple given with a date needs saved evidence for that date. Revenue, earnings, cash flow, margins, EPS, growth and balances given for a quarter need evidence from that fiscal quarter and year. If the reply leaves the period out, the one you asked about applies. Quarters follow the company's own fiscal year unless you say calendar.
+- **Your figures.** Numbers you type are treated as your assumptions at any length, with or without a company name. Hypotheticals and calculations you set up still work. Grace may repeat one only when it credits you for that number, and names an amount it could not verify. Only text the dashboard drafted counts as supplied data.
+- **Strategy trials.** A leading strategy is reported and never applied automatically. Accounts that an earlier version switched keep their strategy and history. Use Restore Trend to go back to the starting rules.
+- **Written results.** Unfinished briefs, lessons, reports, article analyses, forecasts and video findings are rejected. Reports have fixed sections. Basic and diluted EPS can be shown together, and free cash flow questions no longer add the portfolio.
+- **Limits.** The figure check cannot judge opinions, reasoning, claims without numbers or the source behind text you paste. Pasted figures count as your assumptions. Lower-case words that are also symbols, such as now or gold, may need capitals or a $ sign. Brand names that differ from the registered company name may not be found. A quarter label can match either of two fiscal years when the year ends in January. Relative periods such as last quarter are not matched to a date. It rejects some correct arithmetic, such as "10× higher" or a what-if calculation. Articles and reports get the completion check only. A successor company's earlier filings are explained but not merged. Rolling back to 1.1.0 restores automatic strategy changes.
+
 ## 1.1.0
 
 - Separate EPS growth from reported basic and diluted amounts. Look up selected-company EPS and P/E locally.

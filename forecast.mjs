@@ -27,7 +27,7 @@ export async function forecast(ticker,days,data,model,ollama,now=()=>new Date().
   {role:'user',content:JSON.stringify(facts)}
  ]})
  let reply
- try{reply=JSON.parse(result.message.content)}catch{}
+ if(result.done_reason!=='length')try{reply=JSON.parse(result.message.content)}catch{}
  if(!['up','down','flat'].includes(reply?.direction)||![reply.reason,reply.invalidate].every(x=>typeof x==='string'&&x.trim()))throw Error('Local model returned an incomplete forecast. Try again.')
  const created=now()
  if(created.slice(0,10)!==start.slice(0,10))throw Error('The date changed during generation. Retry with the new day.')

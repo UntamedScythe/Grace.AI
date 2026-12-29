@@ -35,7 +35,7 @@ export function snapshot(r,rows,prices){
  const get=k=>r.d[k]?.v,rev=get('revenue')
  const prev=rows.find(x=>Date.parse(r.start)-Date.parse(x.end)===day)
  const base=rows.find(x=>Math.abs((Date.parse(r.end)-Date.parse(x.end))/day-1095.75)<16)
- const growth=(p,n)=>rev>=0&&p?.d.revenue?.v>0?100*(Math.pow(rev/p.d.revenue.v,1/n)-1):null
+ const growth=(p,n)=>rev>=0&&p?.d.revenue?.v>0&&p.d.revenue.basis===r.d.revenue.basis?100*(Math.pow(rev/p.d.revenue.v,1/n)-1):null
  const b=prices?.bars.find(x=>x.date>r.filed)
  const valid=b&&Date.parse(b.date)-Date.parse(r.filed)<=7*day&&prices.bars[0].date<=r.filed
  const splits=prices?.splits||[]
