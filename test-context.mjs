@@ -96,6 +96,21 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  const scope=await handle({kind:'chatScope',question:'How risky is Other Widgets?',selected:'DEMO'});assert.deepEqual([scope.targets,scope.technical],[['OTHR'],false])
  assert.equal((await handle({kind:'chatScope',question:'Is this setup confirmed?',selected:'DEMO'})).targets.length,0)
 
+ // The generated segment has one chart owner even if the labels match other issuers.
+ const indicator='Explain SMA 20 on the DEMO daily chart. Other Widgets · Above price.'
+ const source={supplied:indicator,chartOrigin:{ticker:'DEMO',frame:'day'}}
+ for(const extra of ['', ' Compare with OTHR.']){
+  const question=indicator+extra
+  const scope=await handle({kind:'chatScope',question,selected:'DEMO',...source})
+  assert.deepEqual(scope.targets,extra?['DEMO','OTHR']:['DEMO'])
+ }
+ r=await ask(indicator,undefined,{...source,history:[{role:'user',content:'[DEMO] Compare with OTHR private history.'}]})
+ assert(!r.context.openChart&&chartData.test(r.sent)&&!/OTHR|private history|private thesis/.test(r.sent)&&!personal.test(r.sent),r.sent)
+ for(const changed of [rows('OTHR'),rows('DEMO',{interval:'week'})]){
+  r=await ask(indicator,undefined,{...source,rows:changed})
+  assert.deepEqual(r.context.openChart,{ticker:'DEMO',frame:'day'})
+  assert(!chartData.test(r.sent),r.sent)
+ }
  // Scenario 2. A conflicted, unconfirmed setup is explained once and a rejected figure does not bring up revenue.
  const setup='Assess this day setup for DEMO. Explain the Fibonacci evidence, conflicting signals and invalidation.'
  r=await ask(setup,[['The hidden bearish divergence is still developing, so it is only a warning.','Price tested the 38.2% retracement at $78.13 and closed above it, which conflicts with the bearish signal.','Volume was 2.6× its 20-session average.','A close above $86.40 would challenge it.']])
@@ -108,6 +123,10 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  assert(r.calls===2&&!/91\.50/.test(r.answer)&&!income.test(r.answer),r.answer)
  assert(/Hidden bearish divergence/.test(r.answer)&&/developing/i.test(r.answer)&&/86\.40/.test(r.answer)&&/conflict/i.test(r.answer)&&/2\.60×/.test(r.answer),r.answer)
  r=await ask(setup,[['DEMO trades at $78.13.']]);assert(!/trades at \$78\.13/.test(r.answer),'A Fibonacci level is not the share price')
+ const untouched=rows()
+ untouched.patterns.autoAtSignal=[{...fib,ratio:'78.6%',price:24.18,touch:false,dir:0,check:'Above price'}]
+ r=await ask(setup,[['Resistance sits at $91.50.']],{rows:untouched,supplied:setup})
+ assert(r.calls===2&&r.answer.includes('$24.18')&&r.answer.includes('Above price')&&r.answer.includes('No directional confirmation')&&!r.answer.includes('$78.13'),r.answer)
 
  // Custom lines, zones and the selected drawing. The reply may use those values under their own names only.
  const drawn=rows(),older=bars[10].date;Object.assign(drawn.chart,{indicators:['SMA 34','EMA 50','Bollinger 20'],lines:[{name:'SMA 34',price:76.55,closeVsLinePct:4.5},{name:'EMA 50',price:78.9,closeVsLinePct:1.4},{name:'SMA 150',price:73.4,closeVsLinePct:9},{name:'BB 20 upper',price:84.2,closeVsLinePct:-5},{name:'SMA 200',price:null,missing:'needs 200 candles, 80 loaded'}],zones:[{side:'support',low:76.55,high:77.4,closeVsZonePct:3.9,levels:['SMA 34 76.55','Swing support 77.4']}],

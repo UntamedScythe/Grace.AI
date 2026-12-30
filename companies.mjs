@@ -66,6 +66,8 @@ const exactName=(index,name)=>index.get('full '+name)||index.get('name '+name)||
 const issuers=list=>list.filter((x,i)=>list.findIndex(y=>y.cik===x.cik)===i)
 // Every company named in a passage, with positions. `strict` accepts only complete names, for checking replies.
 export function findCompanies(text,{directory,selected,known=[],strict=false}={}){
+ // A copied Fibonacci reading can also appear in history without draft metadata.
+ text=text.replace(/\b(?:above|below)(?=\s+price\b)/gi,w=>' '.repeat(w.length))
  // Bullish is also an issuer. Mask technical adjectives without shifting mention offsets.
  text=text.replace(/\b(?:bullish|bearish)(?=[\s-]+(?:(?:hidden|regular|rsi|macd|short-term|long-term)[\s-]+)*(?:engulfing|divergences?|reversal|continuation|candles?|candlesticks?|patterns?|signals?|setups?|bias|momentum|trend|breakout|cross(?:over)?|confirmation|harami|hammer|outlook|sentiment)\b)/gi,w=>' '.repeat(w.length))
  const tickers=new Map(Object.values(directory||{}).map(i=>[i.ticker,i])),index=indexOf(directory)
@@ -217,10 +219,15 @@ function skipData(text){
  }
  return text
 }
-export function resolveCompanies(question,{directory,selected,known=[],history=[],supplied=''}={}){
+export function resolveCompanies(question,{directory,selected,known=[],history=[],supplied='',chartOrigin}={}){
  // Text the dashboard drafted names its company, and its labels are not unknown symbols. The user's own words always count.
  const at=supplied?question.indexOf(supplied):-1
- const drafted=at<0?[]:findCompanies(supplied.replace(/(?:\{"|\[["{[])[\s\S]*$/,''),{directory,selected,known}).found.map(m=>m.symbol)
+ // pattern-view.js emits exactly one subject. Pattern names and level descriptions
+ // are chart data. Still scan the user's own text on either side of the draft.
+ const setup=at>=0&&supplied.match(/^Assess this (?:day|week|month|fourHour) setup for ([A-Z][A-Z0-9.-]{0,14}) and explain the Fibonacci evidence, conflicting signals, uncertainty and invalidation\. /)
+ const source=chartOrigin?.ticker||setup?.[1]
+ const pinned=at>=0&&source&&(chartOrigin||source===selected||known.includes(source)||Object.values(directory||{}).some(i=>i.ticker===source))
+ const drafted=at<0?[]:pinned?[source]:findCompanies(supplied.replace(/(?:\{"|\[["{[])[\s\S]*$/,''),{directory,selected,known}).found.map(m=>m.symbol)
  const request=skipData(at<0?question:question.slice(0,at)+' '+question.slice(at+supplied.length)),scan=findCompanies(request,{directory,selected,known})
  let text=request
  for(const m of [...scan.found].reverse())text=text.slice(0,m.start)+m.symbol+text.slice(m.end)

@@ -311,7 +311,7 @@ function askChart(target){
  const value=had?q.value.replace(chartAsk.text,()=>text):q.value.trim()?q.value.trimEnd()+'\n\n'+text:text
  panel('Chat')
  if(value.length>q.maxLength){$('chatState').textContent='Shorten your draft to add this question.';q.focus();return}
- q.value=value;draftedText=text;draftedTicker=selected
+ q.value=value;draftedText=text;draftedTicker=selected;draftedFrame=chartFrame
  chartAsk={ticker:selected,frame:chartFrame,target,text}
  $('chatState').textContent='Review the question, then send.'
  showAlignment();q.focus();q.setSelectionRange(value.length,value.length)
@@ -322,19 +322,19 @@ function followAsk(){
  const q=$('q')
  if(!q.value.includes(chartAsk.text)){chartAsk=null;return}
  if(selected!==chartAsk.ticker||!plotBars.length)return
- if(chartAsk.target&&chartAsk.frame!==chartFrame)Object.assign(chartAsk,{frame:chartFrame,target:{...chartAsk.target,key:plotBars[lastShown()].key}})
+ if(chartAsk.frame!==chartFrame)return
  const f=chartAsk.target&&inTime(chartAsk.target)&&chartFacts(chartAsk.target),text=f?askText(f):''
  if(text===chartAsk.text)return
  const caret=q.selectionStart
  q.value=q.value.replace(chartAsk.text,()=>text);q.setSelectionRange(caret,caret)
- if(f){chartAsk.text=draftedText=text}
- else{q.value=q.value.trim();chartAsk=null;draftedText='';draftedTicker='';$('chatState').textContent='The item you asked about is not shown at that date, so its question was removed.'}
+ if(f){chartAsk.text=draftedText=text;draftedFrame=chartAsk.frame}
+ else{q.value=q.value.trim();chartAsk=null;draftedText='';draftedTicker='';draftedFrame='';$('chatState').textContent='The item you asked about is not shown at that date, so its question was removed.'}
  showAlignment()
 }
 // The item in the draft comes first, then the current selection.
 function focusContext(){
  followAsk()
- const t=chartAsk?(chartAsk.ticker===selected?chartAsk.target:null):chartPick
+ const t=chartAsk?(chartAsk.ticker===selected&&chartAsk.frame===chartFrame?chartAsk.target:null):chartPick
  return t&&inTime(t)?chartFacts(t):null
 }
 function linesContext(){

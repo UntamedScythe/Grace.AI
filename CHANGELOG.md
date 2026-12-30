@@ -1,5 +1,12 @@
 # Grace changelog
 
+## 1.1.2.7
+
+- Keep unedited Ask Grace questions tied to the originating chart and timeframe for indicators, drawings, zones and patterns.
+
+- Use the setup ticker for chart-generated pattern questions. Treat “Above price” as a chart label. Keep explicit company comparisons.
+- Preserve the selected signal, its invalidation level and its dated Fibonacci reading in the evidence fallback even without a touch. An unsupported model draft can still trigger the fallback.
+
 ## 1.1.2.6
 
 - Keep technical terms such as Bullish Engulfing from opening unrelated company charts.

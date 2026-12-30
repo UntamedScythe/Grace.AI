@@ -217,6 +217,12 @@ function accountLines(rows,dated){
  return out
 }
 // The words that decide a question's topic. Pasted data and company names do not, so a ticker such as NEWS is not a request for news.
+// Chart tools send a ticker and interval alongside the generated text.
+function draftOrigin(request,supplied){
+ const {ticker,frame}=request.chartOrigin||{}
+ if(!supplied||typeof ticker!=='string'||!/^[A-Z][A-Z0-9-]{0,12}$/.test(ticker)||!['day','week','month','fourHour'].includes(frame))return
+ if(supplied.split(/[^A-Za-z0-9-]+/).includes(ticker))return {ticker,frame}
+}
 function topicText(question,named){
  const lead=question.match(/^(?:and|(?:what|how) about)\s+/i)?.[0]||''
  let text=named.targets.length?lead+named.lookup:question
@@ -403,7 +409,7 @@ export async function handle(request,flow){
   const text=String(question||'').slice(0,20000),selected=/^[A-Z][A-Z0-9-]{0,12}$/.test(request.selected)?request.selected:undefined
   try{directory??=await data('tickers','',false)}catch{ /* Tickers already on screen still resolve. */ }
   const drafted=typeof request.supplied==='string'&&request.supplied&&text.includes(request.supplied)?request.supplied:''
-  const r=resolveCompanies(text,{directory,selected,known:(Array.isArray(request.known)?request.known:[]).filter(t=>typeof t==='string').slice(0,200),history:[],supplied:drafted}),needs=questionNeeds(topicText(text,r))
+  const r=resolveCompanies(text,{directory,selected,known:(Array.isArray(request.known)?request.known:[]).filter(t=>typeof t==='string').slice(0,200),history:[],supplied:drafted,chartOrigin:draftOrigin(request,drafted)}),needs=questionNeeds(topicText(text,r))
   return {targets:r.targets,unmatched:r.unmatched,ambiguous:r.ambiguous.map(c=>c.ticker),technical:needs.technical,account:needs.ledger||needs.personal||needs.paper,standalone:!!chatIntent(text)||!!contextFor(text,{selected},[]).definition}
  }
  if(kind)return research(kind,ticker,online,refresh)
@@ -424,22 +430,29 @@ export async function handle(request,flow){
   const held=[...(rows?.companies||[]),...(rows?.quotes||[]),...(rows?.portfolio?.positions||[])].map(r=>r.ticker)
   const routed=!intent&&rows&&!rows.review&&!flow?.benchmark
   // The company this conversation is about, when the open chart shows another one.
+  const origin=draftOrigin(request,supplied)
+  const chartOnly=origin&&question.trim()===supplied.trim()
   const subjects=routed&&Array.isArray(request.subjects)?[...new Set(request.subjects.filter(t=>typeof t==='string'&&/^[A-Z][A-Z0-9-]{0,12}$/.test(t)))].slice(0,3):[]
   if(subjects.length===1&&subjects[0]===rows.selected)subjects.length=0
   if(routed){
    try{directory??=await data('tickers','',false)}catch{ /* Tickers already on screen still resolve. */ }
-   named=resolveCompanies(question,{directory,selected:subjects.length===1?subjects[0]:rows.selected,known:[...held,...subjects],history,supplied})
+   named=resolveCompanies(question,{directory,selected:subjects.length===1?subjects[0]:rows.selected,known:[...held,...subjects],history,supplied,chartOrigin:origin})
   }
   const targets=named.targets.length?named.targets:named.unmatched.length||named.ambiguous.length?[]:subjects
   if(routed){
    if(targets.length)scoped=scopeRows(rows,targets.slice(0,3),question)
-   past=scopeHistory(targets.length?history:ownHistory(history,rows.selected),targets)
+   if(chartOnly){
+    const {selected,mode,chart,patterns,marks}=scoped
+    scoped={selected,mode,...(selected===origin.ticker&&chart?.interval===origin.frame&&{chart,patterns,marks})}
+   }
+   past=chartOnly?[]:scopeHistory(targets.length?history:ownHistory(history,rows.selected),targets)
   }
   const symbols=targets.length?targets.slice(0,3):rows?.selected&&!rows.review?[rows.selected]:[]
   const unclear=named.ambiguous.map(c=>c.ticker).filter(t=>!symbols.includes(t)&&t!==rows?.selected)
   const earlier=past.filter(m=>m.role==='user').map(bare),lastReply=past.at(-1)?.role==='assistant'?bare(past.at(-1)):''
   let needs=routed?questionNeeds(topicText(question,named),{past:earlier,reply:lastReply,named:named.targets.length>0}):null
   // The chart can be scrolled back. A question about it is answered as of its last candle.
+  if(chartOnly&&routed)needs={technical:true,chart:true}
   const view=routed?pastView(scoped,needs,question,supplied):null
   const context=intent?null:contextFor(named.targets.length?named.lookup:question,scoped,past,r=>needs?selectEvidence(r,needs,question,symbols,view):r)
   const short=intent?.casual||context?.definition
@@ -465,7 +478,7 @@ export async function handle(request,flow){
   if(!answer&&needs?.technical){
    const gone=missingChart(question,scoped,symbols)
    // A drafted setup carries its own readings, but not the chart behind them.
-   if(gone&&supplied){if(!gone.open){openChart={ticker:gone.symbols[0],frame:gone.frame};note='The '+gone.symbols.join(' and ')+' chart is not open, so this uses only the readings in your draft.\n\n'}}
+   if(gone&&supplied){if(origin&&gone.symbols[0]===origin.ticker)gone.frame=origin.frame;if(!gone.open){openChart={ticker:gone.symbols[0],frame:gone.frame};note='The '+gone.symbols.join(' and ')+' chart is not open, so this uses only the readings in your draft.\n\n'}}
    else if(gone){
     openChart={ticker:gone.symbols[0],frame:gone.frame}
     const text=missingChartText(gone,rows)

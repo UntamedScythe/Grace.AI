@@ -2,9 +2,13 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
-## Current plan after v1.1.2.5
+## Current plan after v1.1.2.7
 
-### v1.1.2.6 · Ask Grace accuracy (local)
+### v1.1.2.7 · Chart questions (released)
+
+Keep the originating chart and timeframe with generated questions and preserve Fibonacci evidence when a model draft fails verification.
+
+### v1.1.2.6 · Ask Grace accuracy (released)
 
 Check technical terms, price comparisons, dated evidence and headline answers before the financials redesign.
 

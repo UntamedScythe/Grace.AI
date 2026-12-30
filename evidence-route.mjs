@@ -310,13 +310,19 @@ const times=n=>n.toFixed(2)+'×'
 // The current setup in the dashboard's own words, for when a draft cannot be verified.
 export function technicalLines(rows){
  const past=rows.chart?.historical&&rows.chart.endBar
- const out=[],p=rows.patterns||{},e=p.focus||p.events?.at(-1),f=[...(p.autoAtSignal||[]),...(p.nearestAuto||[])].find(x=>x?.touch)
+ const out=[],p=rows.patterns||{},e=p.focus||p.events?.at(-1)
+ const signal=p.autoAtSignal?.[0]
+ const f=signal||(p.nearestAuto||[]).find(x=>x?.touch)
  if(e?.name){
   out.push(e.name+' · '+(words[p.frame]||'chart')+' · '+(e.developing?'developing, not confirmed':'confirmed '+e.knownDate)+(e.why?'. '+e.why:''))
   const level=String(p.note||'').match(/A close (?:above|below) \$[\d,.]*\d would challenge this reading\./)?.[0]
   if(level)out.push(level)
  }
- if(f)out.push('Fibonacci '+f.ratio+' '+String(f.kind).toLowerCase()+' at '+amount(f.price)+' · '+f.check+'.'+(e?.dir&&f.dir?f.dir===e.dir?' This agrees with the signal.':' This conflicts with the signal.':''))
+ if(Number.isFinite(f?.price)){
+  const when=signal?(p.focus?.knownDate||p.asOf):p.asOf
+  const reaction=!f.dir?' No directional confirmation.':signal&&p.focus?.dir?f.dir===p.focus.dir?' This agrees with the signal.':' This conflicts with the signal.':''
+  out.push('Fibonacci '+f.ratio+' '+String(f.kind).toLowerCase()+' at '+amount(f.price)+(when?' on '+when:'')+' · '+f.check+'.'+reaction)
+ }
  const bar=rows.latestDaily||past
  if(Number.isFinite(bar?.rsi))out.push('RSI · '+bar.date+' · '+bar.rsi.toFixed(1))
  if(Number.isFinite(bar?.rvol))out.push('Volume · '+bar.date+' · '+times(bar.rvol)+' its prior 20-session average')

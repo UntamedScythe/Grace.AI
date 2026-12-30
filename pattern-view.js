@@ -68,18 +68,22 @@ function patternContext(){
  const i=askedIndex(),live=i>=plotBars.length-1
  if(!live){
   const d=patternsAt(i),focus=patternChoice&&d.events.find(e=>e.name===patternChoice.name&&e.at===patternChoice.at)||null
-  return {ticker:selected,frame:chartFrame,asOf:plotBars[i].date,lastCompleted:plotBars[d.closed]?.date,focus,displayedSwing:null,lookbackDays:patternPrefs.days??60,comparison:null,autoAtSignal:fibAtSignal(focus,i,d.pivots),events:d.events.filter(enabledEvent).slice(-6),nearestAuto:d.levels.filter(x=>x.source==='auto').slice(0,2),nearestDrawn:d.levels.filter(x=>x.source==='manual').slice(0,2)}
+  return {ticker:selected,frame:chartFrame,asOf:plotBars[i].date,lastCompleted:plotBars[d.closed]?.date,focus,note:patternValidity(focus),displayedSwing:null,lookbackDays:patternPrefs.days??60,comparison:null,autoAtSignal:fibAtSignal(focus,i,d.pivots),events:d.events.filter(enabledEvent).slice(-6),nearestAuto:d.levels.filter(x=>x.source==='auto').slice(0,2),nearestDrawn:d.levels.filter(x=>x.source==='manual').slice(0,2)}
  }
  const d=patternData
- return {ticker:selected,frame:chartFrame,asOf:plotBars.at(-1)?.date,lastCompleted:plotBars[d.closed]?.date,focus:patternChoice,displayedSwing:displaySwing(),lookbackDays:patternPrefs.days??60,comparison:outlookState?.ticker===selected?outlookState:null,autoAtSignal:fibAtSignal(patternChoice),events:d.events.filter(enabledEvent).slice(-6),nearestAuto:d.levels.filter(x=>x.source==='auto').slice(0,2),nearestDrawn:d.levels.filter(x=>x.source==='manual').slice(0,2)}
+ return {ticker:selected,frame:chartFrame,asOf:plotBars.at(-1)?.date,lastCompleted:plotBars[d.closed]?.date,focus:patternChoice,note:patternValidity(patternChoice),displayedSwing:displaySwing(),lookbackDays:patternPrefs.days??60,comparison:outlookState?.ticker===selected?outlookState:null,autoAtSignal:fibAtSignal(patternChoice),events:d.events.filter(enabledEvent).slice(-6),nearestAuto:d.levels.filter(x=>x.source==='auto').slice(0,2),nearestDrawn:d.levels.filter(x=>x.source==='manual').slice(0,2)}
 }
 // A question about a candle past the edge of the view brings that candle into it, so the chart and the question share a date.
 function showThrough(i){const next=plotBars.length-1-i;if(back>next){back=next;cursor=null;paint()}}
 const patternInk=d=>d>0?'#72e9bd':d<0?'#ff9791':'#f3c87a'
+function patternValidity(e){
+ const pivot=plotBars[e?.at]
+ return pivot&&e.dir&&e.family!=='Cross'?' A close '+(e.dir>0?'below '+usd(pivot.l):'above '+usd(pivot.h))+' would challenge this reading.':''
+}
 function describePattern(e){
  const start=plotBars[e.start],pivot=plotBars[e.at],recent=plotBars.at(-1)
  const note=e.family==='RSI'?' RSI sampled at the two price pivots. '+(e.developing?'Needs two completed bars to the right.':'The second pivot held for two more candles.'):''
- const validity=e.dir&&e.family!=='Cross'?' A close '+(e.dir>0?'below '+usd(pivot.l):'above '+usd(pivot.h))+' would challenge this reading.':''
+ const validity=patternValidity(e)
  const state=e.developing?'Developing':'Confirmed '+e.knownDate
  return [e.name,start.date===pivot.date?pivot.date:start.date+' → '+pivot.date,state,e.why+note+validity+(e.at===plotBars.length-1&&recent.rvol?' Volume '+mult(recent.rvol)+'.':'')].join(' · ')
 }
@@ -118,7 +122,7 @@ function renderPatterns(){
   const reason=f?' Fib at '+(e.knownDate||'latest bar')+' · '+fibDescription(f)+'. '+(!f.dir?'No directional confirmation.':!e.dir?'Check direction separately.':f.dir===e.dir?'Reaction aligns with the pattern.':'Reaction conflicts with the pattern.'):' No prior swing confirmed for a Fibonacci check.'
   const desc=element('p',describePattern(e)+reason)
   desc.style.borderLeft='3px solid '+patternInk(e.dir)
-  detail.append(desc,act('Inspect on chart',()=>selectPattern(e)),act('Ask Grace',()=>{showThrough(e.developing?plotBars.length-1:e.known);researchDraft(selected,'Assess this '+chartFrame+' setup for '+selected+' and explain the Fibonacci evidence, conflicting signals, uncertainty and invalidation. '+describePattern(e)+reason)}))
+  detail.append(desc,act('Inspect on chart',()=>selectPattern(e)),act('Ask Grace',()=>{patternChoice=e;showThrough(e.developing?plotBars.length-1:e.known);researchDraft(selected,'Assess this '+chartFrame+' setup for '+selected+' and explain the Fibonacci evidence, conflicting signals, uncertainty and invalidation. '+describePattern(e)+reason,chartFrame)}))
   const p=plotBars[e.at]
   detail.append(act('Price alert',()=>patternAlert(e.dir<0?p.l:p.h)))
  }
@@ -145,7 +149,7 @@ function renderPatterns(){
    const r=element('div');r.className='fibRow'
    const status=element('span',x.check+' · '+pct(x.distance))
    status.style.color=x.touch||x.dir?patternInk(x.dir):'var(--muted)'
-   r.append(element('span',x.ratio+' '+x.kind),element('b',usd(x.price)),status,act('Alert',()=>patternAlert(x.price)),act('Ask',()=>{showThrough(plotBars.length-1);researchDraft(selected,'Explain the math and relevance of this Fibonacci check for '+selected+' on '+plotBars.at(-1).date+'. What would support or contradict it? '+fibDescription(x))}))
+   r.append(element('span',x.ratio+' '+x.kind),element('b',usd(x.price)),status,act('Alert',()=>patternAlert(x.price)),act('Ask',()=>{showThrough(plotBars.length-1);researchDraft(selected,'Explain the math and relevance of this Fibonacci check for '+selected+' on '+plotBars.at(-1).date+'. What would support or contradict it? '+fibDescription(x),chartFrame)}))
    g.append(r)
   }
   fib.append(g)
@@ -369,7 +373,7 @@ function showPatternStudy(e){
  }
  box.append(element('small','Entry at the next open after confirmation, exit at bar close. Deduct 0.20 percentage points round trip for both series. Exact SPY dates only. Excludes dividends and personal drawings. Historical results can include dates after your selection.'))
  const report=box.innerText
- box.append(act('Ask Grace about results',()=>researchDraft(selected,'Evaluate this historical comparison for '+selected+'. Explain conflicts, sample limits and risk. '+report)))
+ box.append(act('Ask Grace about results',()=>researchDraft(selected,'Evaluate this historical comparison for '+selected+'. Explain conflicts, sample limits and risk. '+report,chartFrame)))
 }
 
 const swingPins=new Map()

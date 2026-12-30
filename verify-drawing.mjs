@@ -165,6 +165,7 @@ try{
  await run('editMark(0,{hidden:false})');await run('showMarks(false)');assert.equal((await get('contextPanel()')).marks.length,0);await run('showMarks(true)');assert.equal((await get('contextPanel()')).marks.length,1)
  // An indicator with a custom period. The prompt, the screen and the evidence agree.
  await run("$('q').value='';setPick({kind:'line',id:'ma50',key:geometry.bars.at(-15).key});askChart(chartPick)");draftText=await get("$('q').value")
+ assert.deepEqual(await get("draftInfo($('q').value).chartOrigin"),{ticker:'DEMO',frame:'day'})
  const value=money(await get("shownLines().find(l=>l.key==='ma50').values.at(-15)"));assert(draftText.includes('SMA 34 was $'+value),draftText);assert(draftText.includes(await get('plotBars.at(-15).date')))
  focus=await get('contextPanel().chart');assert.deepEqual([focus.selected.name,focus.selected.period,focus.selected.historical,money(focus.selected.values[0].price)],['SMA 34',34,true,value]);assert(focus.indicators.includes('SMA 34')&&!focus.indicators.includes('ma50'))
  await run("$('chat').requestSubmit()");await until(()=>sent.length>0,'No request');const prompt=JSON.stringify(sent.at(-1));assert(prompt.includes('SMA 34 was $'+value));assert(/\\+"selected\\+":\{\\+"kind\\+":\\+"indicator/.test(prompt),prompt.slice(-1500))

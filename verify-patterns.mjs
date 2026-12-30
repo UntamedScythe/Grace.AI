@@ -46,6 +46,8 @@ try{
      if(!$('patternDetail').textContent.includes('Engulfing'))throw Error('No engulfing')
      $('patternDetail').querySelectorAll('button')[1].click()
      if(!$('q').value.includes('Fibonacci'))throw Error('Ask Grace')
+     const prepared=draftInfo($('q').value)
+     if(prepared.chartOrigin?.ticker!==selected||prepared.chartOrigin.frame!==chartFrame||!patternContext().focus)throw Error('Pattern draft lost chart source')
      $('q').value=''
      const lo=plotBars.at(-24),hi=plotBars.at(-6)
      addMark({type:'Fibonacci',a:{date:lo.date,p:lo.l},b:{date:hi.date,p:hi.h},color:'#fff'})

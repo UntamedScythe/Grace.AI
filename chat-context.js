@@ -3,6 +3,11 @@
 let chatChoice={key:'',value:''}
 const isSymbol=t=>/^[A-Z][A-Z0-9-]{0,12}$/.test(t||'')
 const draftHolds=()=>!!draftedText&&$('q').value.includes(draftedText)&&isSymbol(draftedTicker)
+// Send the source separately. Only the unchanged, generated portion belongs to it.
+function draftInfo(question){
+ if(!draftedText||!question.includes(draftedText))return {}
+ return {supplied:draftedText,...(draftedFrame&&isSymbol(draftedTicker)&&{chartOrigin:{ticker:draftedTicker,frame:draftedFrame}})}
+}
 function alignment(){
  const drafted=draftHolds(),said=historyLog.filter(m=>m.role==='user').at(-1)?.topic
  const subject=drafted?draftedTicker:isSymbol(said)?said:''
@@ -69,7 +74,7 @@ async function settleSubject(question,review){
  if(review&&![selected,a.subject].includes(review.scope))return {topic:a.subject,subjects:[]}
  let scope
  chatBusy=true
- try{scope=await api({kind:'chatScope',question,selected,known:[...symbols],...(draftHolds()&&{supplied:draftedText})})}
+ try{scope=await api({kind:'chatScope',question,selected,known:[...symbols],...draftInfo(question)})}
  catch(e){voiceChatFailure();$('chatState').textContent=e.message;return}
  finally{chatBusy=false}
  if(alignment().key!==a.key||$('q').value.trim()!==question){holdDraft('The chart or draft changed. Check it, then send again.');return}
@@ -82,7 +87,7 @@ async function settleSubject(question,review){
 function captureTurn(question,{topic,subjects},review,spoken){
  const memories=contextGrace(question),own=topic===selected
  const rowsNow=review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic&&own?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)}
- return {question,topic,at:new Date(),request:structuredClone({question,...(draftedText&&question.includes(draftedText)&&{supplied:draftedText}),...(subjects.length&&{subjects}),...($('online').checked&&{online:true}),depth:$('depth').value,spoken,topic,rows:rowsNow,history:review?[]:historyLog.slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})}
+ return {question,topic,at:new Date(),request:structuredClone({question,...draftInfo(question),...(subjects.length&&{subjects}),...($('online').checked&&{online:true}),depth:$('depth').value,spoken,topic,rows:rowsNow,history:review?[]:historyLog.slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})}
 }
 async function sendDraft(){
  if(gamingPaused){$('chatState').textContent='Resume Grace in Performance to chat.';return}

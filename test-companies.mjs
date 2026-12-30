@@ -17,6 +17,15 @@ const targets=(question,list,extra)=>assert.deepEqual(ask(question,extra).target
  }
  targets('Compare IONQ and BLSH',['IONQ','BLSH'],opts)
  targets('What is the P/E of Bullish?',['BLSH'],opts)
+ const setup='Assess this day setup for GME and explain the Fibonacci evidence, conflicting signals, uncertainty and invalidation. Piercing Line · 2026-12-14 → 2026-12-15 · Confirmed 2026-12-15 · A gap past the previous close reversed through the midpoint of the prior body. A close below $20.10 would challenge this reading. Fib at 2026-12-15 · Auto · 2026-09-25 $23.06 → 2026-10-15 $28.30 · 78.6% Retracement $24.18 · Above price · close -14.6% from level · tolerance ±$0.24. No directional confirmation.'
+ const market={...dir,gme:{ticker:'GME',title:'GameStop Corp.',cik_str:93},food:{ticker:'ABVEF',title:'Above Food Ingredients Inc.',cik_str:94}}
+ const chart={directory:market,selected:'GME',supplied:setup}
+ targets(setup,['GME'],chart)
+ targets(setup,['GME'],{...chart,supplied:''})
+ targets(setup+' Compare with ABVEF.',['GME','ABVEF'],chart)
+ targets('What about Above Food Ingredients?',['ABVEF'],chart)
+ const collision=setup.replace('Piercing Line','Demo Robotics')
+ targets(collision,['GME'],{...chart,selected:'IONQ',supplied:collision})
 }
 
 // Tickers, cashtags, names and lower-case lookups.
