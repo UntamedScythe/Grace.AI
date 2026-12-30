@@ -27,5 +27,5 @@ foreach ($item in Get-ChildItem -LiteralPath $stage -File -Recurse) {
     if ($item.Extension -eq '.cmd') {[IO.File]::WriteAllText($item.FullName,($content -replace '\r?\n',"`r`n"))}
 }
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,"$stage.zip")
-Copy-Item -LiteralPath "$stage.zip" -Destination "$PSScriptRoot\dist\Grace-1.1.2-Setup.zip" -Force
-Get-FileHash "$PSScriptRoot\dist\Grace-1.1.2-Setup.zip"
+Copy-Item -LiteralPath "$stage.zip" -Destination "$PSScriptRoot\dist\Grace-1.1.2.5-Setup.zip" -Force
+Get-FileHash "$PSScriptRoot\dist\Grace-1.1.2.5-Setup.zip"

@@ -3,7 +3,7 @@ import finance from './fundamentals.js'
 import {selectSeries,revenueTags,capexTags} from './series.mjs'
 import {resolveCompanies,findCompanies,scopeRows,scopeHistory,ownHistory,bare} from './companies.mjs'
 import {accountDates,companyFacts,contextFacts,questionFacts,checkReply,askedPeriods,balancePeriods,factLines,paperCheck,pickFacts,maskFigures,unverified} from './claims.mjs'
-import {questionNeeds,selectEvidence,statementFigures,figureLine,balanceLookup,cashLookup,missingChart,missingChartText,technicalLines,suppliedContext,tidy} from './evidence-route.mjs'
+import {questionNeeds,selectEvidence,statementFigures,figureLine,balanceLookup,cashLookup,missingChart,missingChartText,pastView,technicalLines,suppliedContext,tidy} from './evidence-route.mjs'
 import {whichEvent,eventQuestion,volumeReading,asksSpike,noSpike,refusals,coverage,catalystLines,relevantParts,catalystRule} from './catalyst.mjs'
 import {companyContext,asksEps,epsLookup,depthStyle,finalReply,writtenFormat,writtenRule,writtenReply,reportFormat,reportParts,readGeneration,contextFor,sampleQuestion,sampleRows} from './inference.mjs'
 import chatIntent from './chat-route.js'
@@ -233,6 +233,7 @@ const guidance=[
  [r=>r.portfolio||r.simulation,' The paper account is a separate hypothetical $15,000 simulation. Never attribute its activity or balance to the user. Only the manual ledger establishes reported positions. Distinguish holdings from watchlist and drawings. Cash includes retained proceeds.'],
  [r=>/^(?:BTC|ETH)-USD$/.test(r.selected)||r.companies||r.chart,' Respect missing prices. BTC-USD and ETH-USD are crypto, with UTC bars and no corporate filings or earnings.'],
  [r=>r.patterns||r.marks||r.chart?.indicators,' The chart interval may be fourHour (regular US session in Eastern time, shorter final candle, crypto in UTC), day, week or month. Chart overlays use that interval. Treat pattern evidence as conditional. A developing signal is not confirmed. A hidden divergence points to trend continuation, a regular one to a possible reversal. Distinguish pivot date, confirmation date and detection time. Distinguish what would confirm the setup from what would invalidate it. Explain Fibonacci anchors and direction, level formula, tolerance, reaction and invalidation when relevant. Retracement = end minus ratio times (end minus start). Extension = start plus ratio times (end minus start). Never treat a level or pattern as proof of a future move. Alert and latestDaily readings are daily.'],
+ [r=>r.chart?.lines?.length||r.chart?.selected,' chart.lines gives each enabled line at the last visible candle, using the period the user chose. chart.selected is the item this question is about, with its own candle date. Drawings are the user’s annotations. If historical is true, the chart was scrolled back. Its values describe that date, later drawings and signals are left out, and none of it is current. chart.zones only shows where levels are close together. Averages of the same closes are not independent confirmation.'],
  [()=>true,' The supplied profile and notes are user context. Be concise.'],
  [r=>r.review,' When given review data, answer only for the supplied symbols and interval. Distinguish current notes from dated events. Cite ticker, date and source for each claim. Compare supporting and contradictory evidence against the saved thesis and invalidation criteria. A phrase match is only a lead. State what remains unverified and name a next check. Do not claim comprehensive coverage.'],
  [()=>true,' Do not infer an article body from a title.']
@@ -438,7 +439,9 @@ export async function handle(request,flow){
   const unclear=named.ambiguous.map(c=>c.ticker).filter(t=>!symbols.includes(t)&&t!==rows?.selected)
   const earlier=past.filter(m=>m.role==='user').map(bare),lastReply=past.at(-1)?.role==='assistant'?bare(past.at(-1)):''
   let needs=routed?questionNeeds(topicText(question,named),{past:earlier,reply:lastReply,named:named.targets.length>0}):null
-  const context=intent?null:contextFor(named.targets.length?named.lookup:question,scoped,past,r=>needs?selectEvidence(r,needs,question,symbols):r)
+  // The chart can be scrolled back. A question about it is answered as of its last candle.
+  const view=routed?pastView(scoped,needs,question,supplied):null
+  const context=intent?null:contextFor(named.targets.length?named.lookup:question,scoped,past,r=>needs?selectEvidence(r,needs,question,symbols,view):r)
   const short=intent?.casual||context?.definition
   if(short)needs=null
   const style=depthStyle(question,request.depth)
@@ -496,7 +499,7 @@ export async function handle(request,flow){
    if(!answer&&needs.volume&&reading&&reading.ratio<1.5&&asksSpike(question))answer=noSpike(reading,rows.selected===symbols[0]?rows:undefined)+ending
   }
   if(!answer&&!intent&&!short&&!flow?.benchmark){
-   facts.push(...contextFacts(context.rows),...questionFacts(question,named.targets.length>0,supplied),...past.filter(m=>m.role==='user').flatMap(m=>questionFacts(m.content,true)))
+   facts.push(...contextFacts(context.rows,{view:!!view}),...questionFacts(question,named.targets.length>0,supplied),...past.filter(m=>m.role==='user').flatMap(m=>questionFacts(m.content,true)))
    context.rows??={}
    if(!needs||needs.figures)companies=await Promise.all(symbols.map(savedCompany))
    for(const {symbol,report,values,facts:figures} of companies){
@@ -528,6 +531,7 @@ export async function handle(request,flow){
    }
   }
   const instant=!!answer
+  if(!instant&&view&&!view.now&&!supplied&&context?.rows?.chart)note+='Your chart is scrolled back, so this describes it as it stood on '+view.date+'.\n\n'
   // What this reply was given. The dashboard shows it with the answer and does not save it.
   const about=()=>{
    if(short||intent||unresolved||!rows||flow?.benchmark)return
@@ -617,7 +621,7 @@ export async function handle(request,flow){
 export const dashboard=http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port)return res.writeHead(403).end()
  if(req.method==='GET'&&req.url==='/session'&&(req.headers.origin===origin||req.headers['sec-fetch-site']==='same-origin'))return connect(req,res)
- if(req.method==='GET'&&['/live-chat.js','/chat-context.js','/chat-route.js','/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
+ if(req.method==='GET'&&['/live-chat.js','/chat-context.js','/chat-route.js','/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/chart-levels.js','/chart-controls.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
  if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync(appFile('index.html')))
  if(req.method!=='POST'||req.headers.origin!==origin)return res.writeHead(403).end()
  try{

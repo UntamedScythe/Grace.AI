@@ -106,6 +106,86 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  assert(/Hidden bearish divergence/.test(r.answer)&&/developing/i.test(r.answer)&&/86\.40/.test(r.answer)&&/conflict/i.test(r.answer)&&/2\.60×/.test(r.answer),r.answer)
  r=await ask(setup,[['DEMO trades at $78.13.']]);assert(!/trades at \$78\.13/.test(r.answer),'A Fibonacci level is not the share price')
 
+ // Custom lines, zones and the selected drawing. The reply may use those values under their own names only.
+ const drawn=rows(),older=bars[10].date;Object.assign(drawn.chart,{indicators:['SMA 34','EMA 50','Bollinger 20'],lines:[{name:'SMA 34',price:76.55,closeVsLinePct:4.5},{name:'EMA 50',price:78.9,closeVsLinePct:1.4},{name:'SMA 150',price:73.4,closeVsLinePct:9},{name:'BB 20 upper',price:84.2,closeVsLinePct:-5},{name:'SMA 200',price:null,missing:'needs 200 candles, 80 loaded'}],zones:[{side:'support',low:76.55,high:77.4,closeVsZonePct:3.9,levels:['SMA 34 76.55','Swing support 77.4']}],
+  selected:{kind:'drawing',by:'user annotation',number:1,type:'Fibonacci',interval:'day',date:last,close:80,candle:'completed',from:{date:older,price:63.2},to:{date:bars[50].date,price:81.8},levels:[{level:'61.8%',price:70.31},{level:'38.2%',price:74.69}],nearest:{level:'38.2%',price:74.69,closeVsLevelPct:7.1}}})
+ const mine='Explain my selected Fibonacci drawing on the DEMO daily chart. What would weaken that reading?'
+ // Missing series data cannot establish a zero or arbitrary moving average.
+ for(const depth of depths)for(const price of [null,undefined,12.5,0]){
+  const sample=structuredClone(drawn),line=sample.chart.lines.find(l=>l.name==='SMA 200')
+  line.price=price
+  if(Number.isFinite(price))delete line.missing
+  for(const value of [0,12.5]){
+   const draft='SMA 200 is $'+value.toFixed(2)+'.'
+   const reply=await ask(mine,[[draft]],{rows:sample,depth})
+   assert.equal(reply.answer.includes(draft),price===value,depth+' '+price+' '+draft)
+  }
+ }
+ for(const fine of ['SMA 34 is $76.55, below the close.','EMA 50 is $78.90.','SMA 150 is $73.40.','The 34-day average is $76.55.','The 61.8% level of your drawing is $70.31.','The support zone runs from $76.55 to $77.40.','The upper Bollinger band is at $84.20.']){r=await ask(mine,[[fine]],{rows:drawn});assert(r.calls===1&&r.answer.includes(fine),fine+' '+r.answer)}
+ for(const wrong of ['SMA 34 is $71.20.','SMA 50 is $78.90.','EMA 50 is $77.40.','SMA 200 is $75.00.','SMA 150.25 is support.','The 61.8% level of your drawing is $72.31.','DEMO trades at $76.55.','DEMO is trading at $70.31.']){r=await ask(mine,[[wrong]],{rows:drawn});assert(r.calls===2&&!r.answer.includes(wrong),wrong+' '+r.answer)}
+ assert(/"number":1/.test(r.sent)&&/annotations/.test(r.system)&&/not independent confirmation/.test(r.system))
+ const seen=r.context.evidence.map(e=>e.text+' | '+e.source);assert(seen.some(t=>t.includes('Selected fibonacci · $63.20 on '+older))&&seen.some(t=>/38\.2% level · \$74\.69 \| Your drawing/.test(t))&&seen.some(t=>/^SMA 34 · \$76\.55 · /.test(t)),seen.join('\n'))
+ r=await ask('How fast is DEMO revenue growing?',undefined,{rows:drawn});assert(!/"lines"|"selected":\{|70\.31|76\.55/.test(r.sent),'Chart levels stay out of a revenue question')
+
+ // Codex review of v1.1.2.5, part 1. A chart figure needs evidence for the very item it is given to, at every depth and for typed and prepared questions.
+ const ready='Explain my selected Fibonacci drawing on the DEMO daily chart from $63.20 on '+older+' to $81.80 on '+bars[50].date+'. The nearest level is 38.2% at $74.69. On '+last+' the close was $80.00. What does the drawing suggest, and what would weaken that reading?'
+ const rich=structuredClone(drawn);rich.chart.lines.push({name:'BB 20 lower',price:68.4,closeVsLinePct:17},{name:'BB 20 middle',price:76.3,closeVsLinePct:4.8},{name:'VWAP 20',price:77.9,closeVsLinePct:2.7})
+ rich.chart.zones.push({side:'resistance',low:84.2,high:84.6,closeVsZonePct:-5.2,levels:['BB 20 upper 84.2','Drawing 2 50% 84.6']})
+ rich.marks=[{type:'Horizontal',number:3,a:{date:last,p:89.25},b:{date:last,p:89.25}},{type:'Fibonacci',number:2,a:{date:bars[30].date,p:95.2},b:{date:bars[40].date,p:74},levels:[[.382,82.1],[.5,84.6],[.618,87.1]],text:'Fair value is $66.66'}]
+ const wrongs=[[drawn,['The current price of DEMO is $70.31 at that support level.','The 38.2% level of your drawing is $70.31.','The 61.8% level of your drawing is $74.69.','The lower Bollinger band is $84.20.','The upper Bollinger band is $76.55.','The support zone is $70.31 to $84.20.',
+   // The same mistakes in other words.
+   'The 61.8% level is well supported at $74.69.','Support is at $70.31 (the 38.2% level).','The $74.69 level is the 61.8% retracement.','Your 38.2% and 61.8% levels are $70.31 and $74.69.','The nearest level of your drawing is $70.31.','DEMO is at $70.31, a support level.','DEMO fell to $70.31, near support.','The share price at support is $74.69.',
+   'The support zone runs from $76.55 to $84.20.','The top of the support zone is $76.55.','The resistance zone runs from $76.55 to $77.40.','The support zone is $70.31.','Bollinger 20 lower sits at $84.20.','The 34-day EMA is $76.55.','VWAP is $78.90.','The 38.2% level matters here. It is $70.31.',
+   'Your drawing runs from $81.80 to $63.20.','Your drawing starts at $81.80.','The close is 7.1% above the 61.8% level.','The close is 7.1% below the 38.2% level.','The 61.8% level is $70.31, while the 38.2% level is $70.31.','The 38.2% retracement of your drawing is $78.13.','SMA 34 was $76.55 on '+older+'.','Your horizontal line is at $70.31.']],
+  [rich,['The 61.8% level of drawing 2 is $70.31.','The 61.8% level of your selected drawing is $87.10.','The 61.8% level is $87.10.','The upper and lower Bollinger bands are $68.40 and $84.20.','The middle Bollinger band is $84.20.','The support zone runs from $84.20 to $84.60.','The support zone runs from $76.55 to $84.60.','The automatic 38.2% level is $74.69.','Fair value is $66.66.','Your horizontal line is at $84.60.','EMA 50 is $77.90.']]]
+ const rights=[[drawn,['The current price of DEMO is $80.00, above that support level.','The 38.2% level of your drawing is $74.69 and the 61.8% level is $70.31.','Your 38.2% and 61.8% levels are $74.69 and $70.31.','Support is at $70.31 (the 61.8% level).','The $74.69 level is the 38.2% retracement.','Price sits between the levels at $70.31 and $81.80.','The support zone is $76.55 to $77.40.','The bottom of the support zone is $76.55.','A close below the 38.2% level at $74.69 would open $70.31.','A close below the 38.2% level would open a move to $70.31.',
+   'The close is 7.1% above the 38.2% level.','The nearest level of your drawing is $74.69.','Your drawing runs from $63.20 on '+older+' to $81.80 on '+bars[50].date+'.','The 38.2% level matters here. It is $74.69.','SMA 34 at $76.55 and EMA 50 at $78.90 sit below the close, while the upper Bollinger band is at $84.20.','On '+last+' the close was $80.00, above the 61.8% level at $70.31.','The automatic 38.2% retracement is $78.13, while your drawing puts it at $74.69.','DEMO trades at $80.00, close to EMA 50 at $78.90.','Your horizontal line is at $89.25.','A drop to $70.31 would test the 61.8% level.']],
+  [rich,['The 61.8% level of drawing 2 is $87.10.','The upper and lower Bollinger bands are $84.20 and $68.40.','The middle Bollinger band is $76.30.','The resistance zone runs from $84.20 to $84.60.','VWAP is $77.90.','The automatic 38.2% level is $78.13.']]]
+ for(const depth of depths)for(const [q,more] of [[mine,{}],[ready,{supplied:ready}]]){
+  for(const [rows,list] of wrongs)for(const wrong of list){const said=wrong.split('. ').at(-1);r=await ask(q,[[wrong]],{rows,depth,...more});assert((said!==wrong||r.calls===2)&&!r.answer.includes(said),depth+(more.supplied?' prepared ':' typed ')+wrong+' => '+r.answer)}
+  for(const [rows,list] of rights)for(const right of list){r=await ask(q,[[right]],{rows,depth,...more});assert(r.calls===1&&r.answer.includes(right),depth+(more.supplied?' prepared ':' typed ')+right+' => '+r.answer)}
+  // The retry is checked the same way, and a correct retry is used.
+  r=await ask(q,[['The 38.2% level of your drawing is $70.31.'],['The lower Bollinger band is $84.20.']],{rows:drawn,depth,...more});assert(r.calls===2&&!/70\.31|84\.20/.test(r.answer)&&/left out my draft/.test(r.answer),r.answer)
+  r=await ask(q,[['The 38.2% level of your drawing is $70.31.'],['The 38.2% level of your drawing is $74.69.']],{rows:drawn,depth,...more});assert(r.calls===2&&/38\.2% level of your drawing is \$74\.69/.test(r.answer),r.answer)
+  // One wrong point is removed and the rest stays.
+  if(depth==='analyst'){r=await ask(q,[['The 61.8% level of your drawing is $70.31.','The support zone is $76.55 to $77.40.','The upper Bollinger band is $76.55.']],{rows:drawn,depth,...more});assert(/\$70\.31/.test(r.answer)&&/\$77\.40/.test(r.answer)&&!/upper Bollinger/.test(r.answer),r.answer)}
+  // Dashboard words keep their own labels when a draft credits them.
+  if(more.supplied)for(const wrong of ['The supplied data shows the 61.8% level at $74.69.','The supplied data shows a current price of $74.69.']){r=await ask(q,[[wrong]],{rows:drawn,depth,...more});assert(!r.answer.includes(wrong),wrong+' => '+r.answer)}
+ }
+ // The user's own number needs credit, and keeps the name the user gave it.
+ const claimed='I put the 61.8% level of my Fibonacci drawing at $72.31. Is that right on this chart?'
+ for(const depth of depths){
+  for(const right of ['You said the 61.8% level is $72.31, but the drawing shows $70.31.','You put it at $72.31, but the 61.8% level is $70.31.'.replace('You put it at','You stated')]){r=await ask(claimed,[[right]],{rows:drawn,depth});assert(r.calls===1&&r.answer.includes(right),right+' => '+r.answer)}
+  for(const wrong of ['The 61.8% level of your drawing is $72.31.','You said the 38.2% level is $72.31.']){r=await ask(claimed,[[wrong]],{rows:drawn,depth});assert(!r.answer.includes(wrong),wrong+' => '+r.answer)}
+ }
+
+ // Part 2. A chart scrolled back to an older candle sends nothing that was drawn, signalled or priced later.
+ const then=bars[45].date,later=bars[60].date,past=structuredClone(drawn),fibAt=(a,b,p,q,number)=>({type:'Fibonacci',number,a:{date:a,p},b:{date:b,p:q},levels:[[.5,(p+q)/2]]})
+ Object.assign(past.chart,{end:then,historical:true,latestCandle:last,endBar:{...bars[45],o:78,h:79.2,l:77.9,c:78.4,rsi:44.4},sampledCloses:[[then,78.4]],lines:[{name:'SMA 34',price:75.15,closeVsLinePct:4.3}],zones:[]})
+ Object.assign(past.chart.selected,{date:then,close:78.4,historical:true,latestCandle:last,to:{date:bars[40].date,price:81.8}})
+ past.marks=[fibAt(bars[10].date,bars[20].date,60,71,2),fibAt(later,bars[61].date,150,203,3),fibAt(bars[12].date,later,51,59,4),{type:'Horizontal',number:5,a:{date:later,p:91.35},b:{date:later,p:91.35}},{type:'Freehand',number:6,a:{date:bars[12].date,p:55},b:{date:bars[14].date,p:55.5},path:[{date:bars[12].date,p:55},{date:later,p:96.45}]}]
+ past.entryDate=later
+ const kept=JSON.stringify(past),leaks=/176\.5|\b150\b|\b203\b|\b59\b|91\.35|96\.45|61\.23|Hidden bearish|58\.4|78\.13/,asThen='Explain my selected Fibonacci drawing on the DEMO daily chart from $63.20 on '+older+' to $81.80 on '+bars[40].date+'. The nearest level is 38.2% at $74.69. On '+then+' the close was $78.40. What would weaken that reading?'
+ for(const depth of depths)for(const [q,more] of [[mine,{}],['Where is support on this chart?',{}],[asThen,{supplied:asThen}]]){
+  r=await ask(q,[['The 61.8% level of your drawing is $70.31.']],{rows:past,depth,...more})
+  assert(r.calls===1&&/"p":60/.test(r.sent)&&/\b65\.5\b/.test(r.sent)&&/"price":70\.31/.test(r.sent),'Earlier drawings stay. '+r.sent);assert(!leaks.test(r.sent),q+' '+(r.sent.match(leaks)||[])[0]+' '+r.sent)
+  const list=r.context.evidence.map(e=>e.text).join('\n');assert(!leaks.test(list)&&!list.includes(last)&&list.includes('$60.00')&&list.includes('Close · '+then+' · $78.40'),list)
+  assert(!r.context.label.includes(last)&&r.context.label.includes(then),r.context.label);assert.equal(/as it stood on/.test(r.answer),!more.supplied,r.answer)
+  // Values belong to the candle on screen, and today's do not stand in for them.
+  for(const wrong of ['The current price of DEMO is $78.40.','The close is $80.00.','SMA 34 is now $75.15.','SMA 34 is $76.55.','Your drawing has a midpoint of $176.50.','RSI is 58.4.']){r=await ask(q,[[wrong]],{rows:past,depth,...more});assert(r.calls===2&&!r.answer.includes(wrong)&&!leaks.test(r.answer),wrong+' => '+r.answer)}
+  for(const right of ['The close was $78.40 on '+then+'.','SMA 34 was $75.15.','RSI was 44.4.']){r=await ask(q,[[right]],{rows:past,depth,...more});assert(r.calls===1&&r.answer.includes(right),right+' => '+r.answer)}
+ }
+ assert.equal(JSON.stringify(past),kept,'The dashboard copy is not changed')
+ // A question about now keeps today's figures under their own date, without later drawings on the older chart.
+ r=await ask('Where is support on this chart, and what is the RSI now?',[['RSI is now 58.4.']],{rows:past});assert(r.calls===1&&/"rsi":58\.4/.test(r.sent)&&!/\b203\b|176\.5/.test(r.sent)&&/RSI is now 58\.4/.test(r.answer),r.answer)
+ r=await ask('Where is support on this chart, and what is the RSI now?',[['RSI is 58.4.']],{rows:past});assert(!/RSI is 58\.4/.test(r.answer),r.answer)
+ // A selected drawing that ends later is left out. So is one that a four-hour candle on the same date had not reached.
+ const ahead=structuredClone(past);ahead.chart.selected.to.date=later;r=await ask(mine,undefined,{rows:ahead});assert(!/"selected":\{/.test(r.sent)&&!/81\.8/.test(r.sent),r.sent)
+ const four=structuredClone(past);Object.assign(four.chart,{interval:'fourHour',end:then+' 09:30',latestCandle:last+' 13:30'});delete four.chart.selected
+ four.marks=[fibAt(then+' 09:30',then+' 09:30',60,71,1),fibAt(then+' 09:30',then+' 13:30',150,203,2)]
+ r=await ask('Where is support on this chart?',undefined,{rows:four});assert(/65\.5/.test(r.sent)&&!/\b203\b|176\.5/.test(r.sent),r.sent)
+ four.chart.end=then+' 13:30';r=await ask('Where is support on this chart?',undefined,{rows:four});assert(/176\.5/.test(r.sent),'The later candle of that date knows it')
+
  // Scenario 3. An unnamed bill is a question for the user, not a forecast.
  const talk=[{role:'user',content:'[DEMO] '+setup},{role:'assistant',content:'[DEMO] The hidden bearish divergence is developing.'}],bill='If the China bill falls through, will this stock go up or down?'
  r=await ask(bill,[['It will fall because RSI is bearish.']],{history:talk})

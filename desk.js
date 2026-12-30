@@ -21,14 +21,15 @@ const help={
  'Trend':'Percentage above or below the 50-session moving average. Positive means above trend. Large gaps can reverse.',
  'Discovery volume':'Current session volume divided by the provider’s three-month daily average. 2× is elevated. This uses a longer baseline than chart RVOL.'
 }
+function showTip(el,text){
+ const box=el.getBoundingClientRect(),tip=$('tip')
+ tip.textContent=text;tip.hidden=false
+ tip.style.left=Math.max(6,Math.min(box.left,innerWidth-tip.offsetWidth-10))+'px'
+ tip.style.top=(box.bottom+tip.offsetHeight+12<innerHeight?box.bottom+8:Math.max(6,box.top-tip.offsetHeight-8))+'px'
+}
 function explain(el,key){
  el.dataset.help=key;el.tabIndex=0
- const show=()=>{
-  const box=el.getBoundingClientRect(),tip=$('tip')
-  tip.textContent=help[key];tip.hidden=false
-  tip.style.left=Math.max(6,Math.min(box.left,innerWidth-tip.offsetWidth-10))+'px'
-  tip.style.top=(box.bottom+tip.offsetHeight+12<innerHeight?box.bottom+8:Math.max(6,box.top-tip.offsetHeight-8))+'px'
- }
+ const show=()=>showTip(el,help[key])
  el.addEventListener('mouseenter',show);el.addEventListener('focus',show);el.addEventListener('click',show)
  for(const ev of ['mouseleave','blur'])el.addEventListener(ev,()=>$('tip').hidden=true)
 }
@@ -44,8 +45,8 @@ const styles={ma20:['SMA 20','#72c8ff'],ma50:['SMA 50','#f5bd71'],ma200:['SMA 20
 Object.assign(styles,advancedStyles);Object.assign(help,studyHelp)
 const visible=new Set(['ma20','ma50','rsi'])
 for(const [key,[title,col]] of Object.entries(styles)){
- const button=act(title,()=>{if(visible.has(key))visible.delete(key);else visible.add(key);button.classList.toggle('active',visible.has(key));paint()})
- button.classList.toggle('active',visible.has(key));button.style.setProperty('--tag',col)
+ const button=act(title,()=>setStudy(key,!visible.has(key)))
+ button.style.setProperty('--tag',col)
  button.dataset.study=key;explain(button,studyHelp[key]?key:title.split(' ')[0]);$(!advancedStyles[key]||key==='bands'?'studies':'studyButtons').append(button)
 }
 for(const [title,n] of Object.entries({'1M':21,'3M':63,'6M':126,'1Y':252,'2Y':504,'5Y':1260,'10Y':2520})){
@@ -64,17 +65,18 @@ function drawMainChart(){
  const line=(a,b,c,d,col)=>{ctx.strokeStyle=col;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.stroke()}
  for(const b of $('ranges').children)b.classList.toggle('active',+b.dataset.n===span)
  $('ohlc').textContent='';readPatterns();patternHits=[]
- if(!plotBars.length){$('studyValues').replaceChildren();geometry=null;scope([]);label(chartFrame==='fourHour'?'No four-hour bars loaded':'No daily bars loaded',14,h/2);return}
+ if(!plotBars.length){clearLegend();geometry=null;scope([]);label(chartFrame==='fourHour'?'No four-hour bars loaded':'No daily bars loaded',14,h/2);return}
  const n=Math.min(viewSpan(),plotBars.length)
- const gutter=patternPrefs.fib&&!patternPrefs.clean&&displaySwing()&&back<=0?Math.min(137,Math.max(98,w*.16)):0
- const width=w-62-gutter,dx=width/n
  back=Math.max(0,Math.min(back,plotBars.length-n))
- const bars=plotBars.slice(plotBars.length-back-n,plotBars.length-back);scope(bars)
+ // Labels share the price axis, so the candles give up only the part that does not fit there.
+ const first=plotBars.length-back-n,tags=laneTags(),gutter=Math.max(0,Math.min(Math.round(w*.3),laneWidth(tags)-60))
+ const width=w-62-gutter,dx=width/n
+ const bars=plotBars.slice(first,first+n);scope(bars)
  const sub=extraPanes.filter(k=>visible.has(k)),numPanes=sub.length+Number(visible.has('rsi'))+Number(visible.has('macd'))
  const pane=Math.min(96,Math.round(h*.18)),top=18,bottom=h-26-pane*numPanes,base=bottom-55
- const ma=['ma20','ma50','ma200','ema9','ema21','ema50','ema200','vwap'].filter(k=>visible.has(k))
- const indicators=[...ma,...(visible.has('bands')?['upper','lower','ma20']:[]),...(visible.has('cloud')?['cloudA','cloudB','tenkan','kijun']:[])]
+ const lines=shownLines(),indicators=visible.has('cloud')?['cloudA','cloudB','tenkan','kijun']:[]
  const prices=bars.flatMap(b=>[b.h,b.l,...indicators.map(k=>b[k])])
+ for(const l of lines)for(let i=first;i<first+n;i++)prices.push(l.values[i])
  prices.push(...extraPrices(bars))
  const ext=chartLevels(bars)
  for(const level of ext)prices.push(level.p)
@@ -85,14 +87,28 @@ function drawMainChart(){
  const invert=v=>inv(f(lo)+(base-v)*(f(hi)-f(lo))/(base-top))
  for(let i=0;i<=4;i++){
   const p=inv(f(lo)+(f(hi)-f(lo))*i/4)
-  line(0,y(p),width,y(p),'#213040');label(fmt(p,2),width+gutter+5,y(p)+4)
+  line(0,y(p),width,y(p),'#213040')
  }
- const trace=(key,fn,col)=>{
-  ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=1.45
+ const placed=paintLane(tags,{y,top,base,width,line})
+ for(let i=0;i<=4;i++){
+  const p=inv(f(lo)+(f(hi)-f(lo))*i/4)
+  if(!placed.some(t=>Math.abs(t.at-y(p))<t.h/2+6))label(fmt(p,2),width+(tags.length?11:5),y(p)+4)
+ }
+ const traceLine=l=>{
+  const picked=chartPick?.kind==='line'&&chartPick.id===l.key
+  ctx.save();ctx.globalAlpha=l.opacity/100;ctx.strokeStyle=l.color;ctx.lineWidth=l.width+(picked?1:0);ctx.beginPath()
+  for(let i=0;i<n;i++){const v=l.values[first+i];if(Number.isFinite(v)&&(!chartLog||v>0))ctx.lineTo(x(i),y(v))}
+  ctx.stroke()
+  if(picked){const i=barAt(chartPick.key)-first,v=l.values[first+i];if(i>=0&&i<n&&Number.isFinite(v)){ctx.globalAlpha=1;ctx.fillStyle=l.color;ctx.beginPath();ctx.arc(x(i),y(v),4,0,2*Math.PI);ctx.fill()}}
+  ctx.restore()
+ }
+ const trace=(key,fn,col,look)=>{
+  ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=look?.width??1.45;ctx.globalAlpha=(look?.opacity??100)/100
   bars.forEach((b,i)=>{if(Number.isFinite(b[key]))ctx.lineTo(x(i),fn(b[key]))})
-  ctx.stroke();ctx.lineWidth=1
+  ctx.stroke();ctx.lineWidth=1;ctx.globalAlpha=1
  }
- paintAdvanced({bars,x,y,width,top,base,line,label,trace,ext,dx})
+ const zoneBoxes=paintZones(zonesAt(first+n-1),{y,width,line,label})
+ paintAdvanced({bars,x,y,width,top,base,line,label,trace,ext,dx,bands:lines.filter(l=>l.key==='bands'),traceLine})
  bars.forEach((b,i)=>{
   const col=color(b.c-b.o),size=Math.max(1,dx*.68)
   line(x(i),y(b.h),x(i),y(b.l),col)
@@ -100,13 +116,13 @@ function drawMainChart(){
   ctx.fillStyle=b.rvol>=2?'#ffc470':col+'85';ctx.fillRect(x(i)-size/2,bottom,size,-b.v/vol*h*.115)
   if(i%Math.ceil(n/Math.max(2,Math.floor(width/96)))===0)label(chartFrame==='fourHour'?b.date.slice(5):b.date,Math.max(0,x(i)-20),h-5)
  })
- for(const k of ma)trace(k,y,styles[k][1])
+ for(const l of lines)if(l.key!=='bands')traceLine(l)
  let row=bottom
  const idx=cursor===null?n-1:Math.max(0,Math.min(n-1,Math.floor(cursor/dx))),b=bars[idx]
  if(visible.has('rsi')){
   const py=v=>row+pane*(1-v/100)
   for(const v of [30,70]){line(0,py(v),width,py(v),'#344158');label(v,width+6,py(v)+4)}
-  trace('rsi',py,styles.rsi[1]);label('RSI '+fmt(b.rsi,1),3,row+11);row+=pane
+  trace('rsi',py,styles.rsi[1],lineSettings(chartPrefs.lines,'rsi'));label('RSI '+fmt(b.rsi,1),3,row+11);row+=pane
  }
  if(visible.has('macd')){
   const max=Math.max(.001,...bars.flatMap(t=>[Math.abs(t.macd),Math.abs(t.signal),Math.abs(t.macdHist??0)]))
@@ -126,20 +142,23 @@ function drawMainChart(){
  }
  if(visible.has('macd'))row+=pane
  paintPanes({bars,sub,b,row,pane,width,line,label,trace})
- overlay({bars,x,y,width,lo,hi,top,base,dx,line,label,invert})
- paintPatterns({bars,x,y,base,bottom,width,pane,line,label,gutter});eventPins(bars,x,top,label);studyReadout(b)
+ overlay({bars,first,x,y,width,lo,hi,top,base,dx,line,label,invert,zoneBoxes})
+ paintPatterns({bars,x,y,top,base,bottom,width,pane,line,label});eventPins(bars,x,top,label);paintHandles();renderLegend(first+idx)
  if(cursor!==null)line(x(idx),0,x(idx),h-20,'#b6caddaa')
- $('ohlc').textContent=b.date+'   O '+fmt(b.o,2)+'   H '+fmt(b.h,2)+'   L '+fmt(b.l,2)+'   C '+fmt(b.c,2)+(isCoin(selected)?'   Vol $':'   Vol ')+fmt(b.v)+'   RVOL '+mult(b.rvol)
+ $('ohlc').textContent=b.date+'   O '+fmt(b.o,2)+'   H '+fmt(b.h,2)+'   L '+fmt(b.l,2)+'   C '+fmt(b.c,2)+(isCoin(selected)?'   Vol $':'   Vol ')+fmt(b.v)+'   RVOL '+mult(b.rvol)+'   ·   '+candleState(first+idx)
 }
-chart.onpointerdown=e=>{if(patternClick(e)||startDrawing(e))return;chart.setPointerCapture(e.pointerId);drag=[e.clientX,back]}
+let cursorKeys=false
+chart.onpointerdown=e=>{if(e.button>0||!e.isPrimary)return;if(startEdit(e)||patternClick(e)||startDrawing(e))return;chart.setPointerCapture(e.pointerId);drag=[e.clientX,back,e.clientY,false]}
 let hoverDraw=0,hoverPoint
-chart.onpointermove=e=>{cursor=e.offsetX;moveDrawing(e);if(drag)back=drag[1]+Math.round((e.clientX-drag[0])*Math.min(viewSpan(),plotBars.length)/((geometry?.width??chart.clientWidth-62)));hoverPoint={offsetX:e.offsetX,offsetY:e.offsetY,clientX:e.clientX,clientY:e.clientY}
- if(!hoverDraw)hoverDraw=requestAnimationFrame(()=>{hoverDraw=0;paint();patternHover(hoverPoint)})
+chart.onpointermove=e=>{cursor=e.offsetX;cursorKeys=false;moveDrawing(e);if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[2])>3)drag[3]=true;if(drag)back=drag[1]+Math.round((e.clientX-drag[0])*Math.min(viewSpan(),plotBars.length)/((geometry?.width??chart.clientWidth-62)));hoverPoint={offsetX:e.offsetX,offsetY:e.offsetY,clientX:e.clientX,clientY:e.clientY}
+ if(!hoverDraw)hoverDraw=requestAnimationFrame(()=>{hoverDraw=0;paint();patternHover(hoverPoint);chart.style.cursor=boardEdit?'grabbing':$('pen').value==='Pan'&&handleAt(hoverPoint)?'grab':''})
 }
-chart.onpointerup=e=>{endDrawing(e);if(drag)drawTiles();drag=null};chart.onpointercancel=()=>{drag=null;draft=null}
+chart.onpointerup=e=>{const from=drag;drag=null;endDrawing(e);if(from){if(from[3])drawTiles();else pickAt(e)}};chart.onpointercancel=()=>{drag=null;cancelGesture()}
 chart.onpointerleave=()=>{cancelAnimationFrame(hoverDraw);hoverDraw=0;hideSignalHint();cursor=null;paint()}
+// A candle chosen with the arrow keys stays chosen while its values are in use, and clears on the way out.
+for(const el of [chart,$('studyValues'),$('pickBar')])el.addEventListener('focusout',e=>{if(cursorKeys&&!['plot','studyValues','pickBar'].some(id=>$(id).contains(e.relatedTarget))){cursorKeys=false;cursor=null;paint()}})
 chart.onwheel=e=>{if(!series.length)return;e.preventDefault();span=Math.min(chartFrame==='fourHour'?252:2520,Math.max(5,Math.round(span*(e.deltaY>0?1.25:.8))));paint();drawTiles()}
-chart.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const dx=((geometry?.width??chart.clientWidth-62))/Math.min(viewSpan(),plotBars.length||1);cursor=Math.max(0,Math.min((geometry?.width??chart.clientWidth-62)-dx/2,(cursor??(geometry?.width??chart.clientWidth-62)-dx/2)+(e.key==='ArrowLeft'?-dx:dx)));paint()}}
+chart.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();cursorKeys=true;const dx=((geometry?.width??chart.clientWidth-62))/Math.min(viewSpan(),plotBars.length||1);cursor=Math.max(0,Math.min((geometry?.width??chart.clientWidth-62)-dx/2,(cursor??(geometry?.width??chart.clientWidth-62)-dx/2)+(e.key==='ArrowLeft'?-dx:dx)));paint()}}
 $('home').onclick=()=>{back=0;cursor=null;paint();drawTiles()}
 new ResizeObserver(()=>paint()).observe(chart)
 function showStats(){
@@ -174,7 +193,7 @@ function chartData(){
  if(prior){const change=100*(last.c/prior.c-1),el=element('small',pct(change)+' · '+last.date);el.style.color=color(change);$('last').append(el)}
  $('stamp').textContent=(response?.cached?'Saved · ':'')+'Yahoo daily · '+(last?.date||'No bars')
  priceCoverage(response)
- settleReviews(selected,series);paint();showStats();showOutcomes();symbolList()
+ settleReviews(selected,series);paint();candlesChanged();showStats();showOutcomes();symbolList()
 }
 function priceCoverage(response){
  const h=response?.health

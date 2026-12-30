@@ -2,15 +2,11 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
-## Current plan after v1.1.1
+## Current plan after v1.1.2
 
-### v1.1.2 · Ask Grace and financial context — next patch
+### v1.1.2.5 · Chart labels and drawing tools — next patch
 
-Follow the [implementation brief](claude-v1.1.2.md). Route questions to relevant saved financial statements, valuations, charts or portfolio data. Show which evidence was supplied. Keep concise replies by default and add visible depth controls and contextual follow-ups. Preserve the [v1.1.1 accuracy protections](claude-v1.1.1.md).
-
-### v1.1.2.5 · Chart labels and drawing tools (planned after v1.1.2)
-
-Use Webull as a reference for a compact chart. Keep these changes separate from the v1.1.2 chat patch.
+Follow the [implementation brief](claude-v1.1.2.5.md). Use Webull as a reference for a compact chart and preserve the v1.1.2 chat safeguards.
 
 - **Moving averages and indicators.** Match each enabled line's color to its name, period and latest value on the right price axis. Prevent collisions with price and Fibonacci labels. Add a compact legend that follows the crosshair and returns to the latest candle on exit. Allow independent visibility controls for lines, labels and legend. Show distance from price and short explanations on hover or focus. Use the active candle interval and indicate insufficient history.
 - **Settings.** Group indicator periods, colors, thickness and opacity behind a settings icon. Consolidate Fibonacci controls with separate automatic and manual styles, adjustable levels, line styles, 1–5 px thickness, 10–100% opacity and label placement. Save preferences locally across restarts.
@@ -50,6 +46,10 @@ GitHub distributes reusable code and original material cleared for sharing. Each
 - Respect gaming pause and stop all streams and timers on last-window exit. No changes to real orders or paper execution rules.
 
 ## Release history
+
+### v1.1.2 · Ask Grace and financial context (released)
+
+Added chart and conversation alignment, response depth controls, contextual follow-ups, evidence views and dated account and financial statement checks. See the [implementation brief](claude-v1.1.2.md).
 
 ### v1.1.1 · Financial accuracy and reliability (released)
 

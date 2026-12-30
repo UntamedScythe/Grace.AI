@@ -1,13 +1,15 @@
 const baseline='Be straightforward and challenge my assumptions. Explain the evidence, key risks and what could change the conclusion. Ask about my goals before assuming a time horizon or position.'
 const savedJSON=(key,otherwise)=>JSON.parse(prefs.getItem('grace.'+key)??JSON.stringify(otherwise))
 const storeJSON=(key,value)=>prefs.setItem('grace.'+key,JSON.stringify(value))
-let board=[],future=[],draft=null,geometry=null,peer=null,searchSeq=0,runId=0
+let board=[],future=[],draft=null,boardEdit=null,boardPreview=null,geometry=null,peer=null,searchSeq=0,runId=0
 let logGrace=[]
 function contextGrace(question=""){
- return {pastDecisions:relevantDecisions(question),mode:$('mode').value,profile:$('profile').value,thesis:$('journal').value,entryPrice:board.find(d=>d.type==='Buy-in')?.a.p,observations:logGrace.filter(i=>i.ticker===selected).slice(0,5)}
+ const entry=shownMarks(false).find(d=>d.m.type==='Buy-in')?.m.a
+ return {pastDecisions:relevantDecisions(question),mode:$('mode').value,profile:$('profile').value,thesis:$('journal').value,entryPrice:entry?.p,...(entry?.date&&{entryDate:entry.date}),observations:logGrace.filter(i=>i.ticker===selected).slice(0,5)}
 }
 function switchGrace(){
- past=[];board=savedJSON('marks.'+selected,[]);future=[];draft=geometry=peer=null
+ past=[];board=savedJSON('marks.'+selected,[]);future=[];draft=boardEdit=boardPreview=geometry=peer=chartPick=null
+ showPick();showSettings()
  $('compare').textContent='Compare';$('pen').value='Pan';$('hint').textContent=''
  const thesis=savedJSON('thesis.'+selected,{})
  $('thesisFor').value=thesis.support||'';$('thesisAgainst').value=thesis.challenge||'';$('thesisOn').checked=!!thesis.on
@@ -15,42 +17,138 @@ function switchGrace(){
 
  $('saved').textContent=''
 }
-function saveBoard(){if(typeof patternAnchor!=='undefined')patternAnchor=null;storeJSON('marks.'+selected,board);paint()}
+function saveBoard(){if(typeof patternAnchor!=='undefined')patternAnchor=null;storeJSON('marks.'+selected,board);followAsk();paint();showPick();showSettings()}
+// One finished change is one undo step and one save.
+function commitBoard(next){
+ past.push(board);if(past.length>100)past.shift()
+ future=[];restoreBoard(next)
+}
+function restoreBoard(next){followMarks(board,next);board=next;draft=boardEdit=boardPreview=null;saveBoard()}
+function undoBoard(shortcut=false){
+ if(past.length){future.push(board);restoreBoard(past.pop())}
+ // The button can also take back drawings from an earlier session. The shortcut cannot.
+ else if(!shortcut&&board.length&&!board.at(-1).locked){future.push(board);restoreBoard(board.slice(0,-1))}
+}
+function redoBoard(){if(future.length){past.push(board);restoreBoard(future.pop())}}
 function addMark(m){
- const prev=board.slice()
- if(m.type==='Buy-in')board=board.filter(item=>item.type!==m.type)
- board.push(m);past.push(prev);future=[];draft=null;$('pen').value='Pan';$('hint').textContent='';saveBoard()
+ if(fibRatios[m.type]&&!m.style&&chartPrefs.fib.manual)m.style=structuredClone(chartPrefs.fib.manual)
+ if(!chartPrefs.show.marks)showMarks(true)
+ commitBoard([...(m.type==='Buy-in'?board.filter(item=>item.type!==m.type):board),m])
+ $('pen').value='Pan';$('hint').textContent=''
+ if(m.type!=='Buy-in')setPick({kind:'mark',index:board.length-1})
+}
+// Drawings in view, with an unfinished drag or style preview in place of the saved mark.
+function shownMarks(live=true){
+ const edit=live&&(boardEdit||boardPreview),list=chartPrefs.show.marks?board.map((m,index)=>({m:edit?.index===index?edit.mark:m,index})).filter(x=>!x.m.hidden):[]
+ if(live&&draft)list.push({m:draft,index:-1})
+ return list
 }
 let past=[]
-function point(e){
+// Anchors are saved by candle and price. A date without its own candle uses the one before it.
+let barKeys={}
+function barIndexOf(date){
+ if(barKeys.bars!==plotBars){
+  barKeys={bars:plotBars,map:new Map(),days:new Map()}
+  plotBars.forEach((b,i)=>{barKeys.map.set(b.key,i);const d=b.date.slice(0,10);if(!barKeys.days.has(d))barKeys.days.set(d,i)})
+ }
+ const day=chartFrame==='fourHour'&&date.length===10,key=day?date:candleKey(date,chartFrame),found=(day?barKeys.days:barKeys.map).get(key)
+ if(found!==undefined)return found
+ let lo=0,hi=plotBars.length
+ while(lo<hi){const mid=lo+hi>>1;if(plotBars[mid].key<=key)lo=mid+1;else hi=mid}
+ return lo-1
+}
+const markX=a=>geometry.x(barIndexOf(a.date)-geometry.first)
+const oneClick=['Horizontal','Stop','Target','Note'],onePrice=['Buy-in','Stop','Target','Horizontal'],twoPoints=['Trend','Zone','Measure','Fibonacci','Extension']
+function point(e,snap=false){
  const g=geometry
  if(!g||!series.length)return
- const date=g.bars[Math.min(g.bars.length-1,Math.max(0,Math.floor(e.offsetX/g.dx)))].date
- return {date,p:+g.invert(Math.min(g.base,Math.max(g.top,e.offsetY))).toFixed(4)}
+ const i=Math.min(g.bars.length-1,Math.max(0,Math.floor(e.offsetX/g.dx)))
+ if(snap&&chartPrefs.snap&&!e.altKey){const near=snapCandle(g.bars,i,e.offsetX,e.offsetY,g);if(near)return near}
+ return {date:g.bars[i].date,p:+g.invert(Math.min(g.base,Math.max(g.top,e.offsetY))).toFixed(4)}
+}
+function handlesOf(m){
+ const ends=twoPoints.includes(m.type)?['a','b']:onePrice.includes(m.type)?['a']:[]
+ return ends.map(end=>({end,x:onePrice.includes(m.type)?geometry.width-24:markX(m[end]),y:geometry.y(m[end].p)})).filter(h=>h.x>=0&&h.x<=geometry.width&&h.y>=geometry.top-6&&h.y<=geometry.base+6)
+}
+function handleAt(e){
+ const m=pickedMark()
+ if(!m||m.locked||m.hidden||!chartPrefs.show.marks||!geometry)return
+ return handlesOf(m).map(h=>({...h,d:Math.hypot(h.x-e.offsetX,h.y-e.offsetY)})).filter(h=>h.d<=11).sort((a,b)=>a.d-b.d)[0]
+}
+function startEdit(e){
+ const h=$('pen').value==='Pan'&&handleAt(e)
+ if(!h)return false
+ chart.setPointerCapture(e.pointerId)
+ boardEdit={index:chartPick.index,end:h.end,mark:pickedMark(),x:e.offsetX,y:e.offsetY,moved:false}
+ return true
+}
+function cancelGesture(){
+ if(!draft&&!boardEdit)return false
+ draft=boardEdit=null;$('pen').value='Pan';$('hint').textContent='Cancelled. Nothing was saved.';paint()
+ return true
+}
+function markAt(e){
+ const g=geometry,X=e.offsetX,Y=e.offsetY
+ const seg=(x1,y1,x2,y2)=>{const dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((X-x1)*dx+(Y-y1)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(X-x1-t*dx,Y-y1-t*dy)}
+ let best=null,near=6
+ for(const {m,index} of shownMarks(false)){
+  const ax=markX(m.a),bx=markX(m.b),ay=g.y(m.a.p),by=g.y(m.b.p)
+  let d=99
+  if(onePrice.includes(m.type))d=Math.abs(Y-ay)
+  else if(m.type==='Note')d=X>=ax-4&&X<=ax+90&&Y>=ay-13&&Y<=ay+5?0:99
+  else if(m.type==='Freehand')for(let i=1;i<m.points.length;i++)d=Math.min(d,seg(markX(m.points[i-1]),g.y(m.points[i-1].p),markX(m.points[i]),g.y(m.points[i].p)))
+  else if(m.type==='Zone')d=Math.min(seg(ax,ay,bx,ay),seg(bx,ay,bx,by),seg(bx,by,ax,by),seg(ax,by,ax,ay))
+  else if(m.type==='Risk / reward'){const right=Math.min(g.width,Math.max(ax+105,bx));d=Math.min(...[m.a.p,m.b.p,m.target].filter(p=>p>0).map(p=>seg(ax,g.y(p),right,g.y(p))))}
+  else{
+   d=seg(ax,ay,bx,by)
+   if(fibRatios[m.type]){const [from,to]=levelSpan(fibLook(m.style,'manual',m.color),ax,bx,g.width);if(X>=from&&X<=to)for(const l of markLevels(m))d=Math.min(d,Math.abs(Y-g.y(l.price)))}
+  }
+  if(d<=near){near=d;best=index}
+ }
+ return best
 }
 function startDrawing(e){
  const type=$('pen').value
  if(type==='Pan'||!geometry)return false
  if(e.offsetY>geometry.base||e.offsetX>geometry.width)return true
- const a=point(e)
+ const a=point(e,twoPoints.includes(type))
  if(!a)return true
  chart.setPointerCapture(e.pointerId)
  const m={type,a,b:a,color:$('ink').value}
  if(type==='Note'){m.text=prompt('Annotation')?.slice(0,120);if(!m.text)return true}
- if(['Horizontal','Stop','Target','Note'].includes(type))addMark(m)
- else {draft=m;if(type==='Freehand')draft.points=[a]}
+ if(oneClick.includes(type))addMark(m)
+ else {draft=m;draftFrom={x:e.offsetX,y:e.offsetY};if(fibRatios[type]&&chartPrefs.fib.manual)m.style=structuredClone(chartPrefs.fib.manual);if(type==='Freehand')draft.points=[a]}
  return true
 }
+let draftFrom=null
 function moveDrawing(e){
+ if(boardEdit){
+  const p=point(e,twoPoints.includes(boardEdit.mark.type))
+  if(!boardEdit.moved&&Math.hypot(e.offsetX-boardEdit.x,e.offsetY-boardEdit.y)<3||!p)return
+  boardEdit.moved=true
+  boardEdit.mark=onePrice.includes(boardEdit.mark.type)?{...boardEdit.mark,a:{...boardEdit.mark.a,p:p.p},b:{...boardEdit.mark.b,p:p.p}}:{...boardEdit.mark,[boardEdit.end]:p}
+  return
+ }
  if(!draft)return
- draft.b=point(e)
+ draft.b=point(e,twoPoints.includes(draft.type))
  if(draft.points&&draft.points.length<600)draft.points.push(draft.b)
 }
-function endDrawing(e){if(draft){moveDrawing(e);if(draft.type==='Risk / reward'){const target=Number(prompt('Dragged from entry to stop. Enter target price.',(3*draft.a.p-2*draft.b.p).toFixed(2)));if(!Number.isFinite(target)||target<=0||(target-draft.a.p)*(draft.b.p-draft.a.p)>=0){draft=null;paint();$('hint').textContent='Target must be opposite the stop across entry.';return}draft.target=target}addMark(draft)}}
+function endDrawing(e){
+ if(boardEdit){
+  moveDrawing(e)
+  const {index,mark,moved}=boardEdit
+  boardEdit=null
+  if(moved)commitBoard(board.map((m,i)=>i===index?mark:m));else paint()
+  return
+ }
+ if(draft){
+ // A click without a drag has no second point.
+ if(draftFrom&&Math.hypot(e.offsetX-draftFrom.x,e.offsetY-draftFrom.y)<4){draft=draftFrom=null;$('hint').textContent='Press, drag to the end of the move, then release.';paint();return}
+ draftFrom=null;moveDrawing(e);if(draft.type==='Risk / reward'){const target=Number(prompt('Dragged from entry to stop. Enter target price.',(3*draft.a.p-2*draft.b.p).toFixed(2)));if(!Number.isFinite(target)||target<=0||(target-draft.a.p)*(draft.b.p-draft.a.p)>=0){draft=null;paint();$('hint').textContent='Target must be opposite the stop across entry.';return}draft.target=target}addMark(draft)}}
 function extraPrices(bars){
- const values=board.filter(d=>d.type==='Extension').map(d=>d.a.p+2.618*(d.b.p-d.a.p))
- values.push(...board.filter(d=>['Buy-in','Target','Stop','Horizontal'].includes(d.type)).map(d=>d.a.p))
- for(const d of board)if(d.type==='Risk / reward')values.push(d.a.p,d.b.p,d.target)
+ const shown=shownMarks(false).map(x=>x.m),values=shown.filter(d=>d.type==='Extension').map(d=>d.a.p+2.618*(d.b.p-d.a.p))
+ values.push(...shown.filter(d=>onePrice.includes(d.type)).map(d=>d.a.p))
+ for(const d of shown)if(d.type==='Risk / reward')values.push(d.a.p,d.b.p,d.target)
  if(positionCost())values.push(positionCost())
  if(peer){
   const first=bars.find(b=>peer.map.has(b.date))
@@ -61,8 +159,7 @@ function extraPrices(bars){
 }
 function overlay(g){
  geometry=g
- const {bars,x,y,width,base,line,label}=g
- const px=a=>x(plotBars.findIndex(b=>chartFrame==='fourHour'&&a.date.length===10?b.date.startsWith(a.date):b.key===candleKey(a.date,chartFrame))-plotBars.indexOf(bars[0]))
+ const {bars,x,y,width,top,base,line,label}=g,px=markX,notes=[]
  ctx.save();ctx.beginPath();ctx.rect(0,0,width,base+10);ctx.clip()
  const avg=positionCost()
  if(avg){line(0,y(avg),width,y(avg),'#ffdc72');label('Portfolio avg '+usd(avg),width-145,Math.max(11,y(avg)-4),'#ffdc72')}
@@ -75,20 +172,30 @@ function overlay(g){
    last={x:x(i),y:y(val)}
   })
  }
- for(const m of draft?[...board,draft]:board){
+ for(const {m} of shownMarks()){
   const {type,a,b,color:c}=m,ax=px(a),bx=px(b),ay=y(a.p),by=y(b.p)
-  const horizontal=(p,title)=>{line(0,y(p),width,y(p),c);label(title+' '+usd(p),5,Math.max(11,y(p)-3),c)}
-  if(['Buy-in','Stop','Target','Horizontal'].includes(type))horizontal(a.p,type)
+  if(onePrice.includes(type)){line(0,ay,width,ay,c);notes.push({text:type+' '+usd(a.p),x:5,y:ay,color:c,size:11})}
   else if(type==='Note')label(m.text,ax,ay,c)
   else if(type==='Freehand')m.points.slice(1).forEach((pt,i)=>line(px(m.points[i]),y(m.points[i].p),px(pt),y(pt.p),c))
   else if(type==='Risk / reward')drawRisk(g,m,ax,bx)
   else if(type==='Zone'){ctx.fillStyle=c+'40';ctx.fillRect(ax,ay,bx-ax,by-ay)}
-  else if(['Fibonacci','Extension'].includes(type)){
-   const ratios=type==='Fibonacci'?[0,.236,.382,.5,.618,.786,1]:[1,1.272,1.618,2,2.618]
-   for(const r of ratios)horizontal(type==='Fibonacci'?b.p+(a.p-b.p)*r:a.p+(b.p-a.p)*r,fmt(r*100,1)+'%')
+  else if(fibRatios[type]){
+   const look=fibLook(m.style,'manual',c)
+   paintLevels(markLevels(m).map(l=>({...l,...look.level(l.pct)})),look,levelSpan(look,ax,bx,width),g,notes)
    line(ax,ay,bx,by,c)
   }else{line(ax,ay,bx,by,c);if(type==='Measure')label(pct(100*(b.p/a.p-1)),bx,by,c)}
  }
+ paintNotes(notes,top,base)
+ ctx.restore()
+ // A finger drags the drawing, not the page, while there is something to drag.
+ const picked=pickedMark();chart.style.touchAction=$('pen').value!=='Pan'||picked&&!picked.locked?'none':''
+}
+// Drawn last, so a pattern marker never covers a handle. A filled handle is locked.
+function paintHandles(){
+ const m=chartPick?.kind==='mark'&&shownMarks().find(x=>x.index===chartPick.index)?.m
+ if(!m)return
+ ctx.save();ctx.lineWidth=2;ctx.strokeStyle=m.color
+ for(const h of handlesOf(m)){ctx.beginPath();ctx.arc(h.x,h.y,5,0,2*Math.PI);ctx.fillStyle=m.locked?m.color:'#0a1017';ctx.fill();ctx.stroke()}
  ctx.restore()
 }
 function category(r){
@@ -231,13 +338,22 @@ function initGrace(){
  document.addEventListener('click',e=>{if(!e.target.closest('#finder')){$('matches').replaceChildren();searchSeq++}})
  document.addEventListener('keydown',e=>{
   if(e.ctrlKey&&e.key.toLowerCase()==='k'){e.preventDefault();$('search').focus();$('search').select()}
-  if(e.key==='Escape'){$('matches').replaceChildren();draft=null;$('pen').value='Pan';document.body.classList.remove('wide');paint()}
+  const inChart=!!e.target.closest?.('#desk main'),typing=!!e.target.closest?.('textarea,[contenteditable],input:not([type=checkbox],[type=color],[type=range])')
+  if(e.key==='Escape'){
+   if(cancelGesture()){e.preventDefault();return}
+   $('matches').replaceChildren();$('pen').value='Pan';if(inChart&&!typing)chartPick=null
+   document.body.classList.remove('wide');showPick();paint()
+  }
+  // Typing keeps its own undo everywhere.
+  if(!inChart||typing||draft||boardEdit)return
+  const key=e.key.toLowerCase()
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&['z','y'].includes(key)){e.preventDefault();if(key==='y'||e.shiftKey)redoBoard();else undoBoard(true)}
+  if(['Delete','Backspace'].includes(e.key)&&e.target===chart&&pickedMark()){e.preventDefault();removeMark(chartPick.index)}
  })
 
  $('entry').onclick=()=>{const p=Number(prompt('Average entry price per share in USD',board.find(m=>m.type==='Buy-in')?.a.p||''));if(p>0&&Number.isFinite(p)){const a={date:series.at(-1)?.date,p};addMark({type:'Buy-in',a,b:a,color:'#60efbf'})}}
- $('undo').onclick=()=>{if(board.length){future.push(board);board=past.pop()||board.slice(0,-1);saveBoard()}}
- $('redo').onclick=()=>{if(future.length){past.push(board);board=future.pop();saveBoard()}}
- $('pen').onchange=()=>{$('hint').textContent=$('pen').value==='Risk / reward'?'Drag from entry to stop, then enter a target.':['Trend','Zone','Measure','Freehand','Fibonacci','Extension'].includes($('pen').value)?'Drag from start to end on the price chart. Esc cancels.':$('pen').value==='Pan'?'':'Click a price on the chart.'}
+ $('undo').onclick=()=>undoBoard();$('redo').onclick=redoBoard
+ $('pen').onchange=()=>{$('hint').textContent=$('pen').value==='Risk / reward'?'Drag from entry to stop, then enter a target.':['Trend','Zone','Measure','Freehand','Fibonacci','Extension'].includes($('pen').value)?'Press at the start of the move, drag to its end and release. Esc cancels.':$('pen').value==='Pan'?'':'Click a price on the chart.';paint()}
  $('expand').onclick=()=>document.body.classList.toggle('wide')
  $('compare').onclick=async()=>{
   if(peer){peer=null;$('compare').textContent='Compare';$('hint').textContent='';paint();return}

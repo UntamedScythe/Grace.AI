@@ -22,6 +22,11 @@ assert.throws(()=>call('sync',{patch:[{key:'grace.note.SIM',before:'"old note"',
 // The answer depth is one of three values and is part of a backup.
 call('sync',{patch:[{key:'graceDepth',before:null,value:'deep'}]})
 assert.throws(()=>call('sync',{patch:[{key:'graceDepth',before:'deep',value:'endless'}]}))
+// Chart settings and styled drawings travel with a backup, per symbol. A damaged settings value is refused.
+const chartsBefore=legacy['grace.charts'],chartsAfter=JSON.stringify({...JSON.parse(chartsBefore),tools:{lines:{ma50:{n:34,color:'#ff8a6b',width:3}},on:['ma50','rsi'],zones:{on:true,tolerance:1}}})
+const drawing=[{type:'Fibonacci',a:{date:'2026-01-05',p:10},b:{date:'2026-02-05',p:20},color:'#f6c56a',locked:true,hidden:true,style:{opacity:40,dash:'dotted',levels:{'50':{show:false}}}}]
+call('sync',{patch:[{key:'grace.charts',before:chartsBefore,value:chartsAfter},{key:'grace.marks.DEMO',before:null,value:JSON.stringify(drawing)}]})
+assert.throws(()=>call('sync',{patch:[{key:'grace.charts',before:chartsAfter,value:JSON.stringify({layouts:[],tools:'bad'})}]}))
 const saved=call('backup')
 const snap=call('export')
 assert.deepEqual(snap.book,book)
@@ -58,5 +63,8 @@ start=db.dispatch({action:'boot'})
 assert.equal(call('list').length,1)
 assert.equal(db.ledger().entries[0].id,'abc')
 assert.deepEqual(start.settings,snap.settings)
+assert.equal(start.settings['grace.charts'],chartsAfter)
+assert.deepEqual(JSON.parse(start.settings['grace.marks.DEMO']),drawing)
+assert(!start.settings['grace.marks.SIM'].includes('Fibonacci'),'Another symbol keeps its own drawings')
 db.close()
 console.log('Migration, transactions, pin, rename, text search, reopen, stale tab protection, invalid restore rejection, local and portable recovery passed.')

@@ -129,8 +129,9 @@ async function drawTiles(){
  }
 }
 function initCharts(){
+ const saved=savedJSON('charts',{layouts:[]})
+ layouts=saved.layouts;chartPrefs=chartTools(saved.tools)
  initPatterns()
- layouts=savedJSON('charts',{layouts:[]}).layouts
  function layoutOptions(){
   $('chartLayouts').replaceChildren(new Option('Layouts',''),...layouts.map((l,i)=>new Option(l.name,String(i))))
  }
@@ -139,6 +140,7 @@ function initCharts(){
  const zone=element('select');zone.id='zoneWidth';zone.setAttribute('aria-label','Support and resistance zone width')
  for(const v of [.25,.5,1,2,3])zone.add(new Option(v+'%',v))
  zone.value='1';zone.onchange=()=>paint();$('studyPicker').append(zone)
+ initChartControls()
  $('moreStudies').onclick=()=>{$('studyPicker').hidden=!$('studyPicker').hidden;$('moreStudies').classList.toggle('active',!$('studyPicker').hidden)}
  $('studyButtons').onclick=()=>{if(visible.has('relative'))fetchSpy()}
  $('frame').onchange=updateFrame
@@ -152,13 +154,13 @@ function initCharts(){
   if(!name)return
   layouts=layouts.filter(l=>l.name!==name)
   layouts.push({name,frame:chartFrame,span,keys:[...visible],log:chartLog,peers:chartPeers.slice(0,+$('tileCount').value-1),zone:zone.value})
-  storeJSON('charts',{layouts});layoutOptions();$('chartLayouts').value=String(layouts.length-1)
+  saveCharts();layoutOptions();$('chartLayouts').value=String(layouts.length-1)
  }
  $('chartLayouts').onchange=()=>{
   const l=layouts[$('chartLayouts').value]
   if(!l)return
   visible.clear();for(const key of l.keys)if(Object.hasOwn(styles,key))visible.add(key)
-  for(const b of document.querySelectorAll('[data-study]'))b.classList.toggle('active',visible.has(b.dataset.study))
+  showStudies();chartPrefs.on=[...visible];saveCharts();showSettings()
   chartLog=!!l.log;$('logPrice').classList.toggle('active',chartLog)
   zone.value=l.zone||'1';span=l.span;$('frame').value=l.frame
   chartPeers=l.peers.slice();$('tileCount').value=String(1+chartPeers.length)

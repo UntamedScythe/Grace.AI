@@ -64,7 +64,7 @@ async function refreshTechnical(){
   try{
    const [data,spy]=await Promise.all([query('fourHour',ticker),visible.has('relative')?query('fourHour','SPY').catch(()=>null):null])
    if(request!==fourRequest)return
-   fourData={...data,ticker,spy:spy?.value};useFour();paint();updateEvents()
+   fourData={...data,ticker,spy:spy?.value};useFour();paint();candlesChanged();updateEvents()
   }catch(e){if(request===fourRequest)$('fourStatus').textContent=e.message+' · Enable Auto research to fetch hourly data.'}
   return
  }
@@ -73,8 +73,9 @@ async function refreshTechnical(){
 }
 function updateFrame(){
  if(chartFrame!==$('frame').value&&peer){peer=null;$('compare').textContent='Compare'}
- chartFrame=$('frame').value;back=0;cursor=null;draft=null
- refreshTechnical();paint();drawTiles();updateEvents()
+ chartFrame=$('frame').value;back=0;cursor=null;draft=boardEdit=boardPreview=null
+ if(chartPick)chartPick={...chartPick,key:undefined}
+ refreshTechnical();paint();candlesChanged();drawTiles();updateEvents()
 }
 function fetchSpy(){
  if(chartFrame==='fourHour'){refreshTechnical();return}
@@ -95,7 +96,7 @@ function chartLevels(bars){
  }
  return levels
 }
-function paintAdvanced({bars,x,y,width,line,label,trace,ext,dx,base}){
+function paintAdvanced({bars,x,y,width,line,label,trace,ext,dx,base,bands,traceLine}){
  function ribbon(a,b,positive,negative){
   for(let i=1;i<bars.length;i++){
    const p=bars[i-1],q=bars[i]
@@ -105,9 +106,10 @@ function paintAdvanced({bars,x,y,width,line,label,trace,ext,dx,base}){
   }
  }
  if(visible.has('bands')){
-  ribbon('upper','lower','#46cdbc19','#46cdbc19')
-  for(const k of ['upper','lower'])trace(k,y,'#58c6bd')
-  if(!visible.has('ma20'))trace('ma20',y,'#8da9cf')
+  const fill=bands[0].color+Math.round(.25*bands[0].opacity).toString(16).padStart(2,'0')
+  ribbon('upper','lower',fill,fill)
+  // The middle band is SMA 20. Draw that line once.
+  for(const l of bands)if(l.series!=='SMA:20'||!shownLines().some(o=>o.key!=='bands'&&o.series===l.series))traceLine(l)
  }
  if(visible.has('cloud')){
   ribbon('cloudA','cloudB','#65e8a634','#ff878735')
@@ -140,14 +142,13 @@ function paintPanes({bars,sub,b,row,pane,width,line,label,trace}){
  }
 }
 const compactNum=v=>Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(v)
-function studyReadout(b){
+// Notes that belong to no single line.
+function studyNotes(b){
  const parts=[]
- if(visible.has('bands'))parts.push('BB  '+[b.lower,b.ma20,b.upper].map(v=>fmt(v,2)).join(' / ')+'    Width '+pct(b.bandWidth)+(b.tight<=10?' · Squeeze':''))
- for(const k of visible)if(k.startsWith('ema')||k==='vwap')parts.push(styles[k][0]+' '+fmt(b[k],2))
- if(!Number.isFinite(b.ma200)&&(visible.has('ma200')||visible.has('ema200')))parts.push('200 bars needed')
+ if(visible.has('bands')&&Number.isFinite(b.bandWidth))parts.push('Width '+pct(b.bandWidth)+(b.tight<=10?', squeeze':''))
  if(visible.has('cloud')&&!Number.isFinite(b.cloudB))parts.push('Cloud needs 78 bars')
  if(visible.has('year')&&Date.parse(plotBars.at(-1).date)-Date.parse(series[0]?.date)<363*86400000)parts.push('52W unavailable')
- $('studyValues').textContent=parts.join('   ·   ')
+ return parts.join('   ')
 }
 function drawRisk(g,m,ax,bx){
  const {a,b,target}=m,{y,line,label,width}=g

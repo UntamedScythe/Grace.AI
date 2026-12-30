@@ -6,15 +6,15 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {appRoot,locations,stableRoot,verifyDatabase} from './profile.mjs'
 
-// Only this pair has been verified. The schema is the same. 1.1.2 adds one preference, the answer depth, which 1.1.1 cannot back up.
-const old='1.1.1',current='1.1.2'
+// Only this pair has been verified. The schema is the same. 1.1.2.5 adds chart settings inside a preference that 1.1.2 keeps and backs up.
+const old='1.1.2',current='1.1.2.5'
 const previous=path.resolve(process.argv[2])
 const test=process.argv[3]==='--test'
 if(test)assert(process.env.GRACE_PROFILE_ROOT&&process.env.GRACE_DESKTOP_TEST==='1')
 else assert(!process.env.GRACE_PROFILE_ROOT,'Use the standard Grace profile for desktop rollback.')
 const read=dir=>fs.readFileSync(path.join(dir,'storage.mjs'),'utf8').replaceAll('\r\n','\n')
 assert(path.basename(previous)===old&&read(previous).includes("const version='"+old+"'"))
-const shared=text=>text.replace('graceEngine|graceDepth|','graceEngine|').replace(/\n if\(k==='graceDepth'\)[^\n]*/,'')
+const shared=text=>text.replace('&&(data.tools===undefined||object(data.tools))','')
 assert(read(previous).replace("const version='"+old+"'","const version='"+current+"'")===shared(read(appRoot)),'Storage formats differ. Rollback blocked.')
 const root=stableRoot(),file=path.join(locations(root).data,'Grace.sqlite')
 const state=path.join(root,'Updates','state.json')
@@ -38,7 +38,6 @@ try{
     db.exec('BEGIN IMMEDIATE')
     assert.equal(verifyDatabase(file),before)
     assert.equal(db.prepare("UPDATE meta SET value=? WHERE key='version' AND value=?").run(old,current).changes,1)
-    db.exec("DELETE FROM preferences WHERE key='graceDepth'")
     db.exec('COMMIT')
     console.log('Verified backup saved at',backup)
    }

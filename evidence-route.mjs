@@ -48,7 +48,55 @@ const several=/\b(?:compare|versus|vs|both|these|watchlist|screen|scan|all|rank|
 // Remove what the question did not ask about. Anything new the dashboard sends stays out until it is listed here.
 // Bar positions inside the chart mean nothing to a reader. The dates and prices stay.
 const slim=e=>{if(!e||typeof e!=='object')return e;const {start,at,known,field,...rest}=e;return rest}
-export function selectEvidence(rows,needs,question,symbols=[]){
+// ---- A chart scrolled back shows the past. Its drawings, signals and prices end at its last candle.
+function candleOf(date,frame){
+ const day=String(date).slice(0,10)
+ if(frame==='month')return day.slice(0,7)
+ if(frame!=='week')return day
+ const d=new Date(day+'T00:00Z');if(Number.isNaN(+d))return day
+ d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)
+}
+function isLater(date,end,frame){
+ if(typeof date!=='string'||!/^\d{4}-\d\d-\d\d/.test(date)||!end)return false
+ // Four-hour candles on one date are told apart by their time.
+ return frame==='fourHour'&&date.length>10&&end.length>10?date.slice(0,16)>end.slice(0,16):candleOf(date,frame)>candleOf(end,frame)
+}
+// Remove anything made with later candles from the evidence. The caller's copy and the saved drawings do not change.
+function upToView(rows){
+ const {end,interval:frame,selected:f}=rows.chart||{}
+ if(!end)return rows
+ const later=(...dates)=>dates.some(d=>isLater(d,end,frame)),out={...rows}
+ if(Array.isArray(rows.marks))out.marks=rows.marks.filter(m=>!later(m?.a?.date,m?.b?.date,...(m?.path||[]).map(p=>p?.date)))
+ if(f&&(later(f.date)||[f.from?.date,f.to?.date].some(d=>isLater(d,f.date||end,frame)||later(d)))){const {selected,...chart}=rows.chart;out.chart=chart}
+ const p=rows.patterns
+ if(p&&later(p.asOf))delete out.patterns
+ else if(p){
+  const fresh=x=>x&&!later(x.atDate,x.knownDate,x.from?.date,x.to?.date)
+  out.patterns={...p}
+  for(const k of ['events','autoAtSignal','nearestAuto','nearestDrawn'])if(Array.isArray(p[k]))out.patterns[k]=p[k].filter(fresh)
+  for(const k of ['focus','displayedSwing'])if(p[k]&&!fresh(p[k])){out.patterns[k]=null;if(k==='focus')delete out.patterns.note}
+ }
+ return out
+}
+const presentWords=/\b(?:now|current(?:ly)?|today|latest|at present|right now|still|these days|live)\b/i
+// Set when the question is only about the chart on screen and that chart ends before the latest candle. `now` keeps today's readings beside it.
+export function pastView(rows,needs,question,supplied=''){
+ const c=rows?.chart
+ if(!needs?.technical||!c?.end||!(c.historical||isLater(c.latestCandle,c.end,c.interval)))return null
+ if(needs.valuation||needs.statements||needs.events||needs.personal||needs.paper)return null
+ return {date:c.end,now:presentWords.test(supplied?question.replace(supplied,' '):question)}
+}
+export function selectEvidence(rows,needs,question,symbols=[],view=null){
+ rows=upToView(rows)
+ if(view){
+  const {chart}=rows,late=d=>isLater(d,view.date,chart.interval)
+  rows={...rows}
+  if(late(rows.entryDate)){delete rows.entryPrice;delete rows.entryDate}
+  if(!view.now){
+   for(const k of ['latestDaily','quotes','priceCoverage'])delete rows[k]
+   if(rows.alerts)rows.alerts={signals:(rows.alerts.signals||[]).filter(s=>s.asOf&&!late(s.asOf))}
+  }
+ }
  if(rows.patterns)rows={...rows,patterns:{...rows.patterns,...(rows.patterns.focus&&{focus:slim(rows.patterns.focus)}),...(Array.isArray(rows.patterns.events)&&{events:rows.patterns.events.map(slim)})}}
 // The watchlist tables cover other companies. Send them only for a question about several.
  const narrow=out=>{if(!several.test(question)&&!needs.personal&&!needs.paper&&symbols.length)for(const k of ['companies','quotes'])if(Array.isArray(out[k]))out[k]=out[k].filter(r=>symbols.includes(r.ticker));return out}
@@ -261,6 +309,7 @@ export function missingChartText({symbols,frame,open},rows){
 const times=n=>n.toFixed(2)+'×'
 // The current setup in the dashboard's own words, for when a draft cannot be verified.
 export function technicalLines(rows){
+ const past=rows.chart?.historical&&rows.chart.endBar
  const out=[],p=rows.patterns||{},e=p.focus||p.events?.at(-1),f=[...(p.autoAtSignal||[]),...(p.nearestAuto||[])].find(x=>x?.touch)
  if(e?.name){
   out.push(e.name+' · '+(words[p.frame]||'chart')+' · '+(e.developing?'developing, not confirmed':'confirmed '+e.knownDate)+(e.why?'. '+e.why:''))
@@ -268,10 +317,24 @@ export function technicalLines(rows){
   if(level)out.push(level)
  }
  if(f)out.push('Fibonacci '+f.ratio+' '+String(f.kind).toLowerCase()+' at '+amount(f.price)+' · '+f.check+'.'+(e?.dir&&f.dir?f.dir===e.dir?' This agrees with the signal.':' This conflicts with the signal.':''))
- const bar=rows.latestDaily
+ const bar=rows.latestDaily||past
  if(Number.isFinite(bar?.rsi))out.push('RSI · '+bar.date+' · '+bar.rsi.toFixed(1))
  if(Number.isFinite(bar?.rvol))out.push('Volume · '+bar.date+' · '+times(bar.rvol)+' its prior 20-session average')
  return out
+}
+
+// The selected item, then the lines and zones on the open chart, at the candle they were read from.
+function chartLines(chart){
+ const out=[],f=chart.selected,value=v=>v.name+' · '+(Number.isFinite(v.price)?amount(v.price):v.missing||'no value')
+ if(f?.kind==='indicator')for(const v of f.values||[])out.push(['Selected '+value(v)+' · '+f.date,'Open chart'])
+ if(f?.kind==='drawing'){
+  out.push(['Selected '+String(f.type).toLowerCase()+' · '+amount(f.from.price)+' on '+f.from.date+' to '+amount(f.to.price)+' on '+f.to.date,'Your drawing'])
+  if(f.nearest)out.push([f.nearest.level+' level · '+amount(f.nearest.price),'Your drawing'])
+ }
+ if(f?.kind==='zone')out.push(['Selected zone · '+amount(f.low)+' to '+amount(f.high)+' · '+f.levels.map(l=>l.name).join(', ')+' · '+f.date,'Open chart'])
+ for(const v of chart.lines||[])if(Number.isFinite(v.price))out.push([value(v)+' · '+chart.end,'Open chart'])
+ for(const z of chart.zones||[])out.push(['Zone · '+amount(z.low)+' to '+amount(z.high)+' · '+z.levels.length+' levels · '+chart.end,'Open chart'])
+ return out.slice(0,12)
 }
 
 // ---- What the reply was given
@@ -281,12 +344,16 @@ export function suppliedContext({rows={},needs,symbols,companies=[],figures={},d
  if(rows.review)label.push('Saved review '+[rows.review.from,rows.review.through].filter(Boolean).join(' to '))
  if(rows.chart&&(!needs||needs.chart)&&rows.chart.start)label.push(rows.selected+' '+(words[rows.chart.interval]||'')+' chart '+rows.chart.start+' to '+rows.chart.end)
  else if(rows.latestDaily?.date&&(rows.chart||needs?.events))label.push(rows.selected+' price and volume to '+rows.latestDaily.date)
+ // The last candle of a chart that is scrolled back, under its own date.
+ const past=rows.chart?.historical&&rows.chart.endBar
+ if(past&&(!needs||needs.chart)&&Number.isFinite(past.c))add(rows.selected,'Close · '+past.date+' · '+amount(past.c),'Open chart')
  if(rows.latestDaily&&(rows.chart||needs?.events)){
   const bar=rows.latestDaily
   if(Number.isFinite(bar.c))add(rows.selected,'Close · '+bar.date+' · '+amount(bar.c),'Yahoo daily prices')
   if(Number.isFinite(bar.rvol))add(rows.selected,'Volume · '+bar.date+' · '+times(bar.rvol)+' prior 20-session average','Yahoo daily volume')
  }
  if(needs?.chart&&rows.patterns)for(const line of technicalLines({patterns:rows.patterns}))add(rows.selected,line,'Open chart')
+ if(needs?.chart&&rows.chart)for(const [text,source] of chartLines(rows.chart))add(rows.selected,text,source)
  for(const m of needs?.chart&&Array.isArray(rows.marks)?rows.marks.slice(-4):[])if(Number.isFinite(m.a?.p))add(rows.selected,'Your '+String(m.type).toLowerCase()+' · '+amount(m.a.p),'Your drawing')
  for(const {symbol,report} of companies){
   const list=figures[symbol]||[],sec=list.filter(f=>f.period!=='point'||balance.includes(f.metric)),quote=list.filter(f=>!sec.includes(f))

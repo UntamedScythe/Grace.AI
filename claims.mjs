@@ -1,5 +1,6 @@
 // Check every financial figure in a reply against labelled figures supplied by code.
 // A match needs the metric, company, period, unit, scale and displayed precision, not just the digits.
+import {bindChart,chartEnv,chartEvidence,fitsBeyond,fitsGap,fitsRole,sameItem,vague} from './chart-claims.mjs'
 const scales={trillion:1e12,billion:1e9,million:1e6,thousand:1e3,t:1e12,b:1e9,bn:1e9,m:1e6,k:1e3}
 // Keep the denomination attached to the figure. Grace has USD evidence and no FX conversion.
 // Avoid reading common words such as "all" or "try" as currency codes.
@@ -8,7 +9,7 @@ const figure=new RegExp(String.raw`(?<![\w.])([-−–]?)((?:(?:${code})\s*)?\p{
 const months='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
 // Dates, form names, durations, citations and index names contain digits but make no financial claim.
 const harmless=[/\b\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?\b/g,/\b(?:10|20|8|6)-[KQF](?:\/A)?\b/g,/\bForm \d\b/g,/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g,new RegExp('\\b\\d{1,2}(?:st|nd|rd|th)? (?:'+months+')\\b','gi'),/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b/g,
- /\b\d+(?:[- ](?:to|–)[- ]\d+)?[- ](?:day|week|month|year|quarter|session|minute|hour)s?\b/gi,/\[\d+(?:, ?\d+)*\]/g,/\bS&P 500\b|\bNasdaq[- ]100\b|\bRussell \d+\b|\bDow 30\b/gi,/\b\d+[- ]for[- ]\d+\b/gi,/\b[SE]?MA ?(?:20|50|200)\b|\bRSI ?\(14\)/gi,/\b10b5-1\b|\b24\/7\b|\bQ[1-4]\b|\b[1-4]Q\d\d\b/gi,/^\s*\d+[.)]\s/g]
+ /\b\d+(?:[- ](?:to|–)[- ]\d+)?[- ](?:day|week|month|year|quarter|session|minute|hour)s?\b/gi,/\[\d+(?:, ?\d+)*\]/g,/\bS&P 500\b|\bNasdaq[- ]100\b|\bRussell \d+\b|\bDow 30\b/gi,/\b\d+[- ]for[- ]\d+\b/gi,/\b(?:[SE]MA[ -]?\d{1,3}|MA ?(?:20|50|200))\b(?![.,]\d)|\bRSI ?\(14\)/gi,/\b10b5-1\b|\b24\/7\b|\bQ[1-4]\b|\b[1-4]Q\d\d\b/gi,/^\s*\d+[.)]\s/g]
 const ofMargin=['grossMargin','operatingMargin','netMargin','fcfMargin']
 // Longer names come first, so "price / sales" is never read as sales.
 const names=[
@@ -28,8 +29,9 @@ const names=[
  [/\bfree cash flow\b|\bfcf\b/gi,['fcf']],[/\boperating cash flow\b|\bcash from operations\b/gi,['ocf']],[/\bcash flow\b/gi,['ocf','fcf']],[/\bcapex\b|\bcapital (?:spending|expenditures?)\b/gi,['capex']],
  [/\brevenues?\b|\bsales\b/gi,['revenue']],[/\bprofits?\b/gi,['net','operating','gross']],[/\bearnings\b/gi,['net','eps']],[/\bgrowth\b/gi,['revenueGrowth']],
  [/\bdebt\b/gi,['debt']],[/\b(?:shareholders?[’']? |stockholders?[’']? |book )?equity\b|\bbook value\b/gi,['equity']],[/\btotal assets\b/gi,['assets']],[/\bliabilities\b/gi,['liabilities']],[/\bshares outstanding\b/gi,['shares']],
- [/\b\d+[- ]day (?:simple |exponential )?(?:moving )?(?:average|sma|ma|ema)\b/gi,m=>['ma'+parseInt(m)]],
- [/\b[se]?ma ?(?:20|50|200)\b/gi,m=>['ma'+m.match(/\d+/)[0]]],
+ // A simple and an exponential average of one length are different lines.
+ [/\b\d+[- ]day (?:simple |exponential )?(?:moving )?(?:average|sma|ma|ema)\b/gi,m=>[(/expon|ema/i.test(m)?'ema':'ma')+parseInt(m)]],
+ [/\b(?:[se]ma[ -]?\d{1,3}|ma ?(?:20|50|200))\b(?![.,]\d)/gi,m=>[(/^e/i.test(m)?'ema':'ma')+m.match(/\d+/)[0]]],
  // An RSI divergence compares two pivots. The numbers after it can be prices.
  [/\brsi\b(?! divergence)/gi,['rsi']],[/\bmacd\b(?! divergence)/gi,['macd']],[/\b(?:relative )?volume\b|\brvol\b/gi,['rvol','volume']],[/\bhighs?(?: price)?\b|\bhighest price\b/gi,['high']],[/\blows?(?: price)?\b|\blowest price\b/gi,['low']],
  [/\b(?:entry|average cost|cost basis|buy-in)(?: price)?\b/gi,['entry']],[/\b(?:limits?|thresholds?)\b/gi,['limit']],[/\bprices?\b|\btrad(?:es?|ing) (?:at|near|around)\b|\bclos(?:ed|es|ing) (?:at|near|around)\b/gi,['price']]
@@ -172,7 +174,7 @@ export function companyFacts(symbol,report,values){
 }
 const barLabels={price:'Close',high:'Daily high',low:'Daily low',rsi:'RSI',macd:'MACD',ma20:'20-day average',ma50:'50-day average',ma200:'200-day average',rvol:'Relative volume'}
 const rowMetrics={growth:'revenueGrowth',cagr:'cagr',annualDilutedEpsGrowthPct:'epsGrowth',gross:'grossMargin',margin:'operatingMargin',net:'netMargin',fcf:'fcfMargin'}
-const barMetrics={c:'price',h:'high',l:'low',rsi:'rsi',macd:'macd',ma20:'ma20',ma50:'ma50',ma200:'ma200',rvol:'rvol',v:'volume'}
+const barMetrics={c:'price',h:'high',l:'low',rsi:'rsi',macd:'macd',ma20:'ma20',ma50:'ma50',ma200:'ma200',ema9:'ema9',ema21:'ema21',ema50:'ema50',ema200:'ema200',rvol:'rvol',v:'volume'}
 const holdingMetrics={price:'price',avg:'entry'}
 const quoteMetrics={price:'price',changePct:'changePct',marketCap:'cap',shares:'volume'}
 const kindOf=id=>multiples.includes(id)?'multiple':percents.includes(id)?'percent':unitless.includes(id)?'number':'money'
@@ -228,7 +230,8 @@ function accountsFor(text,list,carried){
  return kinds.length===1?kinds[0]:undefined
 }
 const dayOf=o=>[o?.date,o?.asOf,o?.end].map(d=>String(d||'').match(/^\d{4}-\d\d-\d\d/)?.[0]).find(Boolean)
-export function contextFacts(rows){
+// `view` means the question is about the chart as it is on screen, which may be scrolled back.
+export function contextFacts(rows,{view=false}={}){
  const out=[]
  const text=(s,symbol,origin,end)=>{for(const f of figuresIn(s))for(const metric of f.metric||[null])out.push({symbol,metric,kind:f.kind,value:f.value,origin,end})}
  function walk(value,symbol,origin,key='',end){
@@ -236,7 +239,10 @@ export function contextFacts(rows){
   if(typeof value==='number'&&Number.isFinite(value))out.push({symbol,metric:null,kind:/pct|percent|return|weight|alloc|change|score|drawdown|rate/i.test(key)?undefined:'number',value,origin,end})
   else if(typeof value==='string')text(value,symbol,origin,end)
   else if(Array.isArray(value))for(const v of value)walk(v,symbol,origin,key,end)
-  else if(value&&typeof value==='object')for(const [k,v] of (end=dayOf(value)||end,Object.entries(value))){if(k==='positions'&&Array.isArray(v))for(const r of v)mapped(r,holdingMetrics,r.ticker);else if(k!=='ticker')walk(v,value.ticker||symbol,origin,k,end)}
+  else if(value&&typeof value==='object')for(const [k,v] of (end=dayOf(value)||end,Object.entries(value))){
+   // The ratio of a Fibonacci level is part of its name, not an amount.
+   if(['ratio','level'].includes(k)&&/^[\d.]+%$/.test(v))continue
+   if(k==='positions'&&Array.isArray(v))for(const r of v)mapped(r,holdingMetrics,r.ticker);else if(k!=='ticker')walk(v,value.ticker||symbol,origin,k,end)}
  }
  function mapped(row,keys,symbol,extra={}){
   const end=dayOf(row)
@@ -252,12 +258,14 @@ export function contextFacts(rows){
   else if(key==='quotes')for(const r of value||[])mapped(r,quoteMetrics,r.ticker)
   else if(key==='latestDaily'){
    const at=out.length;mapped(value,barMetrics,rows.selected,{period:'point'})
+   for(const f of out.slice(at))f.daily=true
    for(const f of out.slice(at))if(barLabels[f.metric])f.text=barLabels[f.metric]+' · '+(f.end?f.end+' · ':'')+(f.kind==='money'?amount(f.value):f.value.toFixed(2)+(f.kind==='multiple'?'×':''))
   }
   else if(key==='chart'){
-   const {endBar,changePct,priceChangePct=changePct,visibleRangeChangePct:move=priceChangePct,...chart}=value||{}
+   const {endBar,lines,zones,selected:focus,changePct,priceChangePct=changePct,visibleRangeChangePct:move=priceChangePct,...chart}=value||{}
    mapped(endBar,barMetrics,rows.selected);mapped(chart,{high:'high',low:'low'},rows.selected,{window:true,start:dayOf({date:chart.start})})
    if(Number.isFinite(move))out.push({symbol:rows.selected,metric:'changePct',kind:'percent',value:move,window:true,start:dayOf({date:chart.start}),end:dayOf(chart)})
+   if(focus?.text)text(String(focus.text),rows.selected,'user',dayOf(focus))
   }
   // A filing excerpt is dated by the periods it names, not by its filing date.
   else if(key==='sources'){
@@ -266,7 +274,9 @@ export function contextFacts(rows){
   }
   else if(key==='limits')for(const v of Object.values(value||{})){if(Number.isFinite(v))out.push({metric:'limit',value:v})}
   else if(key==='patterns'||key==='marks'){
-   walk(value,rows.selected)
+   // A note on a drawing is the user's own text.
+   const noted=key==='marks'&&Array.isArray(value)?value:[];walk(noted.length?noted.map(({text:note,...m})=>m):value,rows.selected)
+   for(const m of noted)if(m?.text)text(String(m.text),rows.selected,'user')
    // A swing or Fibonacci price is a chart level. It is never the share price.
    const levels=v=>{if(Array.isArray(v))v.forEach(levels);else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v)){if(['price','p','target'].includes(k)&&Number.isFinite(x))out.push({symbol:rows.selected,metric:'level',kind:'money',value:x});else levels(x)}}
    levels(value)
@@ -277,6 +287,14 @@ export function contextFacts(rows){
    for(const [k,v] of Object.entries(value||{})){const at=out.length;walk({[k]:v,...(value.asOf&&{asOf:value.asOf})},undefined);tag(at,typeof v==='number'?{field:k,day}:{})}
   }
   else walk(value,key==='alerts'?undefined:rows.selected,origins[key])
+ }
+ if(rows)out.push(...chartEvidence(rows))
+ const chart=rows?.chart,focus=chart?.selected,other=!['day',undefined].includes(chart?.interval)
+ for(const f of out){
+  // Values from a chart scrolled back, or from an older selected candle, are not today's.
+  if(f.daily){if(chart?.historical&&view)f.present=true}
+  else if(chart?.historical?f.end===dayOf(chart)||f.role:focus?.historical&&f.end===dayOf(focus)&&f.end!==dayOf(chart))f.then=chart.historical&&view?'shown':'older'
+  if(f.daily&&other&&out.some(x=>!x.daily&&(x.role||barLabels[x.metric]||/^e?ma\d/.test(x.metric))&&!['price','high','low'].includes(x.metric)&&sameItem(x,f)))f.off=true
  }
  return out
 }
@@ -297,19 +315,29 @@ const yearsIn=text=>[...text.matchAll(/(?<![\d.,$])(?:19|20)\d\d(?![\d%×]|[.,]\
 // Numbers the user typed are assumptions, however long the question is and whether or not it names a company.
 // An explicit exercise may use them, so simple changes, differences and ratios between them are allowed too.
 // `supplied` is text the dashboard drafted. It counts only where the question still contains it word for word.
+// Chart prices in the user's or the dashboard's words keep the item they were given for.
+function labelled(text){
+ const list=figuresIn(text,[],true)
+ bindChart(text,list,{metrics:metricsIn(text)})
+ for(const f of list){
+  const role=f.roles?.find(r=>!r.any),[low,high]=role?.span?[...role.span].sort((a,b)=>a-b):[]
+  f.item=role?{role:role.span?{...role,low,high,edge:f.value===low?'low':'high'}:role.kind==='zone'?{...role,low:f.value,high:f.value}:role}:{}
+ }
+ return list
+}
 export function questionFacts(question,named,supplied=''){
  const at=supplied?question.indexOf(supplied):-1,out=[]
  if(at>=0){
   const text=supplied.replace(/["{}[\]]/g,' ').replace(/([a-z])(?=[A-Z])/g,'$1 '),years=yearsIn(text)
-  for(const f of figuresIn(text,[],true))for(const metric of f.linked&&f.metric||[null])out.push({metric,kind:f.kind==='number'?undefined:f.kind,value:f.value,origin:'document',years})
+  for(const f of labelled(text))for(const metric of f.linked&&f.metric||[null])out.push({metric,kind:f.kind==='number'?undefined:f.kind,value:f.value,origin:'document',years,...f.item})
   question=question.slice(0,at)+' '+question.slice(at+supplied.length)
  }
- const list=figuresIn(question,[],true),open=!named&&at<0,fiction=open&&madeUp.test(question)
+ const list=labelled(question),open=!named&&at<0,fiction=open&&madeUp.test(question)
  const exercise=open&&!fiction&&list.length>1&&sums.test(question)&&!/\b(?:its|it|they|their|this (?:stock|company|one))\b/i.test(question)
  const tag=fiction||exercise?{given:true}:{origin:'user',years:yearsIn(question)}
  for(const f of list){
   const role=fiction?tag:exercise?{given:true,input:true}:open?roleOf(question,f):tag
-  for(const metric of !role.personal&&f.metric?role.supposed?[...f.metric,null]:f.metric:[null])out.push({metric,kind:f.kind,value:f.value,...role})
+  for(const metric of !role.personal&&f.metric?role.supposed?[...f.metric,null]:f.metric:[null])out.push({metric,kind:f.kind,value:f.value,...role,...f.item})
  }
  const few=list.slice(0,6)
  for(const a of few)for(const b of few)if(a!==b&&a.kind===b.kind&&a.value>0){
@@ -689,8 +717,14 @@ function sameTime(fact,f){
  return within(fact.end)||size==='day'&&within(fact.basis)
 }
 const yearsOf=fact=>{const end=typeof fact.end==='number'?fact.end:Date.parse(fact.end);return [end,end-45*86400000].map(t=>new Date(t).getUTCFullYear())}
+const nowWords=/\b(?:now|current(?:ly)?|today(?:['’]s)?|latest|at present|right now|most recent(?:ly)?|these days)\b/i,pastWords=/\b(?:was|were|had|closed|stood|traded|then|at (?:that|the) time|as of)\b/i
 function supports(fact,f,ctx){
- if(f.wrong||f.foreign)return false
+ if(!Number.isFinite(fact.value))return false
+ if(f.wrong&&!ctx.role||f.foreign)return false
+ // Candle. A past chart says nothing about now, and today's reading says nothing about a past chart.
+ if(fact.then&&(nowWords.test(f.clause)||fact.then==='older'&&!f.stamp&&!pastWords.test(ctx.sentence)))return false
+ if(fact.present&&!f.stamp&&!nowWords.test(f.clause))return false
+ if(fact.off&&!/\bda(?:y|ily)\b/i.test(ctx.sentence))return false
  // Account. An amount from one account never describes the other, a company or an account the reply leaves open.
  const holdings=/\b(?:cash|balances?|accounts?|portfolio|ledger)\b/i
  if(fact.account&&fact.metric!=='price'){
@@ -716,19 +750,23 @@ function supports(fact,f,ctx){
  // The visible chart can span years, so its move is never a daily one.
  if(fact.window&&ctx.daily)return false
  // Evidence
- if(fact.origin&&!ctx.credit[fact.origin]&&!(fact.general&&ctx.remark)&&!(fact.supposed&&ctx.imagined)&&(f.metric||fact.metric||fact.origin==='user'))return false
+ if(fact.origin&&!ctx.credit[fact.origin]&&!(fact.general&&ctx.remark)&&!(fact.supposed&&ctx.imagined)&&!(ctx.role&&fact.origin==='document')&&(f.metric||fact.metric||fact.origin==='user'))return false
  if(fact.years&&f.year&&!fact.years.includes(f.year))return false
  // Arithmetic on supplied numbers says nothing about a real company.
  if(fact.given&&f.owned&&!ctx.credit.user||fact.input&&!ctx.working||fact.generic&&/\b(?:its|it|the (?:stock|company|shares?|business|firm))\b/i.test(ctx.sentence))return false
  if(fact.personal&&!(f.metric?/\byour\b/i:/\b(?:you|your|with)\b/i).test(ctx.sentence))return false
- if(fact.metric==='level'){
-  if(!f.metric?.some(m=>['price','high','low'].includes(m))||!/\b(?:fib\w*|retrace\w*|extensions?|levels?|swings?|support|resistance|pivots?|zones?|lines?|drawings?)\b/i.test(ctx.sentence)||/\b(?:trad(?:es?|ing)|clos(?:ed?|es|ing)|price (?:is|was)|currently|now|last)\s*(?:at|near|around)?\s*$/i.test(f.before))return false
+ // Item. A number given to a level, band, zone or drawing needs that very item. Another item at the same price does not count.
+ if(ctx.role){if(!fitsRole(fact,ctx.role,f,ctx.env,ctx.sentence))return false}
+ else if(f.price&&(fact.metric==='level'||fact.role)){if(f.price!=='move'||!(fact.role?.kind==='swing'||fact.role?.kind==='anchor'&&fact.role.drawing==='auto'))return false}
+ else if(fact.metric==='level'){
+  if(f.metric&&(!f.metric.some(m=>['price','high','low'].includes(m))||/\b(?:daily|day['’]?s|today['’]?s|session|intraday|chart|visible|52[- ]week)\s+(?:\w+\s+)?(?:highs?|lows?)\b/i.test(f.before)||!/\b(?:fib\w*|retrace\w*|extensions?|levels?|swings?|support|resistance|pivots?|zones?|lines?|drawings?|vwap|bollinger|bands?)\b/i.test(ctx.sentence)||/\b(?:trad(?:es?|ing)|clos(?:ed?|es|ing)|price (?:is|was)|currently|now|last)\s*(?:at|near|around)?\s*$/i.test(f.before)))return false
  }else if(f.metric&&!f.metric.includes(fact.metric)&&!(fact.given&&(fact.derived||!fact.metric))&&!(!fact.metric&&(ctx.loose||fact.origin)))return false
  // Unit. A bare context number can be money or a percentage, never a multiple.
  if(fact.kind?!(fact.kind===f.kind||f.kind==='number'||fact.kind==='number'&&f.kind==='money'):f.kind==='multiple')return false
  // Amount, to the precision shown. "$1 billion" is too coarse for $1.4 billion.
  const gap=Math.abs(Math.abs(fact.value)-Math.abs(f.value))
- if(gap>f.step+Math.abs(fact.value)*1e-9||f.scaled&&gap>Math.abs(fact.value)*.06)return false
+ // A zone or a role checks its own amount when it is a range.
+ if(!(ctx.role&&zoned(ctx.role,fact)))if(gap>f.step+Math.abs(fact.value)*1e-9||f.scaled&&gap>Math.abs(fact.value)*.06)return false
  // Direction
  const moving=f.metric?.some(m=>/Growth|cagr|changePct/.test(m))
  if(f.metric&&(moving||f.kind==='money'||f.kind==='percent')&&!(fact.origin&&!fact.derived)&&fact.value!==0&&!f.metric.includes('capex')){
@@ -751,6 +789,13 @@ function supports(fact,f,ctx){
  }
  // Balances with their own date are checked by sameTime.
  if(ctx.any&&!fact.origin&&!fact.given&&(['fiscal year','quarter','TTM'].includes(fact.period)||balance.includes(fact.metric)&&!f.stamp&&!f.past)&&!ctx.any.some(p=>inPeriod(fact,p,f.period)))return false
+ const item=fact.role||/^e?ma\d+$/.test(fact.metric)
+ if(item&&!fact.origin){
+  const lasting=['fib','mark','drawing','path','anchor'].includes(fact.role?.kind)
+  if(!lasting&&!f.stamp&&!f.past&&ctx.asked.quoteDates?.length&&!ctx.asked.quoteDates.some(d=>fact.end>=d.from&&fact.end<=d.to))return false
+  // A drawn level holds from its second anchor to the candle on screen. An average has one value per candle.
+  return lasting?!f.stamp||fact.since?!f.stamp||f.stamp.to>=fact.since&&(!fact.end||f.stamp.from<=fact.end):sameTime(fact,f):sameTime(fact,f)
+ }
  const quote=market.has(fact.metric)||!fact.metric&&f.metric?.some(id=>market.has(id))&&!fact.origin&&!fact.given
  // An undated valuation inherits the requested quote date, never the earnings date.
  if(quote&&!f.stamp&&!f.past&&!f.latest&&ctx.asked.quoteDates?.length&&!ctx.asked.quoteDates.some(d=>fact.end>=d.from&&fact.end<=d.to))return false
@@ -762,11 +807,15 @@ function supports(fact,f,ctx){
  }
  return true
 }
-const rsiGuide=[20,30,50,70,80],fibonacci=[23.6,38.2,50,61.8,78.6,100,127.2,161.8,200,261.8]
+const zoned=(role,fact)=>role.any?role.any.some(r=>zoned(r,fact)):role.kind==='zone'&&fact.role?.kind==='zone'
+const rsiGuide=[20,30,50,70,80]
 function failures(sentence,ctx,carried){
  sentence=joinDates(sentence)
  const mentions=ctx.mentions(sentence),list=figuresIn(sentence,mentions),symbols=[...new Set(mentions.map(m=>m.symbol))]
  const account=ctx.accounts.length?accountsFor(sentence,list,ctx.account):undefined
+ let masked=sentence;for(const m of mentions)masked=masked.slice(0,m.start)+' '.repeat(m.end-m.start)+masked.slice(m.end)
+ const env=ctx.env??=chartEnv(ctx.facts)
+ ctx.item=bindChart(sentence,list,{metrics:metricsIn(masked),mentions,ratios:env.ratios,last:ctx.item})
  if(!list.length)return {count:0,bad:0,symbols,account}
  const groups=[...sentence.matchAll(group)].filter(m=>!/\b(?:with|than|versus|vs\.?|unlike|to|above|below|its|their)\s+(?:its |their |the |other )?$/i.test(sentence.slice(0,m.index)))
  const ordered=/\brespectively\b/i.test(sentence)&&symbols.length===list.length
@@ -787,9 +836,18 @@ function failures(sentence,ctx,carried){
   if(ctx.accounts.length)f.time=accountTimeOf(sentence,f,list,ctx.prior())
   if(!f.year&&!f.date&&!f.stamp&&!f.past&&ctx.setting(sentence)){f.stamp=f.set=ctx.setting(sentence);f.year=Number(f.stamp.to.slice(0,4))}
   if(f.kind==='number'&&f.metric?.includes('rsi')&&rsiGuide.includes(f.n)&&/\b(?:above|below|over|under|near|of|at)\s*$/.test(f.before)&&/\b(?:above|below|over|under|usually|often|typically|considered|called)\b/i.test(sentence))return
-  if(f.kind==='percent'&&fibonacci.includes(f.n)&&/\b(?:fib\w*|retrace\w*|extension)\b/i.test(sentence))return
+  // A ratio names a level. Its price is checked, not the ratio itself.
+  if(f.ratio&&(env.ratios.has(f.n)||/\b(?:fib\w*|retrace\w*|extension)\b/i.test(sentence)))return
+  const cuts=[0,...[...sentence.matchAll(/[;,]\s|\b(?:while|but|whereas|and)\b/gi)].map(m=>m.index),sentence.length],at=cuts.findLastIndex(c=>c<=f.start)
+  f.clause=sentence.slice(cuts[at],cuts[at+1]??sentence.length)
+  if(f.metricId)f.metric=[f.metricId]
+  if(f.scaled)delete f.price
+  if(f.price&&!f.metric)f.metric=f.price==='move'?['price','high','low']:['price']
+  const roles=(f.roles||[]).filter(r=>!vague(r,env)),distance=f.gap&&fitsGap(f,ctx.facts,env,sentence)
+  if(distance!==undefined){if(!distance)bad++;return}
+  if(f.beyond&&!vague(f.beyond.role,env)&&!fitsBeyond(f,ctx.facts,env,sentence)){bad++;return}
   const needs=periodNeeds(sentence,f,i,list,ctx)
-  if((needs.length?needs:[undefined]).some(any=>!ctx.facts.some(fact=>supports(fact,f,{...ctx,any,credit,sentence,working:showing,remark:remark(sentence,f,mentions),imagined:imagined(sentence,f),daily:/\b(?:daily(?! (?:chart|interval|candle|bar))|today|(?:1|one)[- ]day|last day|session|intraday)\b/i.test(sentence)}))))bad++
+  if((needs.length?needs:[undefined]).some(any=>[...roles,...(!roles.length||f.price?[undefined]:[])].some(role=>!ctx.facts.some(fact=>supports(fact,f,{...ctx,any,role,credit,sentence,working:showing,remark:remark(sentence,f,mentions),imagined:imagined(sentence,f),daily:/\b(?:daily(?! (?:chart|interval|candle|bar))|today|(?:1|one)[- ]day|last day|session|intraday)\b/i.test(sentence)})))))bad++
  })
  return {count:list.length,bad,symbols,account}
 }

@@ -495,12 +495,7 @@ body:has(#paper:target) a[href="#paper"]{color:var(--mint);border-bottom:2px sol
 #historyPanel .line{flex-wrap:wrap;padding:6px 0}
 #historyDetail{flex:1 1 240px;font-size:12px}
 
-#fibLevels{display:flex;flex-wrap:wrap;gap:6px 15px;margin:8px 0}
-#fibLevels label,#fibStyle .line label{display:flex;align-items:center;gap:4px;font-size:12px}
-#fibLevels input[type=color]{padding:0;width:22px;height:18px;border:none;cursor:pointer}
-#fibLevels select{font-size:11px;padding:2px}
 #fourStatus{color:#8adbcf;font-size:12px}
-#fibStyle summary{font-size:13px}
 
 #outlook{font-size:13px;margin:6px 0;color:#b4c9dd}
 #outlook>summary{color:#a0c9e0}
@@ -712,3 +707,47 @@ header #fileStatus:empty{display:none}
 
 .valGrid button[aria-pressed=true]{border-color:#62dbbf;background:#113037}.valGrid button[data-status=Estimated] small:last-child{color:#f3c382}.valGrid button[data-status=Calculated] small:last-child{color:#8ec8ff}.valGrid button[data-status=Reported] small:last-child{color:#6de4ba}
 #finExtra>details{margin:12px 0}.flagReply{display:block;font-size:11px;color:#9cb3cb;background:transparent;margin-top:6px;padding:2px 0}#reviewFlags article{white-space:pre-wrap}#reviewFlags button{display:block;margin-top:8px}
+
+/* Chart legend, price labels, selection and settings */
+#desk main{position:relative}
+#studyValues{display:flex;flex-wrap:wrap;gap:2px 4px;min-height:24px;margin-bottom:4px;align-items:center}
+#studyValues button{display:inline-flex;gap:6px;padding:1px 7px;background:none;border-radius:4px;color:var(--ink);font-size:12px;font-weight:400;box-shadow:inset 2px 0 var(--ink)}
+#studyValues button:hover{background:#1a2a39}
+#studyValues b{font-weight:600;color:#e6edf7}
+#studyValues .legendNote{color:var(--muted);padding-left:4px}
+#tip{white-space:pre-line}
+.gear{padding:4px 7px;min-width:28px;line-height:1.2}
+.gear[aria-expanded=true],#snapMarks[aria-pressed=true]{color:var(--mint);background:#173431}
+#markRow{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;min-height:30px}
+#pickBar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;color:#d8e6f6}
+#pickBar[hidden]{display:none}
+#pickBar>*{font-size:12px;padding:3px 8px}#pickBar>span{padding-left:0}
+#pickBar input{width:28px;height:24px;padding:1px}
+#labelMore{position:relative;font-size:12px;color:var(--muted)}
+#labelMore ul{position:absolute;right:0;bottom:100%;margin:0 0 4px;padding:8px 12px;list-style:none;white-space:pre;background:#0f1c28;border:1px solid #2d4356;border-radius:6px;z-index:2;max-height:220px;overflow:auto}
+#chartSettings{position:absolute;z-index:4;left:1.5vw;width:min(500px,calc(100% - 3vw));max-height:min(520px,62vh);overflow:auto;background:#0f1c28;border:1px solid #2d4356;border-radius:8px;box-shadow:0 14px 36px #000a;padding:0 14px 14px;font-size:12px}
+#chartSettings[hidden],#chartSettings [hidden]{display:none}
+#chartSettings>.line{position:sticky;top:0;background:#0f1c28;padding:10px 0;flex-wrap:nowrap;border-bottom:1px solid var(--line);margin-bottom:10px;z-index:1}
+#chartSettings button,#chartSettings select,#chartSettings input{font-size:12px;padding:3px 8px}
+#chartSettings button:disabled{opacity:.45}
+#chartSettings label,#chartSettings small,#chartSettings p{font-size:12px}
+#chartSettings small{display:block}
+#settingTabs button,#settingsClose{background:none;color:var(--muted)}
+#chartSettings [aria-pressed=true]{background:#173431;color:var(--mint)}
+#chartSettings input[type=color]{width:30px;height:24px;padding:1px}
+#chartSettings input[type=checkbox]{accent-color:#63dbb5;margin:0 6px 0 0;vertical-align:-2px}
+#chartSettings input[type=number]{width:68px}
+.setRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-bottom:10px}
+.setRow label{display:inline-flex;align-items:center;gap:5px;color:#c4d4e4}
+.setRow label input[type=checkbox]{margin:0!important}
+.lineGrid :is(input:not([type=checkbox]),select,button){margin:0}
+.lineGrid{display:grid;grid-template-columns:minmax(96px,1fr) repeat(5,auto);gap:5px 8px;align-items:center;margin-bottom:10px}
+.lineGrid label{color:#dbe7f3}
+.levelGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:5px 18px;margin-bottom:10px}
+.levelGrid>div{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}
+.markList>div{display:flex;gap:4px;padding:3px 0;border-bottom:1px solid var(--line)}
+.markList>div>:first-child{flex:1;text-align:left;background:none;overflow-wrap:anywhere}
+.zoneList article{padding:8px 0;margin:0;background:none;border-radius:0;border-bottom:1px solid var(--line)}
+.zoneList article>div{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.zoneList p{margin:4px 0;color:#c4d4e4}
+@media(max-width:720px){#chartSettings{left:0;width:100%}.lineGrid{gap:5px 4px}}

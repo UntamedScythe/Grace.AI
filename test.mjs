@@ -65,7 +65,9 @@ if(fs.existsSync('cache/tickers.json')){
 const js=fs.readFileSync('grace.js','utf8')
 const drawingTest=new Function('prefs','$',`let selected='AAA',symbols=[]
 const paint=()=>{}, initialPrefs={}
-`+js+fs.readFileSync('workspace.js','utf8')+`
+let chartPick=null
+const showPick=()=>{},showSettings=()=>{},followMarks=()=>{},followAsk=()=>{},setPick=()=>{}
+`+['patterns','chart-levels'].map(n=>fs.readFileSync(n+'.js','utf8')).join('\n')+'\nlet chartPrefs=chartTools()\n'+js+fs.readFileSync('workspace.js','utf8')+`
 switchGrace()
 addMark({type:'Buy-in',a:{p:25}})
 selected='BBB';switchGrace()
@@ -89,7 +91,7 @@ assert.deepEqual(nasdaqAnnual({data:{symbol:'Y'}},'X'),{})
 const {readable}=await import('./evidence.mjs')
 assert.equal(readable('<p>no article</p>'),'')
 const panelJS=fs.readFileSync('panel.js','utf8')
-const readChart=new Function(`const $=()=>({querySelectorAll:()=>[]}); const geometry={bars:[{date:'a',c:1,h:2,l:1},{date:'b',c:2,h:3,l:2}]},series=geometry.bars,peer=null,board=[{type:'Fibonacci',a:{p:10},b:{p:20}}],visible=new Set(['ma20']),selected='ABC',savedJSON=()=>[],activeReport=null; `+panelJS.slice(panelJS.indexOf('function contextPanel'),panelJS.indexOf('function syncPanel'))+'return contextPanel()')
+const readChart=new Function(fs.readFileSync('patterns.js','utf8')+`const shownMarks=()=>board.map((m,index)=>({m,index})),linesContext=()=>({}),focusContext=()=>null,seenMarks=shownMarks,askedBars=()=>geometry.bars; const $=()=>({querySelectorAll:()=>[]}); const geometry={bars:[{date:'a',c:1,h:2,l:1},{date:'b',c:2,h:3,l:2}]},series=geometry.bars,peer=null,board=[{type:'Fibonacci',a:{p:10},b:{p:20}}],visible=new Set(['ma20']),selected='ABC',savedJSON=()=>[],activeReport=null; `+panelJS.slice(panelJS.indexOf('function contextPanel'),panelJS.indexOf('function syncPanel'))+'return contextPanel()')
 const viewData=readChart()
 assert.equal(viewData.chart.changePct,100)
 assert.equal(viewData.marks[0].levels[3][1],15)

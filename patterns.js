@@ -1,3 +1,8 @@
+// A drawn Fibonacci's levels. The chart, alerts, pattern checks and Ask Grace all use this list.
+const fibRatios={Fibonacci:[0,.236,.382,.5,.618,.786,1],Extension:[1,1.272,1.618,2,2.618]}
+function markLevels(m){
+ return (fibRatios[m.type]||[]).map(r=>({r,pct:String(+(100*r).toFixed(1)),price:m.type==='Fibonacci'?m.b.p+r*(m.a.p-m.b.p):m.a.p+r*(m.b.p-m.a.p)})).filter(l=>m.style?.levels?.[l.pct]?.show!==false)
+}
 // All indices refer to the input series. "known" is the earliest confirming bar.
 function patternEngine(){
  const fmt=n=>Number(n.toFixed(4)).toString(),pct=n=>Number((n*100).toFixed(1))+'%'
@@ -112,9 +117,8 @@ function patternEngine(){
    levels('Auto',start,end,[1.272,1.618,2,2.618],true,'auto')
   }
   drawings.forEach((m,j)=>{
-   if(!['Fibonacci','Extension'].includes(m.type)||m.a.date>b.date||m.b.date>b.date)return
-   const ext=m.type==='Extension'
-   levels('Drawing '+(j+1),m.a,m.b,ext?[1,1.272,1.618,2,2.618]:[0,.236,.382,.5,.618,.786,1],ext,'manual')
+   if(!fibRatios[m.type]||m.a.date>b.date||m.b.date>b.date)return
+   levels('Drawing '+(j+1),m.a,m.b,markLevels(m).map(l=>l.r),m.type==='Extension','manual')
   })
   return list.sort((x,y)=>Math.abs(x.distance)-Math.abs(y.distance))
  }

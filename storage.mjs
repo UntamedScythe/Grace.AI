@@ -8,7 +8,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {clean,calculate} from './portfolio.mjs'
 
-export const version='1.1.2'
+export const version='1.1.2.5'
 const iso=()=>new Date().toISOString()
 const stamp=()=>iso().replaceAll(':','-')+'-'+randomUUID().slice(0,6)
 const text=v=>typeof v==='string'
@@ -75,7 +75,7 @@ function validateKey(k,v){
    if(key==='levelStyle')return object(v)&&Object.entries(v).every(([r,o])=>/^[0-9]+(?:\.[0-9]+)?$/.test(r)&&object(o)&&/^#[a-f0-9]{6}$/i.test(o.color)&&typeof o.show==='boolean'&&[1,1.5,2,2.5,3].includes(o.width))
    return typeof v==='boolean'
   }))
-  else if(k==='grace.charts')check(object(data)&&Array.isArray(data.layouts)&&data.layouts.every(l=>object(l)&&text(l.name)&&Array.isArray(l.keys)&&l.keys.every(text)&&['fourHour','day','week','month'].includes(l.frame)&&Number.isFinite(l.span)&&l.span>0&&Array.isArray(l.peers)&&[0,1,3].includes(l.peers.length)&&l.peers.every(t=>text(t)&&ticker.test(t))))
+  else if(k==='grace.charts')check(object(data)&&(data.tools===undefined||object(data.tools))&&Array.isArray(data.layouts)&&data.layouts.every(l=>object(l)&&text(l.name)&&Array.isArray(l.keys)&&l.keys.every(text)&&['fourHour','day','week','month'].includes(l.frame)&&Number.isFinite(l.span)&&l.span>0&&Array.isArray(l.peers)&&[0,1,3].includes(l.peers.length)&&l.peers.every(t=>text(t)&&ticker.test(t))))
   else if(k==='grace.voice')check(object(data)&&(data.auto===undefined||typeof data.auto==='boolean')&&[0,1,2,5].includes(data.sid)&&[.9,1,1.1].includes(data.speed)&&['brief','full','silent'].includes(data.mode))
   else if(k==='limits')check(object(data)&&['growth','cagr','eps','margin','net','fcf'].every(name=>Number.isFinite(data[name])))
   else if(k==='grace.profile'||k.startsWith('grace.note.'))check(text(data))

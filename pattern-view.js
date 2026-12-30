@@ -29,11 +29,13 @@ function readPatterns(){
  if(patternSource===plotBars&&patternAnchor===board)return
  patternSource=plotBars;patternAnchor=board;patternChoice=null
  const closed=completedIndex(plotBars,chartFrame,isCoin(selected))
- patternData=patternMath.analyze(plotBars,closed,board)
+ // Hidden drawings keep their number and take no part.
+ const drawn=chartPrefs.show.marks?board.map(m=>m.hidden?{}:m):[]
+ patternData=patternMath.analyze(plotBars,closed,drawn)
  patternData.closed=closed
  const last=plotBars.length-1
  patternData.recent=patternData.levels.find(x=>x.source==='auto')
- if(patternPrefs.days!==0)patternData.levels=patternMath.fib(plotBars,last,patternMath.major(plotBars,last,patternData.pivots,patternPrefs.days??60),board)
+ if(patternPrefs.days!==0)patternData.levels=patternMath.fib(plotBars,last,patternMath.major(plotBars,last,patternData.pivots,patternPrefs.days??60),drawn)
  if($('outlook').open)loadOutlook()
  if($('fibOrigin'))syncFibOrigin()
  if(queuedPattern&&plotBars.length){
@@ -46,16 +48,33 @@ function readPatterns(){
  renderPatterns()
 }
 function enabledEvent(e){return patternPrefs[e.family]&&patternPrefs[e.name]!==false&&(!e.developing||patternPrefs.developing)}
-function fibAtSignal(e){
+function fibAtSignal(e,last=plotBars.length-1,pivots=patternData.pivots){
  if(!e)return []
- const i=e.developing?plotBars.length-1:e.known
- return patternMath.fib(plotBars,i,patternPrefs.days===0?patternData.pivots.filter(p=>p.i+2<i):patternMath.major(plotBars,i,patternData.pivots,patternPrefs.days??60)).slice(0,1)
+ const i=e.developing?last:e.known
+ return patternMath.fib(plotBars,i,patternPrefs.days===0?pivots.filter(p=>p.i+2<i):patternMath.major(plotBars,i,pivots,patternPrefs.days??60)).slice(0,1)
+}
+// The same checks on the candles up to i only, for a question about an earlier date.
+let pastPatterns={}
+function patternsAt(i){
+ const key=[i,chartFrame,patternPrefs.days,chartPrefs.show.marks].join()
+ if(pastPatterns.bars===plotBars&&pastPatterns.board===board&&pastPatterns.key===key)return pastPatterns.data
+ const bars=plotBars.slice(0,i+1),closed=Math.min(i,patternData.closed),drawn=chartPrefs.show.marks?board.map(m=>m.hidden||!drawnBy(m,plotBars,i,chartFrame)?{}:m):[]
+ const data={...patternMath.analyze(bars,closed,drawn),closed}
+ if(patternPrefs.days!==0)data.levels=patternMath.fib(bars,i,patternMath.major(bars,i,data.pivots,patternPrefs.days??60),drawn)
+ pastPatterns={bars:plotBars,board,key,data};return data
 }
 function patternContext(){
  if(!patternData||patternSource!==plotBars)return {}
+ const i=askedIndex(),live=i>=plotBars.length-1
+ if(!live){
+  const d=patternsAt(i),focus=patternChoice&&d.events.find(e=>e.name===patternChoice.name&&e.at===patternChoice.at)||null
+  return {ticker:selected,frame:chartFrame,asOf:plotBars[i].date,lastCompleted:plotBars[d.closed]?.date,focus,displayedSwing:null,lookbackDays:patternPrefs.days??60,comparison:null,autoAtSignal:fibAtSignal(focus,i,d.pivots),events:d.events.filter(enabledEvent).slice(-6),nearestAuto:d.levels.filter(x=>x.source==='auto').slice(0,2),nearestDrawn:d.levels.filter(x=>x.source==='manual').slice(0,2)}
+ }
  const d=patternData
  return {ticker:selected,frame:chartFrame,asOf:plotBars.at(-1)?.date,lastCompleted:plotBars[d.closed]?.date,focus:patternChoice,displayedSwing:displaySwing(),lookbackDays:patternPrefs.days??60,comparison:outlookState?.ticker===selected?outlookState:null,autoAtSignal:fibAtSignal(patternChoice),events:d.events.filter(enabledEvent).slice(-6),nearestAuto:d.levels.filter(x=>x.source==='auto').slice(0,2),nearestDrawn:d.levels.filter(x=>x.source==='manual').slice(0,2)}
 }
+// A question about a candle past the edge of the view brings that candle into it, so the chart and the question share a date.
+function showThrough(i){const next=plotBars.length-1-i;if(back>next){back=next;cursor=null;paint()}}
 const patternInk=d=>d>0?'#72e9bd':d<0?'#ff9791':'#f3c87a'
 function describePattern(e){
  const start=plotBars[e.start],pivot=plotBars[e.at],recent=plotBars.at(-1)
@@ -99,7 +118,7 @@ function renderPatterns(){
   const reason=f?' Fib at '+(e.knownDate||'latest bar')+' · '+fibDescription(f)+'. '+(!f.dir?'No directional confirmation.':!e.dir?'Check direction separately.':f.dir===e.dir?'Reaction aligns with the pattern.':'Reaction conflicts with the pattern.'):' No prior swing confirmed for a Fibonacci check.'
   const desc=element('p',describePattern(e)+reason)
   desc.style.borderLeft='3px solid '+patternInk(e.dir)
-  detail.append(desc,act('Inspect on chart',()=>selectPattern(e)),act('Ask Grace',()=>researchDraft(selected,'Assess this '+chartFrame+' setup for '+selected+' and explain the Fibonacci evidence, conflicting signals, uncertainty and invalidation. '+describePattern(e)+reason)))
+  detail.append(desc,act('Inspect on chart',()=>selectPattern(e)),act('Ask Grace',()=>{showThrough(e.developing?plotBars.length-1:e.known);researchDraft(selected,'Assess this '+chartFrame+' setup for '+selected+' and explain the Fibonacci evidence, conflicting signals, uncertainty and invalidation. '+describePattern(e)+reason)}))
   const p=plotBars[e.at]
   detail.append(act('Price alert',()=>patternAlert(e.dir<0?p.l:p.h)))
  }
@@ -126,18 +145,18 @@ function renderPatterns(){
    const r=element('div');r.className='fibRow'
    const status=element('span',x.check+' · '+pct(x.distance))
    status.style.color=x.touch||x.dir?patternInk(x.dir):'var(--muted)'
-   r.append(element('span',x.ratio+' '+x.kind),element('b',usd(x.price)),status,act('Alert',()=>patternAlert(x.price)),act('Ask',()=>researchDraft(selected,'Explain the math and relevance of this Fibonacci check for '+selected+' on '+plotBars.at(-1).date+'. What would support or contradict it? '+fibDescription(x))))
+   r.append(element('span',x.ratio+' '+x.kind),element('b',usd(x.price)),status,act('Alert',()=>patternAlert(x.price)),act('Ask',()=>{showThrough(plotBars.length-1);researchDraft(selected,'Explain the math and relevance of this Fibonacci check for '+selected+' on '+plotBars.at(-1).date+'. What would support or contradict it? '+fibDescription(x))}))
    g.append(r)
   }
   fib.append(g)
  }
 }
-function paintPatterns({bars,x,y,base,bottom,width,pane,line,label,gutter}){
+function paintPatterns({bars,x,y,top,base,bottom,width,pane,line,label}){
  patternHits=[];signalLines=[]
  if(patternPrefs.clean||!patternData||!bars.length)return
  const first=plotBars.indexOf(bars[0]),last=first+bars.length-1
  ctx.save()
- if(gutter&&patternPrefs.fib&&last===plotBars.length-1)paintAutoFib({x,y,base,width,first,line,gutter})
+ if(autoFibShown()&&last===plotBars.length-1)paintAutoFib({y,top,base,width,line})
  if(!patternPrefs.markers){ctx.restore();return}
  const used=[]
  for(const e of patternData.events.filter(enabledEvent).sort((u,v)=>Number(v===patternChoice)-Number(u===patternChoice)||Number(u.family==='Candle')-Number(v.family==='Candle'))){
@@ -239,6 +258,7 @@ function syncPatternPicker(save=true){
  $('cleanPatterns').textContent=p.clean?'Restore patterns':'Clean chart'
  $('cleanPatterns').setAttribute('aria-pressed',!!p.clean)
  for(const [i,input] of [...$('patternChecks').querySelectorAll('input')].entries())input.checked=p[['markers','RSI','Cross','Candle','developing','fib'][i]]
+ $('fibShow').checked=!!p.fib&&!p.clean
  for(const input of $('patternOptions').querySelectorAll('input'))input.checked=p[input.dataset.family]&&p[input.value]!==false
  if(!save)return
  storeJSON('patternPrefs',p);patternChoice=null;hideSignalHint();renderPatterns();paint()
@@ -352,11 +372,6 @@ function showPatternStudy(e){
  box.append(act('Ask Grace about results',()=>researchDraft(selected,'Evaluate this historical comparison for '+selected+'. Explain conflicts, sample limits and risk. '+report)))
 }
 
-const fibPalette=[
- [0,'#d6e3ef',1.5],[23.6,'#4de5fa',1.5],[38.2,'#c8a7ff',1.5],
- [50,'#fff177',2],[61.8,'#ffb52f',2.5],[78.6,'#b781ff',2],[100,'#d6e3ef',1.5],
- [127.2,'#ff86cf',2],[161.8,'#ff55ac',2],[200,'#eb91ce',1.5],[261.8,'#d67abb',1.5]
-]
 const swingPins=new Map()
 function displaySwing(){
  const key=selected+'|'+chartFrame
@@ -407,75 +422,55 @@ function initFibStyle(){
   else swingPins.set(key,{...s,locked:true})
   syncFibOrigin();save();if($('outlook').open)loadOutlook()
  }
- $('fibReset').onclick=()=>{delete p.levelStyle;delete p.pocket;delete p.opacity;initFibStyle();save()}
+ $('fibReset').onclick=()=>{delete p.pocket;$('fibPocket').checked=true;changeCharts(c=>{c.fib.auto={}});save();showAutoStyle()}
+ $('fibShow').onchange=e=>{p.fib=e.target.checked;if(p.fib)p.clean=false;syncPatternPicker()}
  $('fibPocket').checked=p.pocket!==false
  $('fibPocket').onchange=e=>{p.pocket=e.target.checked;save()}
- $('fibOpacity').value=p.opacity??85
- $('fibOpacity').onchange=e=>{p.opacity=+e.target.value;save()}
- const box=$('fibLevels')
- box.replaceChildren()
- p.levelStyle??={}
- for(const [r,col,w] of fibPalette){
-  const options=p.levelStyle[r]??={color:col,width:w,show:true}
-  const l=element('label'),toggle=element('input'),color=element('input'),width=element('select')
-  toggle.type='checkbox';toggle.checked=options.show
-  toggle.onchange=()=>{options.show=toggle.checked;save()}
-  color.type='color';color.value=options.color;color.title=r+'% color'
-  color.onchange=()=>{options.color=color.value;save()}
-  for(const n of [1,1.5,2,2.5,3])width.add(new Option(n+' px',n))
-  width.value=options.width;width.title=r+'% thickness'
-  width.onchange=()=>{options.width=+width.value;save()}
-  l.append(toggle,r+'%',color,width);box.append(l)
- }
+ showAutoStyle()
  syncFibOrigin()
 }
-function paintAutoFib({x,y,base,width,first,line,gutter}){
- const swing=displaySwing()
- if(!swing)return
- const {from,to}=swing,d=to.p-from.p
- const price=r=>r>100?from.p+d*r/100:to.p-d*r/100
- ctx.save()
- ctx.beginPath();ctx.rect(0,17,width+gutter,base-16);ctx.clip()
+// Styles saved before this version stay with the pattern settings, so an older Grace can still read them.
+const autoStyle=()=>chartPrefs.fib.auto??{...(patternPrefs.opacity!=null&&{opacity:patternPrefs.opacity}),...(patternPrefs.levelStyle&&{levels:patternPrefs.levelStyle})}
+const autoLook=()=>fibLook(autoStyle(),'auto')
+const autoFibShown=()=>!!patternPrefs.fib&&!patternPrefs.clean&&back<=0&&!!displaySwing()
+function showAutoStyle(){
+ styleControls($('fibLevels'),{kind:'auto',look:autoLook(),ratios:fibPalette.map(p=>String(p[0])),change:(v,save=true)=>{
+  const next=mergeStyle(structuredClone(autoStyle()),v)
+  changeCharts(p=>{p.fib.auto=next},save)
+  if(!save)return
+  if(!patternPrefs.fib||patternPrefs.clean){patternPrefs.fib=true;patternPrefs.clean=false;syncPatternPicker()}
+  showSettings()
+ }})
+}
+const swingPrice=({from,to},r)=>r>100?from.p+(to.p-from.p)*r/100:to.p-(to.p-from.p)*r/100
+function autoFibLevels(){
+ const swing=displaySwing(),look=autoLook()
+ return swing?fibPalette.map(([r])=>({pct:String(r),price:swingPrice(swing,r),...look.level(String(r))})).filter(l=>l.show&&l.price>0):[]
+}
+function paintAutoFib({y,top,base,width,line}){
+ const swing=displaySwing(),{from,to}=swing,look=autoLook(),notes=[],ax=markX(from),bx=markX(to)
+ const [left,right]=levelSpan(look,ax,bx,width)
+ ctx.save();ctx.beginPath();ctx.rect(0,top-1,width,base-top+2);ctx.clip()
  if(patternPrefs.pocket!==false){
-  ctx.fillStyle='#ffba3824'
-  ctx.fillRect(0,y(price(61.8)),width,y(price(65))-y(price(61.8)))
+  const a=y(swingPrice(swing,61.8)),b=y(swingPrice(swing,65))
+  ctx.fillStyle='#ffba3824';ctx.fillRect(left,a,right-left,b-a)
  }
  const recent=patternData.recent
  if(patternPrefs.second&&recent&&(from.date!==recent.from.date||to.date!==recent.to.date)){
-  ctx.setLineDash([2,5]);ctx.lineWidth=1
+  ctx.setLineDash([2,5])
   for(const r of [38.2,50,61.8]){
-   const v=recent.to.p-(recent.to.p-recent.from.p)*r/100,py=y(v)
-   line(0,py,width,py,'#b2eeff99')
-   ctx.fillStyle='#b2eeff';ctx.font='11px Segoe UI';ctx.fillText('Recent '+r+'%',6,py-2)
+   const py=y(swingPrice(recent,r))
+   line(0,py,width,py,'#b2eeff99');notes.push({text:'Recent '+r+'%',x:6,y:py,color:'#b2eeff',size:11})
   }
- }
- const tags=[]
- for(const [r] of fibPalette){
-  const style=patternPrefs.levelStyle[r],v=price(r),py=y(v)
-  if(!style.show||v<=0||py<17||py>base)continue
-  ctx.lineWidth=style.width;ctx.globalAlpha=(patternPrefs.opacity??85)/100
-  ctx.setLineDash(r>100?[9,5]:r===61.8||r===50?[]:[5,3])
-  line(0,py,width,py,style.color)
-  tags.push({r,py,col:style.color,text:r+'%  '+usd(v)})
- }
- ctx.globalAlpha=1;ctx.setLineDash([]);ctx.lineWidth=1
- for(const p of [from,to]){
-  const i=plotBars.findIndex(b=>b.date===p.date)-first
-  if(i<0)continue
-  ctx.beginPath();ctx.arc(x(i),y(p.p),4,0,Math.PI*2)
-  ctx.fillStyle='#111c28';ctx.fill();ctx.strokeStyle='#ffcf61';ctx.lineWidth=2;ctx.stroke()
- }
- ctx.lineWidth=1;ctx.font='600 12px Segoe UI';ctx.textBaseline='middle'
- const cap=Math.max(1,Math.floor((base-18)/19))
- const list=tags.sort((a,b)=>Math.abs(a.r-61.8)-Math.abs(b.r-61.8)).slice(0,cap).sort((a,b)=>a.py-b.py)
- let prev=7
- for(const [i,t] of list.entries()){
-  const cy=Math.min(base-10-(list.length-i-1)*19,Math.max(t.py,prev+19))
-  const w=Math.min(gutter-4,ctx.measureText(t.text).width+14),left=width+3
-  line(left-13,t.py,left,cy,t.col)
-  ctx.fillStyle='#06101bf5';ctx.fillRect(left,cy-9,w,18)
-  ctx.fillStyle=t.col;ctx.fillRect(left,cy-9,3,18);ctx.fillText(t.text,left+8,cy,w-10)
-  prev=cy
+  ctx.setLineDash([])
  }
  ctx.restore()
+ paintLevels(autoFibLevels(),look,[left,right],{y,top,base,line,width},notes)
+ ctx.save()
+ for(const [p,at] of [[from,ax],[to,bx]]){
+  if(at<0||at>width)continue
+  ctx.beginPath();ctx.arc(at,y(p.p),4,0,Math.PI*2)
+  ctx.fillStyle='#111c28';ctx.fill();ctx.strokeStyle='#ffcf61';ctx.lineWidth=2;ctx.stroke()
+ }
+ ctx.restore();paintNotes(notes,top,base)
 }

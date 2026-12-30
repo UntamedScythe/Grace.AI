@@ -143,11 +143,8 @@ function metricGuide(){
  if(isFib){
   const list=$('fibLevel');list.replaceChildren()
   if(/^[A-Z0-9-]+$/.test(t))for(const [i,d] of savedJSON('marks.'+t,[]).entries()){
-   if(!['Fibonacci','Extension'].includes(d.type))continue
-   for(const ratio of d.type==='Fibonacci'?[0,.236,.382,.5,.618,.786,1]:[1,1.272,1.618,2,2.618]){
-    const level=d.type==='Fibonacci'?d.b.p+ratio*(d.a.p-d.b.p):d.a.p+ratio*(d.b.p-d.a.p)
-    if(level>0)list.add(new Option('#'+(i+1)+' '+d.type+' '+fmt(100*ratio,1)+'% · '+usd(level),level.toFixed(4)))
-   }
+   // An alert can use any level, also one that is off on the chart.
+   for(const {r,price} of markLevels({...d,style:undefined}))if(price>0)list.add(new Option('#'+(i+1)+' '+d.type+' '+fmt(100*r,1)+'% · '+usd(price),price.toFixed(4)))
   }
   $('alertValue').value=list.value
   if(!list.length)$('ruleGuide').textContent='Draw a Fibonacci or extension on this ticker’s chart first.'

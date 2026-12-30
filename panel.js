@@ -9,22 +9,24 @@ function panel(tab){
  prefs.gracePanel=tab
 }
 function scope(bars){
- $('chartScope').textContent=selected+' · '+(bars.length?bars[0].date+' → '+bars.at(-1).date:'no visible data')+' · '+board.length+' drawings'
+ $('chartScope').textContent=selected+' · '+(bars.length?bars[0].date+' → '+bars.at(-1).date:'no visible data')+' · '+seenMarks().length+' drawings'
 }
 function contextPanel(){
- const bars=series.length?geometry?.bars||[]:[]
- const marks=board.slice(-20).map(({points,color,...m})=>{
+ // The prepared question or the last visible candle sets the date. Nothing later is included.
+ const focus=series.length?focusContext():null,bars=series.length?askedBars():[]
+ // Hidden drawings stay out, and so do drawings that end after this date.
+ const marks=seenMarks().slice(-20).map(({m:{points,color,style,locked,hidden,...m},index})=>{
+  m.number=index+1
   if(points)m.path=points.filter((_,i)=>i%Math.ceil(points.length/8)===0)
-  if(['Fibonacci','Extension'].includes(m.type)){
-   const ratios=m.type==='Fibonacci'?[0,.236,.382,.5,.618,.786,1]:[1,1.272,1.618,2,2.618]
-   m.levels=ratios.map(r=>[r,+(m.type==='Fibonacci'?m.b.p+r*(m.a.p-m.b.p):m.a.p+r*(m.b.p-m.a.p)).toFixed(2)])
-  }
+  const levels=markLevels({...m,style})
+  if(levels.length)m.levels=levels.map(l=>[l.r,+l.price.toFixed(2)])
   return m
  })
  const prices=bars.map(b=>b.c)
  const matched=peer?bars.filter(b=>peer.map.has(b.date)):[]
  const comparison=matched.length>1?{symbol:peer.ticker,from:matched[0].date,to:matched.at(-1).date,peerReturnPct:100*(peer.map.get(matched.at(-1).date)/peer.map.get(matched[0].date)-1),stockReturnPct:100*(matched.at(-1).c/matched[0].c-1)}:null
- const chart=bars.length?{interval:typeof chartFrame==='undefined'?'day':chartFrame,logScale:typeof chartLog!=='undefined'&&chartLog,start:bars[0].date,end:bars.at(-1).date,sessions:bars.length,high:Math.max(...bars.map(b=>b.h)),low:Math.min(...bars.map(b=>b.l)),changePct:100*(prices.at(-1)/prices[0]-1),indicators:[...visible],endBar:bars.at(-1),sampledCloses:bars.filter((_,i)=>i%Math.ceil(bars.length/18)===0).map(b=>[b.date,b.c]),comparison}:null
+ const chart=bars.length?{interval:typeof chartFrame==='undefined'?'day':chartFrame,logScale:typeof chartLog!=='undefined'&&chartLog,start:bars[0].date,end:bars.at(-1).date,sessions:bars.length,high:Math.max(...bars.map(b=>b.h)),low:Math.min(...bars.map(b=>b.l)),changePct:100*(prices.at(-1)/prices[0]-1),indicators:[...visible],...linesContext(),endBar:bars.at(-1),sampledCloses:bars.filter((_,i)=>i%Math.ceil(bars.length/18)===0).map(b=>[b.date,b.c]),comparison}:null
+ if(chart&&focus)chart.selected=focus
  return {chart,marks,patterns:typeof patternContext==='function'?patternContext():{},headlines:[...$('news').querySelectorAll('a')].slice(0,4).map(n=>n.textContent.slice(0,260)),priorAnalysis:activeReport?.answer?.slice(0,1300)}
 }
 let filingBusy=false
