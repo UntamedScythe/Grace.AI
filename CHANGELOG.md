@@ -1,5 +1,11 @@
 # Grace changelog
 
+## 1.1.2.6
+
+- Keep technical terms such as Bullish Engulfing from opening unrelated company charts.
+- Check direct price comparisons and retry unsupported claims about simulated sources. Give Grace the current UTC date and issuer name for company introductions when available.
+- Show dated headline titles and publishers on headline requests. Open Show evidence for links.
+
 ## 1.1.2.5
 
 - **Missing values.** When a moving average has too few candles, Ask Grace treats it as unavailable and rejects invented values, including $0.00.

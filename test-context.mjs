@@ -21,7 +21,7 @@ function filed(cik,name,k){
   StockholdersEquity:points([200,230,240]),Liabilities:points([90,100,104]),Assets:points([290,330,344]),InventoryNet:points([30,40,46]),CashAndCashEquivalentsAtCarryingValue:points([50,61,66])
  }}}
 }
-put('tickers',{0:{cik_str:1,ticker:'DEMO',title:'Demo Robotics Inc'},1:{cik_str:2,ticker:'OTHR',title:'Other Widgets Corp'},2:{cik_str:3,ticker:'NEWS',title:'Newsless Corp'},3:{cik_str:4,ticker:'JUNE',title:'June Close Corp'},4:{cik_str:5,ticker:'JANU',title:'January Close Corp'}})
+put('tickers',{0:{cik_str:1,ticker:'DEMO',title:'Demo Robotics Inc'},1:{cik_str:2,ticker:'OTHR',title:'Other Widgets Corp'},2:{cik_str:3,ticker:'NEWS',title:'Newsless Corp'},3:{cik_str:4,ticker:'JUNE',title:'June Close Corp'},4:{cik_str:5,ticker:'JANU',title:'January Close Corp'},5:{ticker:'BLSH',title:'Bullish',cik_str:6}})
 put('0000000001',filed(1,'Demo Robotics Inc',1));put('0000000002',filed(2,'Other Widgets Corp',3))
 const bars=Array.from({length:80},(_,i)=>({date:iso(now-(80-i)*day),o:80,h:81,l:79,c:80,v:1e6})),last=bars.at(-1).date
 for(const t of ['DEMO','OTHR']){
@@ -82,6 +82,9 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  for(const wrong of ['Resistance is 93.55, the highest price on the chart.','A break below $71.40 (MA50) would add risk.','The RSI divergence is developing (99.10 → 96.40).']){
   r=await ask(about,[[wrong]]);assert(r.calls===2&&!r.answer.includes(wrong),wrong)
  }
+ const pattern='Assess this day setup for DEMO. Bullish Engulfing.'
+ r=await ask('What is this company and can you explain this to me\n\n'+pattern,undefined,{supplied:pattern})
+ assert(!r.context.openChart&&r.sent.includes('Demo Robotics Inc')&&r.all.includes(new Date().toISOString().slice(0,10)),r.answer)
  const draft='Assess this day setup for DEMO. RSI was 58.4 on the last bar.'
  r=await ask(draft,[['The supplied data shows an RSI of 58.4.']],{rows:rows('OTHR'),supplied:draft});assert(r.calls===1&&/^The DEMO chart is not open/.test(r.answer)&&!/OTHR/.test(r.all)&&r.context.openChart.ticker==='DEMO',r.answer)
  r=await ask('How risky is OTHR?',undefined,{rows:rows('OTHR'),subjects:['DEMO']});assert(/OTHR private thesis/.test(r.sent)&&!/DEMO/.test(r.sent.replace(/"portfolio".*/,'')))
@@ -110,6 +113,19 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  const drawn=rows(),older=bars[10].date;Object.assign(drawn.chart,{indicators:['SMA 34','EMA 50','Bollinger 20'],lines:[{name:'SMA 34',price:76.55,closeVsLinePct:4.5},{name:'EMA 50',price:78.9,closeVsLinePct:1.4},{name:'SMA 150',price:73.4,closeVsLinePct:9},{name:'BB 20 upper',price:84.2,closeVsLinePct:-5},{name:'SMA 200',price:null,missing:'needs 200 candles, 80 loaded'}],zones:[{side:'support',low:76.55,high:77.4,closeVsZonePct:3.9,levels:['SMA 34 76.55','Swing support 77.4']}],
   selected:{kind:'drawing',by:'user annotation',number:1,type:'Fibonacci',interval:'day',date:last,close:80,candle:'completed',from:{date:older,price:63.2},to:{date:bars[50].date,price:81.8},levels:[{level:'61.8%',price:70.31},{level:'38.2%',price:74.69}],nearest:{level:'38.2%',price:74.69,closeVsLevelPct:7.1}}})
  const mine='Explain my selected Fibonacci drawing on the DEMO daily chart. What would weaken that reading?'
+ for(const depth of depths){
+  const right='The 38.2% retracement at $74.69 is below the close ($80.00).'
+  for(const wrong of ['The 38.2% retracement at $74.69 is above the close ($80.00).','The 38.2% Fib retracement at $74.69 is above price ($80.00).','The SEC filings and headlines are from hypothetical scenarios.']){
+   const reply=await ask(mine,[[wrong],[right]],{rows:drawn,depth})
+   assert(reply.calls===2&&reply.answer.includes(right)&&!reply.answer.includes(wrong),reply.answer)
+  }
+ }
+ // Same comparison as the IONQ report. Both prices are legitimate.
+ const sampleChart=structuredClone(drawn)
+ Object.assign(sampleChart.chart.selected,{close:42.54,levels:[{level:'23.6%',price:51.3}],nearest:{level:'23.6%',price:51.3,closeVsLevelPct:-17.1}})
+ const corrected='The 23.6% Fib retracement at $51.30 is above price ($42.54).'
+ const reversed=await ask(mine,[[corrected.replace('above','below')],[corrected]],{rows:sampleChart})
+ assert(reversed.calls===2&&reversed.answer.includes(corrected),reversed.answer)
  // Missing series data cannot establish a zero or arbitrary moving average.
  for(const depth of depths)for(const price of [null,undefined,12.5,0]){
   const sample=structuredClone(drawn),line=sample.chart.lines.find(l=>l.name==='SMA 200')
@@ -235,6 +251,8 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  r=await ask(why,[['A supply contract caused the volume spike.'],['Volume was 2.6× its 20-session average. The cause is not verified.','A headline reports a supply contract, which is a possible catalyst.']])
  assert(/no saved news|not? saved headlines/i.test(r.answer)&&/filings/i.test(r.answer),r.answer)
  put('news-DEMO',{updated:stamp,checked:stamp,value:[{title:'DEMO wins a supply contract',publisher:'Example Wire',date:last,published:stamp,related:['DEMO'],url:'https://example.com/contract'}]})
+ r=await ask('What headlines are out about this company right now whether it be public or hidden away in their financial gains?',[['DEMO is a robotics company.']])
+ assert(r.answer.includes('DEMO wins a supply contract')&&r.answer.includes(last)&&r.answer.includes('Example Wire')&&r.context.evidence.some(e=>e.url==='https://example.com/contract'),r.answer)
  for(const claim of ['A supply contract caused the volume spike.','The volume surge was driven by the supply contract.','The headline explains the surge in volume.']){
   r=await ask(why,[[claim],['Volume was 2.6× its 20-session average. The cause is not verified.','A headline reports a supply contract, which is a possible catalyst.']])
   assert(r.calls===2&&/not verified/.test(r.answer)&&/possible catalyst/.test(r.answer)&&!r.answer.includes(claim),r.answer)

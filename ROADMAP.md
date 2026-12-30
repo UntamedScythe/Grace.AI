@@ -2,9 +2,13 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
-## Current plan after v1.1.2
+## Current plan after v1.1.2.5
 
-### v1.1.2.5 · Chart labels and drawing tools — next patch
+### v1.1.2.6 · Ask Grace accuracy (local)
+
+Check technical terms, price comparisons, dated evidence and headline answers before the financials redesign.
+
+### v1.1.2.5 · Chart labels and drawing tools (released)
 
 Follow the [implementation brief](claude-v1.1.2.5.md). Use Webull as a reference for a compact chart and preserve the v1.1.2 chat safeguards.
 

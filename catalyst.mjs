@@ -95,6 +95,10 @@ const indicator=/\b(?:rsi|macd|divergences?|fib(?:onacci)?|overbought|oversold)\
 export function refusals(needs,{live=false,sources=[]}={}){
  const cited=sources.some(claimsCause),seen=new Set()
  const refuse=sentence=>{
+  if(/\b(?:filings?|headlines?|market data|price action|financial data|chart data|supplied data|data provided)\b[^.!?]{0,80}\b(?:hypothetical|simulated|fictional|fabricated|from (?:a |the )?future)\b/i.test(sentence)&&!needs?.paper){
+   seen.add('provenance')
+   return true
+  }
   const why=claimsCause(sentence)&&!(cited&&/\b(?:headlines?|articles?|filings?|reports?|excerpts?|according to)\b/i.test(sentence))?'cause'
    :!live&&searched.test(sentence)&&!/\b(?:not|n['’]t|never)\b/i.test(sentence)?'search'
    :needs?.catalyst&&!needs.technical&&(certain.test(sentence)&&!(scenario.test(sentence)&&likely.test(sentence))||indicator.test(sentence))?'forecast':null
@@ -114,7 +118,16 @@ export function coverage({news,filings,online,failed,symbol}){
  if(filings.recent.length)parts.push('Recent filings listed but not read: '+filings.recent.map(f=>f.form+' '+f.date).join(', ')+'.')
  else if(failed.filings)parts.push('Recent filings could not be checked.')
  if(!online)parts.push('Nothing was looked up online.')
- return '_Sources_ '+parts.join(' ')
+ return '**Sources** '+parts.join(' ')
+}
+
+// Titles are quoted provider data. Keep them outside model prose and keep
+// complete source links in Show evidence.
+export function headlineList(news,depth){
+ const clean=t=>String(t||'').replace(/[\r\n*]+/g,' ').trim()
+ const ordered=[...news].sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+ const seen=new Set(),titles=ordered.filter(n=>{const key=n.ticker+' '+n.title;if(seen.has(key))return false;seen.add(key);return true})
+ return '**Headlines** · titles only\n'+titles.slice(0,depth==='quick'?2:depth==='deep'?6:3).map(n=>'• '+n.ticker+' · '+clean(n.date)+' · '+(clean(n.publisher)||'Publisher unavailable')+' — '+clean(n.title)).join('\n')
 }
 // The verified part of an answer when a draft fails.
 export function catalystLines({needs,reading,sources,event}){

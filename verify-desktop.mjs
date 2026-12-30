@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.2":"1.1.2.5")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.2.5":"1.1.2.6")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -60,7 +60,7 @@ try{
  }
  if(process.argv.includes('--migrated'))assert.equal(await evaluate("JSON.parse(prefs['grace.note.AAPL'])"),'Browser sample')
  if(!previous&&process.argv.includes('--migrated'))await evaluate("prefs.graceEngine='4b';prefs.graceDepth='deep';changeCharts(p=>{p.lines.ma50={n:34}});storeJSON('marks.MP',[{type:'Fibonacci',a:{date:'2026-01-05',p:10},b:{date:'2026-02-05',p:20},color:'#f6c56a',locked:true,style:{opacity:40}}])")
- // Rollback keeps every setting and drawing. 1.1.2 ignores the ones it does not know.
+ // Rollback keeps every setting and drawing.
  if(previous){assert.equal(await evaluate('prefs.graceEngine'),'4b');assert.equal(await evaluate('prefs.graceDepth'),'deep');assert.equal(await evaluate("JSON.parse(prefs['grace.charts']).tools.lines.ma50.n"),34);assert.equal(await evaluate("JSON.parse(prefs['grace.marks.MP'])[0].style.opacity"),40)}
  if(previous)assert.equal(await evaluate("JSON.parse(prefs['grace.note.MP'])"),'Desktop sample')
  if(!previous){

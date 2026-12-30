@@ -66,6 +66,8 @@ const exactName=(index,name)=>index.get('full '+name)||index.get('name '+name)||
 const issuers=list=>list.filter((x,i)=>list.findIndex(y=>y.cik===x.cik)===i)
 // Every company named in a passage, with positions. `strict` accepts only complete names, for checking replies.
 export function findCompanies(text,{directory,selected,known=[],strict=false}={}){
+ // Bullish is also an issuer. Mask technical adjectives without shifting mention offsets.
+ text=text.replace(/\b(?:bullish|bearish)(?=[\s-]+(?:(?:hidden|regular|rsi|macd|short-term|long-term)[\s-]+)*(?:engulfing|divergences?|reversal|continuation|candles?|candlesticks?|patterns?|signals?|setups?|bias|momentum|trend|breakout|cross(?:over)?|confirmation|harami|hammer|outlook|sentiment)\b)/gi,w=>' '.repeat(w.length))
  const tickers=new Map(Object.values(directory||{}).map(i=>[i.ticker,i])),index=indexOf(directory)
  const isTicker=t=>tickers.has(t)||t===selected||known.includes(t)
  const out=[],unmatched=[],taken=(a,b)=>out.some(x=>a<x.end&&b>x.start)

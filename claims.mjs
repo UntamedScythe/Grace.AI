@@ -812,6 +812,14 @@ const rsiGuide=[20,30,50,70,80]
 function failures(sentence,ctx,carried){
  sentence=joinDates(sentence)
  const mentions=ctx.mentions(sentence),list=figuresIn(sentence,mentions),symbols=[...new Set(mentions.map(m=>m.symbol))]
+ // Check the ordering as well as the individual figures. Never compare
+ // two different units, or infer an ordering from a conditional trigger.
+ for(let i=1;i<list.length;i++){
+  const a=list[i-1],b=list[i]
+  if(a.kind!=='money'||b.kind!=='money')continue
+  const link=sentence.slice(a.end,b.start).match(/^[\s,)]*(?:(?:is|was|sits|lies|stands|trades|closed|remains)\s+)?(?:\d+(?:\.\d+)?%\s+)?(above|below|higher than|lower than|beneath|over|under)\b\s*(?:(?:the|its|a|current|closing|share|stock|last|market|latest|price|close|level|support|resistance|of|at|sma|ema|\d+)\b\s*){0,7}[:(]?\s*$/i)
+  if(link&&(/^(above|higher|over)/i.test(link[1])?a.value<=b.value:a.value>=b.value))return {count:list.length,bad:1,symbols}
+ }
  const account=ctx.accounts.length?accountsFor(sentence,list,ctx.account):undefined
  let masked=sentence;for(const m of mentions)masked=masked.slice(0,m.start)+' '.repeat(m.end-m.start)+masked.slice(m.end)
  const env=ctx.env??=chartEnv(ctx.facts)

@@ -6,16 +6,15 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {appRoot,locations,stableRoot,verifyDatabase} from './profile.mjs'
 
-// Only this pair has been verified. The schema is the same. 1.1.2.5 adds chart settings inside a preference that 1.1.2 keeps and backs up.
-const old='1.1.2',current='1.1.2.5'
+// Require matching storage code for this rollback pair.
+const old='1.1.2.5',current='1.1.2.6'
 const previous=path.resolve(process.argv[2])
 const test=process.argv[3]==='--test'
 if(test)assert(process.env.GRACE_PROFILE_ROOT&&process.env.GRACE_DESKTOP_TEST==='1')
 else assert(!process.env.GRACE_PROFILE_ROOT,'Use the standard Grace profile for desktop rollback.')
 const read=dir=>fs.readFileSync(path.join(dir,'storage.mjs'),'utf8').replaceAll('\r\n','\n')
 assert(path.basename(previous)===old&&read(previous).includes("const version='"+old+"'"))
-const shared=text=>text.replace('&&(data.tools===undefined||object(data.tools))','')
-assert(read(previous).replace("const version='"+old+"'","const version='"+current+"'")===shared(read(appRoot)),'Storage formats differ. Rollback blocked.')
+assert(read(previous).replace("const version='"+old+"'","const version='"+current+"'")===read(appRoot),'Storage formats differ. Rollback blocked.')
 const root=stableRoot(),file=path.join(locations(root).data,'Grace.sqlite')
 const state=path.join(root,'Updates','state.json')
 const guard=net.createServer(socket=>socket.destroy())

@@ -7,6 +7,17 @@ const directory=Object.fromEntries([
 ].map(([cik_str,ticker,title],i)=>[i,{cik_str,ticker,title}]))
 const ask=(question,extra={})=>resolveCompanies(question,{directory,selected:'DEMO',...extra})
 const targets=(question,list,extra)=>assert.deepEqual(ask(question,extra).targets,list,question)
+{
+ const dir={...directory,ion:{ticker:'IONQ',title:'IonQ, Inc.',cik_str:91},bull:{ticker:'BLSH',title:'Bullish',cik_str:92}}
+ const opts={directory:dir,selected:'IONQ'}
+ for(const pattern of ['Bullish Engulfing','Bullish RSI divergence','Hidden Bullish Divergence','Bullish reversal']){
+  const supplied='Assess this day setup for IONQ. '+pattern+' · Confirmed 2026-12-15.'
+  targets('What is this company? '+supplied,['IONQ'],{...opts,supplied})
+  targets(supplied,['IONQ'],opts)
+ }
+ targets('Compare IONQ and BLSH',['IONQ','BLSH'],opts)
+ targets('What is the P/E of Bullish?',['BLSH'],opts)
+}
 
 // Tickers, cashtags, names and lower-case lookups.
 for(const q of ['What is the P/E of OTHR?','othr pe','$OTHR P/E','$othr valuation','What is the P/E of Other Widgets?','other widgets eps','Is Other Widgets cheap?',"OTHR's margin",'WHAT IS THE P/E OF OTHR?'])targets(q,['OTHR'])
