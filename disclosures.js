@@ -1,10 +1,10 @@
 // The last text the dashboard drafted, so chat can tell it from the user's own words.
-let draftedText=''
+let draftedText='',draftedTicker=''
 function researchDraft(ticker,text){
  const q=$('q')
  if(q.value.trim()&&!confirm('Replace your unsent chat draft?'))return
  if(/^[A-Z][A-Z0-9-]{0,12}$/.test(ticker||'')&&ticker!==selected)choose(ticker)
- location.hash='desk';panel('Chat');q.value=text.slice(0,q.maxLength);draftedText=q.value.trim();q.focus()
+ location.hash='desk';panel('Chat');q.value=text.slice(0,q.maxLength);draftedText=q.value.trim();draftedTicker=ticker||'';showAlignment();q.focus()
 }
 function filingLink(label,url){
  const a=element('a',label+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a

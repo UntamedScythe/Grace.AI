@@ -24,7 +24,8 @@ export async function readGeneration(response,emit){
  return done
 }
 
-export function contextFor(question,rows,history){
+// `select` narrows the screen to the evidence a question needs. Definitions, reviews and other callers do without it.
+export function contextFor(question,rows,history,select=r=>r){
  const q=question.trim()
  if(!rows||rows.review)return {rows:rows?.company?{...rows,company:companyContext(rows.company)}:rows,history:history.slice(-6)}
  // Only standalone definitions omit the screen and prior conversation.
@@ -53,7 +54,7 @@ export function contextFor(question,rows,history){
   delete data.simulation
  }
  if(!multi&&selectedOnly&&!/\b(my|mine|me|i|we|our|trade|buy|sell|hold|risk|weight|diversification|returns?)\b/i.test(q))delete data.portfolio
- return {rows:data,history:history.slice(selectedOnly&&!multi?-2:-6)}
+ return {rows:select(data),history:history.slice(selectedOnly&&!multi?-2:-6)}
 }
 
 export const sampleQuestion='A fictional company had revenue of 100 million last year and 120 million this year. What was the percentage increase? Answer in one sentence.'
@@ -66,9 +67,22 @@ export const briefFormat={
 export function replyStyle(question){
  const detailed=/\b(deep dive|in[- ]depth|detailed|in detail|step[- ]by[- ]step|full (analysis|report|breakdown)|more detail[s]?|comprehensive|expand on)\b/i.test(question)
  return detailed?{instructions:'Give the requested detail in short sections with bold labels. Start with a direct conclusion.'}:
- {format:briefFormat,instructions:'Return JSON only. Put the direct conclusion and key uncertainty in "answer" (one or two short sentences). In "points" give zero to three short supporting facts or risks as strings, most important first. Use **bold** for key figures. Aim for under 100 words total. Do not repeat the conclusion.'}
+ {format:briefFormat,instructions:'Return JSON only. Put the direct conclusion and key uncertainty in "answer" (one or two short sentences). In "points" give zero to three short supporting facts or risks as strings, most important first. Use **bold** for key figures. Aim for under 100 words total. Each point must add new evidence, a conflict, a limitation or what would invalidate the view. State each figure once. Do not repeat the conclusion or end with an offer.'}
 }
 
+// Answer length. An explicit request for detail in the question wins over the saved choice.
+export const depths=['quick','analyst','deep']
+export const deepParts={conclusion:'Conclusion',evidence:'Evidence',counter:'Counterevidence',risks:'Risks',limits:'Limitations'}
+const deepFormat={type:'object',additionalProperties:false,required:Object.keys(deepParts),properties:Object.fromEntries(Object.keys(deepParts).map(k=>[k,{type:'string'}]))}
+export function depthStyle(question,depth){
+ const usual=replyStyle(question)
+ if(!usual.format)return {...usual,depth:'deep',tokens:1400,read:r=>finalReply(r)}
+ if(depth==='quick')return {depth,tokens:320,sentences:4,format:{type:'object',additionalProperties:false,required:['answer'],properties:{answer:{type:'string'}}},read:r=>writtenReply(r),
+  instructions:'Return JSON only. In "answer" write two to four short sentences with the conclusion, the best evidence and the key uncertainty. Use under 70 words in total. State each figure once. No lists or closing offers.'}
+ if(depth==='deep')return {depth,tokens:1400,format:deepFormat,read:r=>writtenReply(r,deepParts),
+  instructions:'Return JSON only. Fill each field with two to four plain sentences. "conclusion" answers the question directly. "evidence" gives supplied facts with their dates. "counter" gives the strongest evidence against the conclusion. "risks" says what could go wrong and what would invalidate the view. "limits" says what is missing or unverified. Do not repeat a point in two fields.'}
+ return {...usual,depth:'analyst',tokens:384,read:r=>finalReply(r,true)}
+}
 export function finalReply(result,structured){
  const retry=()=>{throw Error('Grace did not finish a clear answer. Try a narrower question or a different model.')}
  if(result.done_reason==='length')retry()
@@ -100,7 +114,7 @@ export function writtenReply(result,parts){
   const data=JSON.parse(text)
   if(parts){
    const filled=Object.keys(parts).filter(k=>typeof data[k]==='string'&&data[k].trim())
-   if(filled.includes('conclusion')&&filled.length>=5)answer=filled.map(k=>'**'+parts[k]+'**\n'+data[k].trim()).join('\n\n')
+   if(filled.includes('conclusion')&&filled.length>=Math.min(5,Object.keys(parts).length-1))answer=filled.map(k=>'**'+parts[k]+'**\n'+data[k].trim()).join('\n\n')
   }else answer=data.answer
  }catch{ /* An unreadable reply is unfinished. */ }
  return finalReply({message:{content:typeof answer==='string'?answer:''}})

@@ -195,8 +195,8 @@ export function findCompanies(text,{directory,selected,known=[],strict=false}={}
  }
  return {found:out.sort((a,b)=>a.start-b.start),unmatched:[...new Set(unmatched)],options}
 }
-const topicOf=m=>m.content.match(/^\[([^\]]{1,16})\] /)?.[1]
-const bare=m=>m.content.replace(/^\[[^\]]{1,16}\] /,'')
+export const topicOf=m=>m.content.match(/^\[([^\]]{1,16})\] /)?.[1]
+export const bare=m=>m.content.replace(/^\[[^\]]{1,16}\] /,'')
 // Blank pasted JSON, but keep every word around it.
 function skipData(text){
  for(let i=0;i<text.length;i++){
@@ -265,6 +265,8 @@ export function scopeRows(rows,targets,question){
  out.selected=mine?rows.selected:targets[0]
  return out
 }
+// Another company's turns stay out of a question about the open one. Untagged and imported turns have no company to compare.
+export const ownHistory=(history,symbol)=>history.filter(m=>{const topic=topicOf(m);return !topic||!/^[A-Z][A-Z0-9-]*$/.test(topic)||topic===symbol})
 // Prior replies are never evidence. Keep their topic without the numbers.
 export function scopeHistory(history,targets){
  return history.filter(m=>!targets.length||targets.includes(topicOf(m))||targets.some(t=>new RegExp('(?<![\\w-])'+t+'(?![\\w-])').test(bare(m))))

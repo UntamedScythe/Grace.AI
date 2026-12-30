@@ -36,7 +36,7 @@ function updateFilingButton(){
 }
 function syncPanel(){
  activeReport=null;updateFilingButton();$('deep').disabled=isCoin(selected);scope([]);$('reportsBody').replaceChildren();$('reportTitle').textContent=selected+' research'
- $('fileStatus').textContent='';showChecks();showOutcomes()
+ $('fileStatus').textContent='';showChecks();showOutcomes();showAlignment()
 }
 function showChecks(){
  const row=rows.find(r=>r.ticker===selected),node=$('checks')

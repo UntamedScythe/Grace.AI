@@ -89,14 +89,14 @@ function reviewSummary(r){
  const move=m?'The largest available price move was '+m.t+', '+(m.price.change>=0?'up ':'down ')+Math.abs(m.price.change).toFixed(2)+' percent through '+m.price.to+'.':'I don’t have comparable prices for this period.'
  return opening+' '+move+(leads.length?' Check '+leads[0].t+' for '+leads[0].flags[0].replace('\u0020\u00b7\u0020', ' related to ')+'. A headline match needs verification.':' Coverage may be incomplete.')
 }
-function reviewForQuestion(q){
- if(!/\b(what (?:(?:did I|have I) miss(?:ed)?|I missed)|catch[ -]?up|catch me up|thesis|invalidate[ds]? my|weekly recap|monthly recap)\b/i.test(q))return null
+function reviewForQuestion(q,subject=selected){
+ if(!/\b(what (?:(?:did I|have I) miss(?:ed)?|I missed)|catch[ -]?up|catch me up|(?<!\b(?:chart|technical|setup|price) )thesis|invalidate[ds]? my|weekly recap|monthly recap)\b/i.test(q))return null
  const days=/30 days|month/i.test(q)?30:/today|1 day\b/i.test(q)?1:7
  const explicit=q.match(/\[Review (all|held|notes|[A-Z][A-Z0-9-]{0,12}) (1|7|30)\]/)
  const names=reviewSymbols().sort((a,b)=>b.length-a.length)
  const tokens=q.match(/[A-Za-z][A-Za-z0-9-]*/g)||[]
  const named=names.find(t=>tokens.includes(t))||names.find(t=>t.length>=2&&!['ALL','FOR','ARE','THE','NOW','ANY','MY','UP','ON','IS','TO','AT','IN','IT','ME','BY','OF','AS','OR','BE','DO','GO','SO','CAN','HIS','HAS','HOW','DID','WAS','WHAT'].includes(t)&&tokens.some(v=>v.toUpperCase()===t))
- const scope=explicit?.[1]||named||(/holdings|portfolio/i.test(q)?'held':/thesis|invalidate|this (stock|company)/i.test(q)?selected:'all')
+ const scope=explicit?.[1]||named||(/holdings|portfolio/i.test(q)?'held':/thesis|invalidate|this (stock|company)/i.test(q)?subject:'all')
  const r=collectReview(scope||'all',explicit?+explicit[2]:days)
  return {from:r.from,through:r.through,lastScan:r.scan,scope:r.scope,total:r.entries.length,selection:'Up to 8 symbols prioritized by matches, holdings and absolute move. Up to 3 observations per symbol, or 12 for a single symbol.',coverage:'Limited saved observations. Price changes use Yahoo daily bars and may include a partial session. Phrase matches require verification.',entries:r.entries.slice(0,8).map(x=>({...x,thesis:x.thesis.slice(0,r.entries.length===1?2400:400),events:x.events.slice(0,r.entries.length===1?12:3).map(({date,title,source,flags,kind})=>({date,title,source,flags,kind}))}))}
 }

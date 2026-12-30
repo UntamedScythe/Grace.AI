@@ -8,7 +8,7 @@ const figure=new RegExp(String.raw`(?<![\w.])([-−–]?)((?:(?:${code})\s*)?\p{
 const months='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
 // Dates, form names, durations, citations and index names contain digits but make no financial claim.
 const harmless=[/\b\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?\b/g,/\b(?:10|20|8|6)-[KQF](?:\/A)?\b/g,/\bForm \d\b/g,/\b\d{1,2}\/\d{1,2}\/\d{4}\b/g,new RegExp('\\b\\d{1,2}(?:st|nd|rd|th)? (?:'+months+')\\b','gi'),/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?\b/g,
- /\b\d+(?:[- ](?:to|–)[- ]\d+)?[- ](?:day|week|month|year|quarter|session|minute|hour)s?\b/gi,/\[\d+(?:, ?\d+)*\]/g,/\bS&P 500\b|\bNasdaq[- ]100\b|\bRussell \d+\b|\bDow 30\b/gi,/\b\d+[- ]for[- ]\d+\b/gi,/\b10b5-1\b|\b24\/7\b|\bQ[1-4]\b|\b[1-4]Q\d\d\b/gi,/^\s*\d+[.)]\s/g]
+ /\b\d+(?:[- ](?:to|–)[- ]\d+)?[- ](?:day|week|month|year|quarter|session|minute|hour)s?\b/gi,/\[\d+(?:, ?\d+)*\]/g,/\bS&P 500\b|\bNasdaq[- ]100\b|\bRussell \d+\b|\bDow 30\b/gi,/\b\d+[- ]for[- ]\d+\b/gi,/\b[SE]?MA ?(?:20|50|200)\b|\bRSI ?\(14\)/gi,/\b10b5-1\b|\b24\/7\b|\bQ[1-4]\b|\b[1-4]Q\d\d\b/gi,/^\s*\d+[.)]\s/g]
 const ofMargin=['grossMargin','operatingMargin','netMargin','fcfMargin']
 // Longer names come first, so "price / sales" is never read as sales.
 const names=[
@@ -17,6 +17,9 @@ const names=[
  [/\b(?:trailing |current )?p\/?e\b|\bprice[ -]*(?:\/|to)[ -]*earnings\b|\bearnings multiple\b/gi,['pe']],[/\bpeg\b/gi,['peg']],[/\bev\/\w+/gi,['evMultiple']],[/\benterprise value\b|\bev\b/gi,['ev']],
  [/\bmarket (?:cap(?:itali[sz]ation)?|value)\b/gi,['cap']],
  [/\b(?:fcf|free cash flow|earnings|dividend|cash flow) yields?\b/gi,['yield']],
+ [/\bcurrent assets\b/gi,['current']],[/\bcurrent liabilities\b/gi,['due']],[/\binventor(?:y|ies)\b/gi,['inventory']],[/\b(?:accounts |trade )?receivables?\b/gi,['receivables']],[/\b(?:accounts |trade )?payables?\b/gi,['payables']],[/\b(?:cost of (?:sales|revenues?|goods sold)|cogs)\b/gi,['cost']],
+ [/\b(?:share |stock )?(?:buybacks?|repurchases?)\b/gi,['buybacks']],[/\bdividends?(?: paid| payments?)?\b/gi,['dividends']],[/\b(?:stock|share)[- ](?:based )?compensation\b/gi,['comp']],[/\bR&D\b|\bresearch (?:and|&) development\b/gi,['research']],[/\binterest expense\b/gi,['interest']],[/\bincome tax(?:es)?(?: expense)?\b/gi,['tax']],
+ [/\binvesting cash flows?\b|\bcash (?:used in|from) investing\b/gi,['invest']],[/\bfinancing cash flows?\b|\bcash (?:used in|from) financing\b/gi,['finance']],
  [/\bgross margins?\b/gi,['grossMargin']],[/\boperating margins?\b/gi,['operatingMargin']],[/\b(?:net|profit)(?: profit| income)? margins?\b/gi,['netMargin']],[/\b(?:free cash flow|fcf) margins?\b/gi,['fcfMargin']],[/\bmargins?\b/gi,ofMargin],
  [/\b(?:revenue|sales)[- ](?:growth|cagr)\b/gi,['revenueGrowth','cagr']],[/\b(?:diluted |basic )?(?:eps|earnings(?: per share)?)[- ]growth\b/gi,['epsGrowth']],[/\b(?:net income|profit)[- ]growth\b/gi,['netGrowth']],[/\b(?:free cash flow|fcf)[- ]growth\b/gi,['fcfGrowth']],[/\b(?:operating (?:income|profit))[- ]growth\b/gi,['operatingGrowth']],[/\bcagr\b|\bcompound annual\b/gi,['cagr']],
  [/\bbasic (?:eps|earnings per share)\b/gi,['basicEPS']],[/\b(?:diluted )?(?:eps|earnings per share)\b/gi,['eps']],
@@ -26,7 +29,9 @@ const names=[
  [/\brevenues?\b|\bsales\b/gi,['revenue']],[/\bprofits?\b/gi,['net','operating','gross']],[/\bearnings\b/gi,['net','eps']],[/\bgrowth\b/gi,['revenueGrowth']],
  [/\bdebt\b/gi,['debt']],[/\b(?:shareholders?[’']? |stockholders?[’']? |book )?equity\b|\bbook value\b/gi,['equity']],[/\btotal assets\b/gi,['assets']],[/\bliabilities\b/gi,['liabilities']],[/\bshares outstanding\b/gi,['shares']],
  [/\b\d+[- ]day (?:simple |exponential )?(?:moving )?(?:average|sma|ma|ema)\b/gi,m=>['ma'+parseInt(m)]],
- [/\brsi\b/gi,['rsi']],[/\bmacd\b/gi,['macd']],[/\b(?:relative )?volume\b|\brvol\b/gi,['rvol','volume']],[/\bhighs?(?: price)?\b/gi,['high']],[/\blows?(?: price)?\b/gi,['low']],
+ [/\b[se]?ma ?(?:20|50|200)\b/gi,m=>['ma'+m.match(/\d+/)[0]]],
+ // An RSI divergence compares two pivots. The numbers after it can be prices.
+ [/\brsi\b(?! divergence)/gi,['rsi']],[/\bmacd\b(?! divergence)/gi,['macd']],[/\b(?:relative )?volume\b|\brvol\b/gi,['rvol','volume']],[/\bhighs?(?: price)?\b|\bhighest price\b/gi,['high']],[/\blows?(?: price)?\b|\blowest price\b/gi,['low']],
  [/\b(?:entry|average cost|cost basis|buy-in)(?: price)?\b/gi,['entry']],[/\b(?:limits?|thresholds?)\b/gi,['limit']],[/\bprices?\b|\btrad(?:es?|ing) (?:at|near|around)\b|\bclos(?:ed|es|ing) (?:at|near|around)\b/gi,['price']]
 ]
 const multiples=['pe','forwardPE','ps','pb','pfcf','peg','evMultiple','rvol'],percents=[...ofMargin,'revenueGrowth','epsGrowth','netGrowth','operatingGrowth','fcfGrowth','cagr','changePct','limit','yield']
@@ -41,7 +46,7 @@ function fit(ids,kind){
  return out.length?[...new Set(out)]:null
 }
 const blank=(s,re)=>s.replace(re,m=>' '.repeat(m.length))
-function metricsIn(text){
+export function metricsIn(text){
  const out=[]
  for(const [re,ids] of names)for(const m of text.matchAll(re)){
   const start=m.index,end=start+m[0].length
@@ -82,7 +87,7 @@ function figuresIn(raw,mentions=[],all=false){
   f.value=(f.minus?-1:1)*f.n*f.factor;f.step=.5*10**-f.decimals*f.factor
   const before=metrics.filter(m=>m.end<=f.start).at(-1),gap=before&&text.slice(before.end,f.start)
   const lead=f.end+text.slice(f.end).match(filler)[0].length,after=metrics.find(m=>m.start===lead||m.start===f.end+1)
-  const touching=f.end+text.slice(f.end).match(beside)[0].length,own=metrics.find(m=>m.start===touching)
+  const touching=f.end+text.slice(f.end).match(beside)[0].length,own=metrics.find(m=>m.start===touching||text.slice(f.end,m.start)===' (')
   f.linked=!!before&&gap.length<60&&link.test(gap)||!!f.pair?.linked
   if(f.kind==='percent'&&/^\s*of (?:its |total |annual )?(?:revenues?|sales)\b/i.test(text.slice(f.end)))f.metric=ofMargin
   else if(own&&fit(own.ids,f.kind))f.metric=fit(own.ids,f.kind)
@@ -103,12 +108,13 @@ export function maskFigures(text){
 }
 
 // ---- Facts
-const labels={revenue:'Revenue',gross:'Gross profit',operating:'Operating income',net:'Net income',eps:'Diluted EPS',basicEPS:'Basic EPS',ocf:'Operating cash flow',capex:'Capital spending',fcf:'Free cash flow',
+export const labels={revenue:'Revenue',gross:'Gross profit',operating:'Operating income',net:'Net income',eps:'Diluted EPS',basicEPS:'Basic EPS',ocf:'Operating cash flow',capex:'Capital spending',fcf:'Free cash flow',
  grossMargin:'Gross margin',operatingMargin:'Operating margin',netMargin:'Net margin',fcfMargin:'Free cash flow margin',cash:'Cash and equivalents',debt:'Long-term debt',equity:'Shareholders’ equity',assets:'Total assets',liabilities:'Total liabilities',shares:'Shares outstanding',
+ inventory:'Inventory',receivables:'Receivables',current:'Current assets',payables:'Accounts payable',due:'Current liabilities',cost:'Cost of sales',research:'Research and development',interest:'Interest expense',tax:'Income tax expense',comp:'Stock compensation',buybacks:'Share buybacks',dividends:'Dividends paid',invest:'Investing cash flow',finance:'Financing cash flow',
  revenueGrowth:'Revenue growth',netGrowth:'Net income growth',epsGrowth:'Diluted EPS growth',operatingGrowth:'Operating income growth',fcfGrowth:'Free cash flow growth'}
-const balance=['cash','debt','equity','assets','liabilities','shares']
+export const balance=['cash','debt','equity','assets','liabilities','shares','inventory','receivables','current','payables','due']
 const valuationIds={'Trailing P/E':'pe','Forward P/E':'forwardPE','Price / sales':'ps','Price / book':'pb','Price / FCF':'pfcf',PEG:'peg'}
-const amount=n=>{
+export const amount=n=>{
  const a=Math.abs(n),[size,word]=a>=1e12?[1e12,' trillion']:a>=1e9?[1e9,' billion']:a>=1e6?[1e6,' million']:[1,'']
  return (n<0?'-':'')+'$'+(a/size).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+word
 }
@@ -117,7 +123,7 @@ function show(metric,kind,value){
  return kind==='percent'?value.toFixed(2)+'%':kind==='money'?amount(value):value.toLocaleString('en-US',{maximumFractionDigits:0})
 }
 // The fiscal quarter a balance closes, from the date of a fiscal year end. A year can carry either label when it ends early in January or February.
-function fiscalOf(end,close){
+export function fiscalOf(end,close){
  const day=86400000,year=365.25*day,from=Date.parse(end);let to=Date.parse(close)
  if(!Number.isFinite(from)||!Number.isFinite(to))return
  to+=Math.ceil((from-to-20*day)/year)*year
@@ -126,7 +132,7 @@ function fiscalOf(end,close){
 }
 // Labelled SEC and valuation figures for one company, newest period first.
 export function companyFacts(symbol,report,values){
- const out=[]
+ const out=[],points=new Map()
  const add=(metric,kind,value,period,end,more)=>{if(Number.isFinite(value))out.push({symbol,metric,kind,value,period,end,...more,text:labels[metric]+' · '+(period==='point'?'':period+' ended ')+end+' · '+show(metric,kind,value)})}
  if(values){
   if(Number.isFinite(values.price))out.push({symbol,metric:'price',kind:'money',value:values.price,period:'point',end:values.date,text:'Price · '+values.date+' · '+amount(values.price)})
@@ -142,8 +148,8 @@ export function companyFacts(symbol,report,values){
   const fiscal=fiscalOf(row.end,(report.annual.find(a=>Date.parse(a.end)>=Date.parse(row.end)-20*86400000)||report.annual.at(-1))?.end),newest=row===rows.at(-1)
   for(const metric of Object.keys(labels)){
    const value=row.d[metric]?.v
-   if(!balance.includes(metric))add(metric,metric.endsWith('Margin')?'percent':'money',value,period,row.end,{fiscal,newest})
-   else if(row===rows.at(-1)&&period!=='TTM')add(metric,metric==='shares'?'number':'money',value,'point',row.end,{fiscal})
+   if(!balance.includes(metric))add(metric,metric.endsWith('Margin')?'percent':'money',value,period,row.end,{fiscal,newest,ids:row.d[metric]?.ids})
+   else if(period!=='TTM'&&Number.isFinite(value)&&!points.has(metric+row.end))points.set(metric+row.end,{metric,value,end:row.end,fiscal,close:period==='fiscal year'||fiscal?.quarter===4,ids:row.d[metric].ids})
   }
   // Growth needs a period one year earlier, the same definition and no split between the two filings.
   const prior=rows.find(r=>{const days=(Date.parse(row.end)-Date.parse(r.end))/86400000;return days>=350&&days<=381})
@@ -152,8 +158,15 @@ export function companyFacts(symbol,report,values){
    if(!(a?.v>0)||!b||a.basis!==b.basis)continue
    const filed=[a,b].map(c=>report.refs[c.ids[0]]?.filed).sort()
    if(key==='eps'&&report.qualitySplits?.some(d=>d>filed[0]&&d<=filed[1]))continue
-   add(metric,'percent',100*(b.v/a.v-1),period,row.end,{fiscal,newest})
+   add(metric,'percent',100*(b.v/a.v-1),period,row.end,{fiscal,newest,ids:b.ids})
   }
+ }
+ // Newest first. An older balance supports only a statement that gives its date.
+ const seen={}
+ for(const p of [...points.values()].sort((a,b)=>b.end.localeCompare(a.end))){
+  const {metric,value,end,...more}=p,closed=p.close&&!seen[metric+' close']
+  add(metric,metric==='shares'?'number':'money',value,'point',end,{...more,...(seen[metric]&&{older:true}),...(closed&&{lastClose:true})})
+  seen[metric]=true;if(p.close)seen[metric+' close']=true
  }
  return out
 }
@@ -164,7 +177,56 @@ const holdingMetrics={price:'price',avg:'entry'}
 const quoteMetrics={price:'price',changePct:'changePct',marketCap:'cap',shares:'volume'}
 const kindOf=id=>multiples.includes(id)?'multiple':percents.includes(id)?'percent':unitless.includes(id)?'number':'money'
 // Text written by people or publishers is a lead. It never proves a company figure. Review material mixes both.
-const origins={headlines:'press',observations:'press',thesis:'user',profile:'user',pastDecisions:'user',review:'review'}
+const origins={headlines:'press',event:'user',observations:'press',thesis:'user',profile:'user',pastDecisions:'user',review:'review'}
+// Grace's paper account and the user's own ledger are different accounts. Every amount keeps the account it came from.
+const paperAccount=/\b(?:(?<!\b(?:commercial|white|position|research) )paper(?! (?:loss|gain|profit|products?|compan|mills?|and packag))|simulat(?:ed|ion)|practice(?= (?:account|trad|portfolio|cash|balance))|virtual|pretend)(?:[- ](?:trad(?:ing|es?)|cash|money|accounts?|portfolio|ledger|balances?|positions?|holdings|simulation)\b)*|\bgrace['’]s (?:own )?(?:accounts?|cash|portfolio|positions?|trades?|holdings|balance)\b/gi
+const ownLedger=/\b(?:manual|brokerage|personal|actual|real(?:[- ]money)?)(?: (?:accounts?|portfolio|ledger|cash(?! flow)|money|holdings?|positions?|balances?|investments?))+\b|\b(?:my|our) (?:real|actual|own|manual|personal)\b|\bledger\b/gi
+const possessive=/\b(?:my|our|your)(?: [\w’'-]+){0,2}? (?:accounts?|portfolio|cash|money|balances?|holdings?|positions?|shares|stake|investments?|average|entry|cost basis)\b/gi
+const holder=/\b(?:you|i|we)(?:['’]ve| (?:currently |still |also |only |now )?(?:have|hold|own))\b/gi
+const excluded=/\b(?:not|excluding|except(?: for)?|without|ignoring|outside(?: of)?|other than|apart from|besides|rather than|instead of|separate from|distinct from|different from|unlike)\s+(?:(?:counting|including|using|in|from|on|of)\s+)?(?:(?:the|your|my|our|any)\s+)*$/i
+const breaks=/[;,]\s|[.?!]\s|\b(?:while|but|whereas|versus|vs|compared (?:to|with)|compares? (?:to|with)|relative to|next to|and|or|than|against)\b/gi
+function accountMentions(text,asking=false){
+ const out=[]
+ for(const [kind,strong,re] of [['paper',true,paperAccount],['own',true,ownLedger],['own',false,possessive],['own',false,holder]])for(const m of text.matchAll(re)){
+  const start=m.index,end=start+m[0].length
+  if(out.some(x=>start<x.end&&end>x.start))continue
+  const loose=asking&&/^(?:actual|real|personal) (?:cash|money|balance)/i.test(m[0]),grace=asking&&/^you/i.test(m[0])
+  if(grace&&re===holder&&!/\bcash\b/i.test(text))continue
+  out.push({kind:grace?'paper':kind,strong:strong&&!loose,start,end,noun:re===possessive||loose,out:excluded.test(text.slice(0,start))})
+ }
+ return out.filter(m=>!m.out).sort((a,b)=>a.start-b.start)
+}
+const clausesOf=text=>{const cuts=[0,...[...text.matchAll(breaks)].map(m=>m.index),text.length];return cuts.slice(0,-1).map((from,i)=>[from,cuts[i+1]])}
+// The accounts a question is about. "My paper account" and "do I have in the simulated portfolio" name one account, not two.
+export function accountsAsked(question){
+ // "In the paper account, how much cash do I have?" opens with the place.
+ const text=question.replace(/^(\W*(?:in|on|for|within|inside|regarding|about)\b[^,;.?!]{0,50}),/i,'$1 '),all=accountMentions(text,true),out=new Set()
+ if(/\b(?:both|each|all)(?: of)?(?: (?:my|the|our|your))? accounts\b/i.test(text))return ['own','paper']
+ for(const [from,to] of clausesOf(text)){
+  const here=all.filter(m=>m.start>=from&&m.start<to),paper=here.find(m=>m.kind==='paper')
+  if(paper)out.add('paper')
+  // "My cash in the paper account" gives a place. "My cash to the paper account" sets two side by side.
+  const beside=m=>m.end<=paper.start?/\b(?:to|with|beside|from)\s+(?:\w+\s+){0,2}$/i.test(text.slice(m.end,paper.start)):!/\b(?:in|on|for|within|inside)\s+(?:\w+\s+)?$/i.test(text.slice(from,paper.start))
+  if(here.some(m=>m.kind==='own'&&(m.strong||!paper||m.noun&&beside(m))))out.add('own')
+ }
+ return [...out].sort()
+}
+// The account a sentence gives each figure. The nearest named account in its clause wins over a general "you have".
+function accountsFor(text,list,carried){
+ const all=accountMentions(text),parts=clausesOf(text),kinds=[...new Set(all.map(m=>m.kind))]
+ const named=all.filter(m=>m.strong)
+ if(/\brespectively\b/i.test(text)&&named.length===list.length)list.forEach((f,i)=>{f.account=named[i].kind;f.accountStrong=true})
+ else for(const f of list){
+  const at=parts.findIndex(([from,to])=>f.start>=from&&f.start<to),within=k=>all.filter(m=>m.start>=parts[k][0]&&m.start<parts[k][1])
+  const pick=k=>{const here=within(k),strong=here.filter(m=>m.strong);return near(strong.length?strong:here,f)}
+  let m=pick(at)
+  for(let k=at-1;k>=0&&!m;k--)m=pick(k)
+  // "$500 in cash and 12 shares in the paper account" shares one place.
+  if(!m&&at+1<parts.length){const next=pick(at+1);if(next&&!/\b(?:is|are|was|were|has|have|had|holds?|shows?)\b/i.test(text.slice(parts[at+1][0],next.start)))m=next}
+  f.account=m?.kind||carried;f.accountStrong=m?m.strong:!!carried
+ }
+ return kinds.length===1?kinds[0]:undefined
+}
 const dayOf=o=>[o?.date,o?.asOf,o?.end].map(d=>String(d||'').match(/^\d{4}-\d\d-\d\d/)?.[0]).find(Boolean)
 export function contextFacts(rows){
  const out=[]
@@ -193,13 +255,28 @@ export function contextFacts(rows){
    for(const f of out.slice(at))if(barLabels[f.metric])f.text=barLabels[f.metric]+' · '+(f.end?f.end+' · ':'')+(f.kind==='money'?amount(f.value):f.value.toFixed(2)+(f.kind==='multiple'?'×':''))
   }
   else if(key==='chart'){
-   const {endBar,changePct,visibleRangeChangePct:move=changePct,...chart}=value||{}
+   const {endBar,changePct,priceChangePct=changePct,visibleRangeChangePct:move=priceChangePct,...chart}=value||{}
    mapped(endBar,barMetrics,rows.selected);mapped(chart,{high:'high',low:'low'},rows.selected,{window:true,start:dayOf({date:chart.start})})
    if(Number.isFinite(move))out.push({symbol:rows.selected,metric:'changePct',kind:'percent',value:move,window:true,start:dayOf({date:chart.start}),end:dayOf(chart)})
   }
+  // A filing excerpt is dated by the periods it names, not by its filing date.
+  else if(key==='sources'){
+   for(const n of value?.news||[])text(n.title,n.ticker,'press',n.date)
+   for(const p of value?.filings||[]){const at=out.length;text(p.text,p.ticker,'filing');for(const f of out.slice(at))f.years=yearsIn(p.text)}
+  }
   else if(key==='limits')for(const v of Object.values(value||{})){if(Number.isFinite(v))out.push({metric:'limit',value:v})}
+  else if(key==='patterns'||key==='marks'){
+   walk(value,rows.selected)
+   // A swing or Fibonacci price is a chart level. It is never the share price.
+   const levels=v=>{if(Array.isArray(v))v.forEach(levels);else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v)){if(['price','p','target'].includes(k)&&Number.isFinite(x))out.push({symbol:rows.selected,metric:'level',kind:'money',value:x});else levels(x)}}
+   levels(value)
+  }
   else if(key==='entryPrice'){if(Number.isFinite(value))out.push({symbol:rows.selected,metric:'entry',kind:'money',value})}
-  else walk(value,['portfolio','simulation','alerts'].includes(key)?undefined:rows.selected,origins[key])
+  else if(key==='portfolio'||key==='simulation'){
+   const account=key==='portfolio'?'own':'paper',day=key==='portfolio'?localDay():snapshotDay(value?.asOf),tag=(from,more)=>{for(const f of out.slice(from))Object.assign(f,{account},more)}
+   for(const [k,v] of Object.entries(value||{})){const at=out.length;walk({[k]:v,...(value.asOf&&{asOf:value.asOf})},undefined);tag(at,typeof v==='number'?{field:k,day}:{})}
+  }
+  else walk(value,key==='alerts'?undefined:rows.selected,origins[key])
  }
  return out
 }
@@ -246,7 +323,7 @@ export function questionFacts(question,named,supplied=''){
 const group=/\b(?:peers?|similar companies|competitors?|rivals?|industry|sector)\b/gi
 // Each kind of unverified figure needs its own credit, so one source is never passed off as another.
 const credits={
- press:/\b(?:headlines?|articles?|according to)\b/i,
+ press:/\b(?:headlines?|articles?|according to)\b/i,filing:/\b(?:filings?|10-[KQ]|8-K|excerpts?|passages?)\b/i,
  document:/\b(?:supplied|attached|provided|pasted|draft|document|snapshot|(?:your|the) (?:dcf|model|scenario|simulation|backtest))\b/i}
 // The user's own number needs credit next to it. A stray "if" or "your" elsewhere in the sentence does not count.
 const mine=/\b(?:your (?:note|thesis|assum\w*|figures?|estimates?|entry|records?|recorded|decision|shares|position|purchase|cost|price|target|numbers?|example|scenario|question|input|claim|budget|plan|p\/e|multiple)|you (?:assum\w*|said|say|mention\w*|not\w*|th(?:ink|ought)|stat\w*|gave|cit\w*|record\w*|ask\w*|enter\w*|suggest\w*|propos\w*)|if|assuming|suppose|hypothetical(?:ly)?|(?:stated|assumed|claimed|quoted|proposed)|(?:cannot|can['’]t|could not|couldn['’]t|unable to|did not|do not) (?:verify|confirm|find|match))\b(?!.*\b(?:because|since|but|while|although|so|and|given)\b[^,]*\b(?:has|have|is|was|trades?)\b)[^;,]{0,70}$/i
@@ -265,7 +342,7 @@ const imagined=(sentence,f)=>/\b(?:would|could|might|if)\b/i.test(sentence)&&(mo
 const working=(sentence,list,facts)=>list.length>1&&(/[÷=]|\bdivid\w*|\bmultipl\w*|\bminus\b|\bfrom\b[^.]*\bto\b/i.test(sentence)||list.some(f=>facts.some(x=>x.given&&x.derived&&x.kind===f.kind&&Math.abs(Math.abs(x.value)-Math.abs(f.value))<=f.step+1e-9)))
 const falling=/\b(?:fell|falls?|falling|declin\w*|drop\w*|down|decreas\w*|shr[aiu]nk\w*|lower|contract(?:ed|ion|ing)|negative|slid|slipped|lost|minus|reduc\w*)\b/i
 const deficit=/\b(?:loss(?:es)?|negative|outflows?|burn(?:ed|ing)?|deficit|minus)\b/i
-const splitSentences=line=>line.split(/(?<=[.!?][*”")]*)(?<!\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|vs|Inc|Corp|Co|Ltd|approx|No|e\.g|i\.e|U\.S)\.)\s+(?=[*“"(\[]*[A-Z\d$])/)
+export const splitSentences=line=>line.split(/(?<=[.!?][*”")]*)(?<!\b(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|vs|Inc|Corp|Co|Ltd|approx|No|e\.g|i\.e|U\.S)\.)\s+(?=[*“"(\[]*[A-Z\d$])/)
 function near(list,f){
  return list.sort((a,b)=>Math.min(Math.abs(a.start-f.end),Math.abs(f.start-a.end))-Math.min(Math.abs(b.start-f.end),Math.abs(f.start-b.end)))[0]
 }
@@ -289,7 +366,8 @@ const spans=[
  [new RegExp('\\b(calendar )?'+quarterName+'(?: of)?[ ,]*(?:(calendar )|fiscal )?(?:year )?(?:(?:FY ?)?((?:19|20)\\d\\d)|(?:FY ?|[\'’])(\\d\\d))(?![\\d.,%×]*\\d|[%×])\\b','gi'),m=>quarterOf(m[2]||m[3]||m[4],m[6]||'20'+m[7],m[1]||m[5])],
  [/\b([1-4])Q(\d\d)\b/gi,m=>quarterOf(m[1],'20'+m[2])],
  [new RegExp('\\b(?:(calendar )|fiscal )?(?:FY ?)?((?:19|20)\\d\\d)(?:[\'’]s)? '+quarterName+'\\b','gi'),m=>quarterOf(m[3]||m[4]||m[5],m[2],m[1])],
- [/(?<![$€£\d.,-])\b(?:FY ?)?((?:19|20)\d\d)\b(?![\d%×]|[.,]\d|-\d)/gi,m=>[m[1]+'-01-01',m[1]+'-12-31','year',{year:Number(m[1])}]]
+ [/\bFY ?['’]?(\d\d)\b(?![\d%×]|[.,]\d)/gi,m=>['20'+m[1]+'-01-01','20'+m[1]+'-12-31','year',{year:2000+Number(m[1])}]],
+ [/(?<![$€£\d.,-])\b(calendar (?:year )?)?(?:FY ?)?((?:19|20)\d\d)\b(?![\d%×]|[.,]\d|-\d)/gi,m=>[m[2]+'-01-01',m[2]+'-12-31','year',{year:Number(m[2]),...(m[1]&&{byCalendar:true})}]]
 ]
 function calendar(text){
  const out=[]
@@ -305,6 +383,7 @@ const joinDates=text=>text.replace(new RegExp('\\b((?:'+months+')\\b\\.? \\d{1,2
 const ago=/(?<!\b(?:from|than|over|since|versus|vs\.?|to|of) (?:the |a |an )?)\b(?:(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|several|many|\d+) (?:years?|decades?|months?|quarters?) (?:ago|earlier|before)|last (?:year|quarter|month)|(?:previous|prior) (?:year|quarter|month)|year[- ](?:ago|earlier))\b(?!['’]s)/i
 // The date a sentence attaches to a price, multiple or balance. Dates for another figure or a future horizon do not count.
 function stampOf(text,f,list){
+ if(/\brespectively\b/i.test(text)){const each=calendar(text);if(each.length===list.length)return {stamp:each[list.indexOf(f)]}}
  const cuts=[0,...[...text.matchAll(/[;,]\s|\b(?:while|but|whereas|versus|vs|compared|and)\b/gi)].filter(m=>!(m[0]==='and'&&/\bbetween\s+\S+\s*$/.test(text.slice(0,m.index)))).map(m=>m.index),text.length]
  const at=cuts.findLastIndex(c=>c<=f.start),all=calendar(text)
  const usable=d=>{
@@ -320,6 +399,8 @@ function stampOf(text,f,list){
  const past=ago.test(text.slice(cuts[at],cuts[at+1]??text.length))
  if(near.length||past){
   const joined=near.length===2&&/^\s*(?:and|to|[-–])\s*$/.test(text.slice(near[0].end,near[1].start))
+   // "From $30 million to $40 million between 2024 and 2025" gives each amount its own end.
+   if(joined&&list.length===2&&near[0].size==='year'&&near[1].size==='year'&&/\bfrom\s+$/i.test(text.slice(0,list[0].start)))return {past,stamp:near[list.indexOf(f)]}
   return {past,stamp:joined?{from:near[0].from,to:near[1].to,size:'year'}:near.sort((a,b)=>Math.min(Math.abs(a.start-f.end),Math.abs(f.start-a.end))-Math.min(Math.abs(b.start-f.end),Math.abs(f.start-b.end)))[0]}
  }
  for(let i=at-1;i>=0;i--){
@@ -330,7 +411,7 @@ function stampOf(text,f,list){
  return {}
 }
 // "Rose from 12× in 2020 to 20×" dates the earlier figure, not the later one.
-const datesEarlier=(text,d,f,list)=>list.some(g=>g!==f&&g.end<=d.start&&d.end<=f.start&&/^\W*(?:(?:in|during|for|at|on|as of|back|fiscal)\W+)*$/i.test(text.slice(g.end,d.start)))
+const datesEarlier=(text,d,f,list)=>list.some(g=>g!==f&&g.end<=d.start&&d.end<=f.start&&/^\W*(?:(?:in|during|for|at|on|as of|back|the end of|year[- ]end|fiscal)\W+)*$/i.test(text.slice(g.end,d.start)))
 // Period words apply inside their clause. An opening clause such as "In fiscal 2025," covers what follows.
 function periodOf(text,f,list){
  const cuts=[0,...[...text.matchAll(/[;,]\s|\b(?:while|but|whereas|versus|vs|compared|and)\b/gi)].map(m=>m.index),text.length]
@@ -377,9 +458,14 @@ function move(p,years,quarters=0){
  const at=(p.year||0)*4+p.quarter-1+years*4+quarters
  return {...p,quarter:(at%4+4)%4+1,year:p.year&&Math.floor(at/4)}
 }
-function inPeriod(fact,p,label){
+// The fiscal years a closing date can carry. A 52-week year that ends in the first days of January belongs to the year before.
+const closeYears=end=>{const year=Number(end.slice(0,4)),back=Number(dayShift(end,-15).slice(0,4));return back<year?[back]:yearsOf({end})}
+// A balance belongs to a year only on the day the fiscal year closes, or on the last day of a calendar year when the question says calendar.
+const closesYear=(fact,p)=>p.byCalendar?fact.end>=p.year+'-12-18'&&fact.end<=(p.year+1)+'-01-10':!!fact.close&&closeYears(fact.end).includes(p.year)
+export function inPeriod(fact,p,label){
  if(p.soft&&fact.period==='fiscal year')return true
  if(!fact.end)return false
+ if(p.size==='year'&&fact.period==='point'&&balance.includes(fact.metric))return closesYear(fact,p)
  if(p.size==='year')return (fact.period!=='TTM'||label==='TTM')&&(fact.period==='quarter'&&fact.fiscal?fact.fiscal.years:yearsOf(fact)).includes(p.year)
  // Quarters that close on a weekday can end a few days either side of the month end.
  if(p.size!=='quarter')return fact.end>=dayShift(p.from,-10)&&fact.end<=dayShift(p.to.replace(/-31$/,'-28'),13)
@@ -465,6 +551,7 @@ export function askedPeriods(question,past=[],supplied=''){
   const dates=periodsIn(part)
   if(!current)quoteDates.push(...dates.filter(d=>d.from&&!closes(part,d)))
   let list=dates.filter(d=>d.size==='quarter'||d.size==='year'||closes(part,d))
+  for(const d of list)if(d.size==='year'&&!d.byCalendar&&(/\b(?:end|close) of (?:the )?(?:year )?$/i.test(part.slice(0,d.start))||/^ year[- ]?end\b/i.test(part.slice(d.end))))d.closing=true
   const years=list.filter(d=>d.size==='year'),bare=list.filter(d=>d.quarter&&!d.year)
   // "Third quarter revenue in 2026" splits one period in two.
   if(bare.length&&years.length===1){for(const d of bare)d.year=years[0].year;list=list.filter(d=>d!==years[0])}
@@ -484,6 +571,103 @@ export function askedPeriods(question,past=[],supplied=''){
  if(!periods.length&&!quoteDates.length&&!current&&past.length&&/^\W*(?:and|what about|how about|also|same|then)\b|\b(?:that|the same) (?:quarter|period|year)\b/i.test(text))return askedPeriods(past.at(-1),past.slice(0,-1))
  return {periods,quoteDates,trailing:/\bttm\b|\btrailing\b|\b(?:twelve|12) months\b/i.test(text)}
 }
+// "Last fiscal year" is the latest completed year in the saved filings, so it is read from them.
+const yearWords='(?: (?:completed|reported|full|complete))*(?: (?:fiscal|financial|annual))? year(?:[- ]end)?\\b(?!s| (?:ago|earlier))'
+export const relativeYear=question=>new RegExp('\\b(?:since|from) (?:the )?(?:end of (?:the )?)?(?:last|latest|previous|prior|past|most recent(?:ly)?)'+yearWords,'i').test(question)?'since'
+ :new RegExp('(?<!\\b(?:than|versus|vs\\.?|against|to|with|over) (?:the |its )?)\\b(?:last|latest|previous|prior|past|most recent(?:ly)?)'+yearWords,'i').test(question)?'last'
+ :new RegExp('\\b(?:this|current)'+yearWords,'i').test(question)?'this'
+ // "At year-end" without a year asks for the latest close.
+ :/\byear[- ]end\b|\bend of (?:the |its )?(?:fiscal |financial )?year\b(?! \d)/i.test(question)&&!/(?:19|20)\d\d|\bFY ?\d/i.test(question)?'last':undefined
+export const lastClose=report=>(report?.annual||[]).map(r=>r.end).sort().at(-1)
+// The dates a balance question names, including single days. A relative year becomes its closing date.
+export function balancePeriods(asked,question,report){
+ const named=[...asked.periods,...(asked.quoteDates||[]).filter(d=>['day','month'].includes(d.size)&&!asked.periods.some(p=>p.from===d.from&&p.to===d.to))],end=lastClose(report)
+ const past=new Date().getUTCFullYear()-1
+ if(!named.length&&/\b(?:last|previous|prior|past) calendar year\b/i.test(question))return [{size:'year',year:past,byCalendar:true,from:past+'-01-01',to:past+'-12-31'}]
+ return !named.length&&relativeYear(question)==='last'&&end?[{size:'close',from:end,to:end}]:named
+}
+// ---- Dates for account balances. Saved account data is one snapshot of the present, never a history.
+const localDay=(date=new Date(),back=0)=>{const d=new Date(date);d.setDate(d.getDate()-back);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+// A saved time is read in local time, so an evening check does not move to the next day.
+export const snapshotDay=v=>/^\d{4}-\d\d-\d\d$/.test(v||'')?v:Number.isNaN(Date.parse(v||''))?undefined:localDay(v)
+export function paperCheck(simulation){
+ const day=snapshotDay(simulation?.asOf)
+ return {day,current:day===localDay(),label:day?'checked '+day:'check date unavailable'}
+}
+const howMany='(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many|some|(?:a )?few|(?:a )?couple(?: of)?|\\d+)',weekday='(?:mon|tues|wednes|thurs|fri|satur|sun)day'
+const spell='(?:(?:fiscal|financial|calendar|trading|business|full|completed|reported) )*(?:day|night|evening|morning|afternoon|week|weekend|month|quarter|year|decade|session)s?'
+const monthDay=(name,day)=>{const now=localDay(),on=year=>year+'-'+monthOf(name)+'-'+(day?day.padStart(2,'0'):'01'),year=Number(now.slice(0,4)),from=on(on(year)>now?year-1:year);return {from,to:day?from:from.slice(0,8)+'31'}}
+const times=[
+ [/\b(?:the )?day before yesterday\b/gi,()=>({from:localDay(undefined,2),to:localDay(undefined,2)})],
+ [/\byesterday\b/gi,()=>({from:localDay(undefined,1),to:localDay(undefined,1)})],
+ [new RegExp('\\b'+howMany+' '+spell+' (?:ago|earlier|before|back|prior)\\b(?: today)?','gi')],
+ [new RegExp('\\b(?:(?:this|the same|same) (?:time|day|week|month) )?(?:last|previous|prior|past|preceding) (?:'+howMany+' )?(?:'+spell+'|'+weekday+'|'+months+'|spring|summer|fall|autumn|winter|christmas|time)\\b','gi')],
+ [/\b(?:the )?(?:day|week|month|quarter|year) before(?: last)?\b/gi],
+ [/\bearlier (?:today|this (?:week|month|quarter|year))\b|\bthis morning\b/gi],
+ [/\b(?:start|beginning|middle|end|close) of (?:the |this )?(?:fiscal |calendar )?(?:day|week|month|quarter|year)\b(?! (?:19|20)\d\d)|(?<!\d )\b(?:year|month|quarter)[- ]end\b/gi],
+ [/\b(?:when|before|since) (?:i|we|you|grace|it|my|your|the)\b[^,;.?!]{0,50}?\b(?:bought|sold|started|opened|began|made|took|did|was|were|had|joined|withdrew|\w{3,}ed)\b[^,;.?!]{0,40}/gi],
+ [/\b(?:back then|at (?:that|the) time|that (?:same )?(?:day|week|month|quarter|year)|previously|formerly|originally|initially|historically|in the past|used to|ever|all[- ]time)\b/gi],
+ [new RegExp('(?<=\\b(?:in|on|since|during|for|from|of|by|until) (?:early |late |mid-?)?)('+months+')\\b\\.?(?: (\\d{1,2})(?:st|nd|rd|th)?)?(?!,? ?\\d)','gi'),m=>monthDay(m[1],m[2])],
+ // These name a past day only beside a verb in the past tense, so "cash to use on Monday" is left alone.
+ [new RegExp('\\bbefore (?:the|that|my|your) (?:[\\w-]+ )?(?:trade|sale|purchase|order|deposit|withdrawal|split|crash)\\b|(?<=\\b(?:in|over|during|on|at) (?:the )?)(?:spring|summer|autumn|fall|winter|christmas|thanksgiving|easter|halloween|new year)(?:[\'’]s)?(?: day| eve)?\\b|(?<=\\bon )'+weekday+'\\b|(?<=\\bon the )\\d{1,2}(?:st|nd|rd|th)\\b|\\b(?:the other day|recently|lately|(?:a|some|a long) (?:while|time) (?:ago|back))\\b|\\b(?:19|20)\\d0s\\b|(?<=\\bin )[\'’]\\d\\d\\b|\\b(?:opening|starting|initial|original|highest|lowest|peak|record|average)(?= (?:[\\w’\']+ ){0,2}(?:cash|balance|amount)\\b)|\\bstart with\\b|\\buse to\\b','gi'),()=>({loose:true})],
+ [/\b(?:now|currently|current|today|at present|presently|at the moment|latest|these days)\b/gi,()=>({now:true})]
+]
+// Every time a text names. One without a range, such as "last year", lies in the past on a day no snapshot can prove.
+function accountTimes(text){
+ const out=[],today=localDay(),free=(start,end)=>!out.some(x=>start<x.end&&end>x.start)
+ for(const [re,read] of times)for(const m of text.matchAll(re))if(free(m.index,m.index+m[0].length))out.push({start:m.index,end:m.index+m[0].length,...read?.(m)})
+ for(const {start,end,from,to,size,byCalendar} of periodsIn(text))if(free(start,end))out.push({start,end,from,to,size,byCalendar})
+ return out.flatMap(t=>{
+  const edge=text.slice(0,t.start).match(/\b(?:(start|beginning)|end|close) of (?:the )?(?:(?:fiscal|calendar) )?(?:year )?$/i),after=text.slice(t.end).match(/^(?:['’]s)?[- ]year[- ]?end\b/i)
+  if(edge||after){
+   if(edge)t.start=edge.index;else t.end+=after[0].length
+   if(t.from){const last=t.to.endsWith('-31')?new Date(Date.UTC(Number(t.to.slice(0,4)),Number(t.to.slice(5,7)),0)).toISOString().slice(0,10):t.to,day=edge?.[1]?t.from:last;t.from=t.to=day}
+  }
+  const before=text.slice(0,t.start),told=/\b(?:had|was|were|did|held|stood)\b/i.test(text)
+  if(t.loose&&!told)return []
+  // "Enough until 2030" is a horizon, not the date of the balance.
+  if(!t.now&&/\b(?:by|until|till|through|into|towards?|before|to last)\s+(?:the )?$/i.test(before)&&(t.from?t.to>today:!told))return []
+  return [{...t,since:/^since\b/i.test(text.slice(t.start,t.end))||/\bsince\s+(?:the )?$/i.test(before)}]
+ }).sort((a,b)=>a.start-b.start)
+}
+const covers=(t,day)=>!!(day&&t.from&&day>=t.from&&day<=t.to)
+const timeCuts=text=>[0,...[...text.matchAll(/[;,]\s|[.?!]\s|\b(?:while|but|whereas|versus|vs|compared|and)\b/gi)].map(m=>m.index),text.length]
+// Remove the times from a text. What remains shows whether it said anything else.
+const withoutTimes=text=>accountTimes(text).reduceRight((s,t)=>s.slice(0,t.start)+' '+s.slice(t.end),text)
+const onlyTime=clause=>/^(?:\W|\b(?:and|or|but|in|on|at|as|of|for|from|to|the|by|during|since|back|then|both|about|only|early|late|what|how|also|compared?|with|versus|vs|than)\b)*$/i.test(withoutTimes(clause))
+export const followUp=/^\W*(?:and|also|same|then|what about|how about)\b/i
+// The dates a question gives an account. A date in a clause about something else, such as company revenue, does not count.
+export function accountDates(question,past=[]){
+ const text=joinDates(question.replace(/^\[[^\]]*\]\s*/,'')),cuts=timeCuts(text),marks=accountMentions(text,true),out={past:[],now:false},today=localDay(),told=/\b(?:had|was|were|did)\b/i.test(text)
+ for(const t of accountTimes(text)){
+  const at=cuts.findLastIndex(c=>c<=t.start),[from,to]=[cuts[at],cuts[at+1]??text.length],clause=text.slice(from,to)
+  if(!onlyTime(clause)&&!marks.some(m=>m.start<to&&m.end>from)&&(marks.length||!/\b(?:cash|balance)\b(?! sheet)/i.test(clause)))continue
+  // "Cash after I bought it in 2024" dates the trade.
+  if(/\bafter (?:i|we)\b[^,;.?!]*$/i.test(text.slice(0,t.start)))continue
+  if(t.now)out.now=true;else if(told||!t.from||t.from<=today)out.past.push(t)
+ }
+ // "And in my paper account?" keeps the date of the question before it. A question in the present tense does not.
+ if(!out.past.length&&!out.now&&past.length&&followUp.test(text)&&(/\b(?:did|had|was|were)\b/i.test(text)||!/\b(?:is|are|do|does|have|has|should|can|could|will|would)\b/i.test(text)))return accountDates(past.at(-1),past.slice(0,-1))
+ return out
+}
+// True when the saved snapshot was taken inside every requested date.
+export const snapshotCovers=(dates,day)=>dates.past.every(t=>covers(t,day))
+export const undatedText=withoutTimes
+// The time a sentence gives an account figure. The figure's own clause wins, then an opening or closing time phrase, then the line before it.
+function accountTimeOf(text,f,list,prior){
+ const cuts=timeCuts(text),all=accountTimes(text),at=cuts.findLastIndex(c=>c<=f.start),clause=i=>text.slice(cuts[i],cuts[i+1]??text.length)
+ const about=t=>!/^(?:['’]s)?\s+(?:(?:fiscal|annual|quarterly|full-year)\s+)?(?:results?|earnings|revenue|sales|income|reports?|filings?|guidance|10-[KQ])\b/i.test(text.slice(t.end))&&!metricsIn(text.slice(Math.min(f.end,t.end),Math.max(f.start,t.start))).some(m=>!m.ids.includes('cash'))
+ const inside=i=>i<cuts.length-1?all.filter(t=>t.start>=cuts[i]&&t.start<cuts[i+1]&&about(t)):[],read=found=>{const past=found.filter(t=>!t.now);return past.length?{past}:found.length?{now:true}:undefined}
+ const own=read(inside(at))
+ if(own)return own
+ const held=/\b(?:had|was|were|held|stood|totaled)\b/i.test(clause(at)),figure=i=>list.some(x=>x.start>=cuts[i]&&x.start<(cuts[i+1]??text.length))
+ if(inside(at+1).length&&!figure(at+1)&&onlyTime(clause(at+1)))return read(inside(at+1))
+ for(let i=at-1;i>=0&&!figure(i);i--)if(inside(i).length&&(held||onlyTime(clause(i))))return read(inside(i))
+ const above=prior&&(prior.heading||held)?accountTimes(prior.text):[]
+ return read(above)
+}
+// Totals that build up over time can be given "since" a date. A balance cannot.
+const cumulative=/realized|gain|profit|loss|p.?n.?l|drawdown|wins|dividend|contribut|deposit|fee/i
 const market=new Set([...multiples,'price','high','low','cap','rsi','macd','ma20','ma50','ma200','volume','changePct'])
 // Prices, multiples and balances describe one day. A claim about another day needs evidence from that day.
 function sameTime(fact,f){
@@ -497,12 +681,35 @@ function sameTime(fact,f){
   // Quarters that close on a weekday can end a few days into the next month.
   return within(new Date(Date.parse(fact.end)-10*86400000).toISOString().slice(0,10))
  }
- if(balance.includes(fact.metric))return size==='year'&&yearsOf(fact).includes(Number(to.slice(0,4)))||within(fact.end)
+ if(balance.includes(fact.metric)){
+  if(size!=='year')return within(fact.end)
+  const [first,last]=[from,to].map(d=>Number(d.slice(0,4)))
+  return [first,last].some(year=>closesYear(fact,{...f.stamp,year}))
+ }
  return within(fact.end)||size==='day'&&within(fact.basis)
 }
 const yearsOf=fact=>{const end=typeof fact.end==='number'?fact.end:Date.parse(fact.end);return [end,end-45*86400000].map(t=>new Date(t).getUTCFullYear())}
 function supports(fact,f,ctx){
  if(f.wrong||f.foreign)return false
+ // Account. An amount from one account never describes the other, a company or an account the reply leaves open.
+ const holdings=/\b(?:cash|balances?|accounts?|portfolio|ledger)\b/i
+ if(fact.account&&fact.metric!=='price'){
+  const single=ctx.asked.accounts?.length===1?ctx.asked.accounts[0]:ctx.accounts.length===1?ctx.accounts[0]:undefined
+  const claimed=f.accountStrong?f.account:single||f.account
+  if(claimed!==fact.account||f.owned&&!f.account&&!fact.symbol)return false
+  if(fact.field&&/\bcash\b/i.test(f.around)&&fact.field!=='cash'&&!/\b(?:total|value|worth|gains?|loss(?:es)?|profits?|realized|unrealized|contributed|deposit\w*|dividends?|p&l)\b/i.test(f.around))return false
+  if(fact.field==='cash'&&/\b(?:worth|total)\b/i.test(f.around)&&!/\bcash\b/i.test(f.around))return false
+  // Date. The snapshot proves only its own day. A reply without a date takes the date of the question.
+  const wanted=ctx.asked.accountDates?.past||[],stands=t=>covers(t,fact.day)||t.since&&cumulative.test(fact.field)
+  // A saved paper balance cannot establish today's cash after a missed scan.
+  if(fact.account==='paper'&&fact.field==='cash'&&fact.day!==localDay()){
+   if(f.time?.now||/\b(?:today|right now|currently)\b/i.test(ctx.sentence))return false
+   if(fact.day&&!f.time?.past&&!wanted.length)return false
+  }
+  if(fact.field&&!(f.time?f.time.now||f.time.past.every(stands):wanted.every(stands)))return false
+  // An order is not a cash balance.
+  if(!fact.field&&fact.kind!=='percent'&&(wanted.length||f.time?.past)&&(/\bcash\b[^,;]{0,40}$/i.test(f.before)||/^\s*(?:in |of )?cash\b/i.test(f.next)))return false
+ }else if(f.account&&!f.owned&&!f.metric&&f.kind==='money'&&fact.symbol&&fact.period&&!fact.origin&&!fact.given&&holdings.test(f.around))return false
  // Company
  if(f.symbol==='peers'){if(!fact.origin)return false}
  else if(fact.symbol&&(f.symbol?fact.symbol!==f.symbol:ctx.several))return false
@@ -514,7 +721,9 @@ function supports(fact,f,ctx){
  // Arithmetic on supplied numbers says nothing about a real company.
  if(fact.given&&f.owned&&!ctx.credit.user||fact.input&&!ctx.working||fact.generic&&/\b(?:its|it|the (?:stock|company|shares?|business|firm))\b/i.test(ctx.sentence))return false
  if(fact.personal&&!(f.metric?/\byour\b/i:/\b(?:you|your|with)\b/i).test(ctx.sentence))return false
- if(f.metric&&!f.metric.includes(fact.metric)&&!(fact.given&&(fact.derived||!fact.metric))&&!(!fact.metric&&(ctx.loose||fact.origin)))return false
+ if(fact.metric==='level'){
+  if(!f.metric?.some(m=>['price','high','low'].includes(m))||!/\b(?:fib\w*|retrace\w*|extensions?|levels?|swings?|support|resistance|pivots?|zones?|lines?|drawings?)\b/i.test(ctx.sentence)||/\b(?:trad(?:es?|ing)|clos(?:ed?|es|ing)|price (?:is|was)|currently|now|last)\s*(?:at|near|around)?\s*$/i.test(f.before))return false
+ }else if(f.metric&&!f.metric.includes(fact.metric)&&!(fact.given&&(fact.derived||!fact.metric))&&!(!fact.metric&&(ctx.loose||fact.origin)))return false
  // Unit. A bare context number can be money or a percentage, never a multiple.
  if(fact.kind?!(fact.kind===f.kind||f.kind==='number'||fact.kind==='number'&&f.kind==='money'):f.kind==='multiple')return false
  // Amount, to the precision shown. "$1 billion" is too coarse for $1.4 billion.
@@ -531,6 +740,14 @@ function supports(fact,f,ctx){
   if(f.period&&f.period!==fact.period)return false
   if(fact.period==='quarter'&&f.period!=='quarter'&&!ctx.quarterly&&!ctx.any?.some(p=>p.size!=='year'))return false
   if(f.latest&&fact.newest===false)return false
+  if(fact.period==='fiscal year'&&fact.newest===false&&!f.year&&/\b(?:last|latest|most recent) (?:(?:completed|reported|full) )?fiscal year\b/i.test(f.around))return false
+ }
+ // An older balance needs its date in the reply, and so does each of several requested ones. A quarter is never the year-end.
+ if(balance.includes(fact.metric)&&fact.period==='point'&&!f.stamp&&!f.past){
+  const closing=/\byear[- ]end\b|\bend of (?:the |its |last |that )*(?:fiscal |calendar )?year\b/i.test(f.around)
+  if(ctx.asked.periods.length>1&&!f.dated)return false
+  if(fact.older&&!ctx.any&&!(fact.lastClose&&(closing||f.period==='fiscal year')))return false
+  if(fact.close===false&&(closing||f.period==='fiscal year'))return false
  }
  // Balances with their own date are checked by sameTime.
  if(ctx.any&&!fact.origin&&!fact.given&&(['fiscal year','quarter','TTM'].includes(fact.period)||balance.includes(fact.metric)&&!f.stamp&&!f.past)&&!ctx.any.some(p=>inPeriod(fact,p,f.period)))return false
@@ -549,7 +766,8 @@ const rsiGuide=[20,30,50,70,80],fibonacci=[23.6,38.2,50,61.8,78.6,100,127.2,161.
 function failures(sentence,ctx,carried){
  sentence=joinDates(sentence)
  const mentions=ctx.mentions(sentence),list=figuresIn(sentence,mentions),symbols=[...new Set(mentions.map(m=>m.symbol))]
- if(!list.length)return {count:0,bad:0,symbols}
+ const account=ctx.accounts.length?accountsFor(sentence,list,ctx.account):undefined
+ if(!list.length)return {count:0,bad:0,symbols,account}
  const groups=[...sentence.matchAll(group)].filter(m=>!/\b(?:with|than|versus|vs\.?|unlike|to|above|below|its|their)\s+(?:its |their |the |other )?$/i.test(sentence.slice(0,m.index)))
  const ordered=/\brespectively\b/i.test(sentence)&&symbols.length===list.length
  const said=Object.fromEntries(Object.entries(credits).map(([k,re])=>[k,re.test(sentence)])),any=Object.values(said).some(Boolean)
@@ -563,35 +781,42 @@ function failures(sentence,ctx,carried){
   f.symbol=ordered?symbols[i]:owner?.symbol||pair||(others?'peers':before?.symbol)||(symbols.length===1?symbols[0]:carried)
   f.owned=!!f.symbol;f.symbol||=ctx.several?undefined:ctx.targets[0]
   const from=list[i-1]?.end??0
+  f.around=sentence.slice(from,list[i+1]?.start??sentence.length)
   f.before=sentence.slice(from,f.start);f.next=sentence.slice(f.end,f.end+12)
   Object.assign(f,periodOf(sentence,f,list),stampOf(sentence,f,list))
+  if(ctx.accounts.length)f.time=accountTimeOf(sentence,f,list,ctx.prior())
   if(!f.year&&!f.date&&!f.stamp&&!f.past&&ctx.setting(sentence)){f.stamp=f.set=ctx.setting(sentence);f.year=Number(f.stamp.to.slice(0,4))}
   if(f.kind==='number'&&f.metric?.includes('rsi')&&rsiGuide.includes(f.n)&&/\b(?:above|below|over|under|near|of|at)\s*$/.test(f.before)&&/\b(?:above|below|over|under|usually|often|typically|considered|called)\b/i.test(sentence))return
   if(f.kind==='percent'&&fibonacci.includes(f.n)&&/\b(?:fib\w*|retrace\w*|extension)\b/i.test(sentence))return
   const needs=periodNeeds(sentence,f,i,list,ctx)
   if((needs.length?needs:[undefined]).some(any=>!ctx.facts.some(fact=>supports(fact,f,{...ctx,any,credit,sentence,working:showing,remark:remark(sentence,f,mentions),imagined:imagined(sentence,f),daily:/\b(?:daily(?! (?:chart|interval|candle|bar))|today|(?:1|one)[- ]day|last day|session|intraday)\b/i.test(sentence)}))))bad++
  })
- return {count:list.length,bad,symbols}
+ return {count:list.length,bad,symbols,account}
 }
 // Returns the reply without unsupported points, or null when its conclusion or most of its figures fail.
-export function checkReply(text,{facts,targets=[],mentions=()=>[],loose=false,opening=true,asked={periods:[]}}){
- const ctx={facts,targets,mentions,loose,asked,spoken:()=>spoken,several:targets.length>1,quarterly:/\bquarter(?:ly)?\b|\bQ[1-4]\b|\bthree months\b/i.test(text),
+// `refuse` rejects a sentence for a reason other than its figures, such as an unsupported cause.
+export function checkReply(text,{facts,targets=[],mentions=()=>[],loose=false,opening=true,asked={periods:[]},refuse=()=>false}){
+ const ctx={facts,targets,mentions,loose,asked,accounts:[...new Set(facts.map(f=>f.account).filter(Boolean))],account:undefined,spoken:()=>spoken,prior:()=>prior,several:targets.length>1,quarterly:/\bquarter(?:ly)?\b|\bQ[1-4]\b|\bthree months\b/i.test(text),
   // A heading or an earlier sentence can set the year, as in "In 2020 it looked cheap. Its P/E was 20×."
   setting:sentence=>under||(/\b(?:was|were|had|traded|stood|then)\b/i.test(sentence)?earlier:undefined)}
  // "Here are the Q1 2026 results." sets the quarter for the lines after it.
- let under,earlier,spoken=[]
+ let under,earlier,spoken=[],prior,title
  const heading=line=>/^\s*(?:#{1,4} .+|\*\*[^*]+\*\*:?)\s*$/.test(line)
- let dropped=0,checked=0,first=opening,carried
+ let dropped=0,checked=0,refused=0,first=opening,carried
  const lines=text.split('\n').map(line=>{
   if(!line.trim())return line
   const dated=t=>{const list=calendar(joinDates(t)).filter(d=>d.size==='year'||d.size==='quarter');return list.length===1?list[0]:undefined}
-  earlier=undefined
-  if(heading(line)&&!figuresIn(line).length){under=dated(line);spoken=[];return {title:line}}
+  earlier=undefined;prior=title
+  if(heading(line)&&!figuresIn(line).length){under=dated(line);prior=title={heading:true,text:joinDates(line.replaceAll('**',''))};spoken=[];if(ctx.accounts.length)ctx.account=accountsFor(line,[]);return {title:line}}
   const bullet=line.match(/^\s*(?:[•*-]|\d+[.)])\s+/)?.[0]||'',kept=[]
   for(const [i,sentence] of splitSentences(line.slice(bullet.length)).entries()){
-   const plain=sentence.replaceAll('**',''),result=failures(plain,ctx,/\b(?:its|it|the (?:company|stock|shares))\b/i.test(plain)?carried:undefined)
+   const plain=sentence.replaceAll('**','')
+   if(refuse(plain)){if(first)return null;refused++;if(!i)break;continue}
+   const result=failures(plain,ctx,/\b(?:its|it|the (?:company|stock|shares))\b/i.test(plain)?carried:undefined)
    if(result.symbols.length===1)carried=result.symbols[0]
+   if(result.account)ctx.account=result.account
    earlier=result.count?undefined:dated(plain)||earlier
+   if(result.count)prior=title;else if(accountTimes(joinDates(plain)).length)prior={text:joinDates(plain)}
    if(!result.count){const list=periodsIn(joinDates(plain)).filter(d=>d.size==='quarter');if(list.length)spoken=list}
    if(result.count)checked++
    if(!result.bad){kept.push(sentence);first=false;continue}
@@ -609,7 +834,7 @@ export function checkReply(text,{facts,targets=[],mentions=()=>[],loose=false,op
   const next=lines.findIndex((x,j)=>j>i&&x?.title)
   return lines.slice(i+1,next<0?undefined:next).some(x=>typeof x==='string'&&x.trim())
  })
- return {text:out.map(l=>l.title??l).join('\n').trim(),dropped}
+ return {text:out.map(l=>l.title??l).join('\n').trim(),dropped,...(refused&&{refused})}
 }
 // Amounts in the user's own words that no saved figure supports, as typed.
 export function unverified(question,facts,supplied=''){
@@ -619,7 +844,8 @@ export function unverified(question,facts,supplied=''){
 const usual=['pe','cap','revenue','revenueGrowth','operatingMargin','eps','fcf']
 // Finished lines for the metrics a question names, or a short overview.
 // `depth` adds earlier fiscal years for questions about a trend.
-export function factLines(facts,question,limit=12,depth=1){
+export const factLines=(...args)=>pickFacts(...args).map(f=>f.text)
+export function pickFacts(facts,question,limit=12,depth=1){
  question=question.replace(/\b(?:too|so|very|that|this|how|pretty|really) (?:high|low)\b/gi,' ')
  const asked=new Set(metricsIn(question).flatMap(m=>m.ids)),seen={}
  if(/\b(?:valu\w+|cheap|expensive|overvalued|undervalued|multiples?)\b/i.test(question))for(const id of Object.values(valuationIds).concat('cap'))asked.add(id)
@@ -628,7 +854,7 @@ export function factLines(facts,question,limit=12,depth=1){
   const key=f.symbol+f.metric+f.period
   if(!f.text||!ids.includes(f.metric)||(seen[key]||0)>=(f.period==='fiscal year'?depth:1))return false
   seen[key]=(seen[key]||0)+1;return true
- }).slice(0,limit).map(f=>f.text)
+ }).slice(0,limit)
  const lines=asked.size?pick([...asked]):[]
  return lines.length?lines:pick(usual)
 }

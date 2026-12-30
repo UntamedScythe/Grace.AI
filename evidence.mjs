@@ -71,6 +71,8 @@ export async function filings(cik){
    }
    const text=plain(await (await sec(url)).text())
    const parts=passages(text,deals.includes(r)?/\b(merger|acquisition|closing conditions|termination fee|tender offer|definitive agreement)\b/gi:earnings.includes(r)?/\b(outlook|guidance|we expect|we anticipate|forecast|projected)\b/gi:/\b(liquidity and capital resources|material weakness|going concern|impairment|customer concentration|cash used in|material adverse)\b/gi,3)
+   // Exposure to policy, trade rules and large customers, for questions about bills and contracts.
+   if(r===report)parts.push(...passages(text,/\b(?:export (?:controls?|licen[cs]es?|restrictions?)|tariffs?|sanctions|proposed legislation|sales (?:in|to) China|customers in China|government contracts?)\b/gi,2).filter(p=>!parts.includes(p)))
    evidence.push({date:r.date,form:r.form,url,items:r.items,parts})
   }catch{evidence.push({date:r.date,form:r.form,url:r.index,parts:[]})}
  }

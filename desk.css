@@ -83,12 +83,28 @@ textarea{display:block;width:100%;min-height:155px;background:#111f2e;color:#dce
 #chat #q{field-sizing:content;min-width:0;min-height:42px;max-height:min(28vh,240px);margin:0;padding:9px 11px;line-height:22px;border-radius:10px;overflow-wrap:anywhere;overflow-y:auto;resize:none}
 #chat #q:focus{outline:1px solid #67e1bc}
 #chat #send{min-height:42px}
-#chat #expandDraft{grid-area:2/2;font-size:12px;padding:7px;color:#94caff;background:transparent}
-#chat #keep{grid-area:2/1;padding:7px}
+#chat #expandDraft{grid-column:2;font-size:12px;padding:7px;color:#94caff;background:transparent}
+#chatNotice{grid-column:1/-1;padding:9px 11px;border-left:3px solid #f5bd71;background:#1b2836;border-radius:0 8px 8px 0;font-size:13px;color:#e6edf7}
+#chatNotice.asked{background:#2b2c2a}
+#chatNotice p{margin:0 0 7px;overflow-wrap:anywhere}
+#chatNotice div{display:flex;flex-wrap:wrap;gap:6px}
+#chatNotice button{padding:6px 10px;font-size:12px}
+#chatTools{grid-column:1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-width:0;font-size:12px;color:#a5bfd6}
+#chatTools label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#chatTools select{padding:5px 7px;font-size:12px;width:auto;margin:0}
+#chatTools #keep{width:auto;flex:1;padding:7px;text-align:left}
+.given{display:block;margin-top:9px;color:#91b3d3;font-size:12px}
+.replyTools{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;white-space:normal}
+.replyTools button,.replyTools .flagReply{display:inline-block;margin:0;padding:5px 0;font-size:12px;color:#94caff;background:transparent;text-align:left}
+.replyTools .flagReply{color:#9cb3cb}
+.replyTools button:disabled{color:#8095a9}
+.evidence{margin:4px 0 0;padding:0 0 0 17px;font-size:12px;line-height:1.55;color:#c4d3e2;white-space:normal}
+.evidence li{margin:3px 0;overflow-wrap:anywhere}
 #draftDialog{width:min(850px,95vw);max-height:92dvh;padding:20px;background:#101d29;color:#e6edf7;border:1px solid #34495e;border-radius:16px}
 #draftDialog::backdrop{background:#030a12cb}
 #draftDialog #chat #q{min-height:35dvh;max-height:65dvh;grid-column:1/-1}
 #draftDialog #expandDraft,#draftDialog #keep{display:none}
+#draftDialog #chatTools{grid-column:1}
 #draftDialog #send{grid-column:2}
 #messages article{overflow-wrap:anywhere;white-space:pre-wrap}
 #keep{width:100%;font-size:12px;color:#a5bfd6;background:transparent}

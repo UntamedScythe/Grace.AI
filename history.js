@@ -78,7 +78,7 @@ function displayThread(c){
  currentThread=c?.id||null;historyLog=c?.messages||[];generation++
  $('messages').replaceChildren()
  $('threadName').textContent=c?.title||'New conversation'
- $('chatState').textContent=c?'Saved locally':''
+ $('chatState').textContent=!c?'':historyLog.some(m=>m.role==='assistant')?'Saved locally · Evidence lists last until a conversation is reopened. Ask again to use current data.':'Saved locally'
  for(const m of historyLog){
   const item=element('article')
   const title=element('small',(m.role==='user'?'You':'Grace')+(m.topic?' · '+m.topic:'')+' · '+new Date(m.time).toLocaleString())
@@ -88,6 +88,7 @@ function displayThread(c){
   item.append(title,content);$('messages').append(item)
  }
  $('messages').scrollTop=$('messages').scrollHeight
+ showAlignment()
 }
 function showError(id,e){$(id).textContent=e.message}
 function guarded(id,fn){return async e=>{try{if(chatBusy)throw Error('Wait for the current reply before changing conversations or restoring.');$(id).textContent='';await fn(e)}catch(err){showError(id,err)}}}
@@ -170,7 +171,7 @@ function initHistory(data){
  $('storageSummary').textContent='Grace.sqlite · Automatic daily and weekly copies while Grace is running. A safety copy is made before database upgrades.'
  $('library').onclick=()=>{$('historyModal').showModal();$('queryThread').value='';$('libError').textContent='';findThreads().catch(e=>showError('libError',e));$('queryThread').focus()}
  $('closeHistory').onclick=()=>$('historyModal').close()
- $('clear').onclick=()=>{if(!chatBusy){displayThread();$('q').value='';$('q').focus()}}
+ $('clear').onclick=()=>{if(!chatBusy){$('q').value='';displayThread();$('q').focus()}}
  $('findThread').onsubmit=e=>{e.preventDefault();findThreads().catch(e=>showError('libError',e))}
  $('queryThread').oninput=()=>findThreads().catch(e=>showError('libError',e))
  $('importThread').onclick=guarded('libError',async()=>{
@@ -214,7 +215,7 @@ async function startGrace(){
   const fresh=!Object.keys(data.settings).length&&!data.count&&!data.threads.length
   if(fresh)prefs.research='no'
   $('online').checked=prefs.research!=='no'
-  initCharts();initWorkspace(data);initHistory(data);initAlerts(data);initDisclosures();initWallet();initPaper();initPanel();initGrace();initVoice();initVideos();initPodcasts();initFinancials();initOptions()
+  initCharts();initWorkspace(data);initHistory(data);initAlerts(data);initDisclosures();initWallet();initPaper();initPanel();initChatContext();initGrace();initVoice();initVideos();initPodcasts();initFinancials();initOptions()
   selectList(Math.min(lists.length-1,Number(prefs.active)||0));filters();statusAI()
   saveStatus('SQLite · Saved on this PC')
   initWelcome(fresh)

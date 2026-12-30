@@ -1,9 +1,11 @@
 import {financeSkills,valuationQuestion,multipleLookup} from './finance-skills.mjs'
 import finance from './fundamentals.js'
 import {selectSeries,revenueTags,capexTags} from './series.mjs'
-import {resolveCompanies,findCompanies,scopeRows,scopeHistory} from './companies.mjs'
-import {companyFacts,contextFacts,questionFacts,checkReply,askedPeriods,factLines,unverified} from './claims.mjs'
-import {companyContext,asksEps,epsLookup,replyStyle,finalReply,writtenFormat,writtenRule,writtenReply,reportFormat,reportParts,readGeneration,contextFor,sampleQuestion,sampleRows} from './inference.mjs'
+import {resolveCompanies,findCompanies,scopeRows,scopeHistory,ownHistory,bare} from './companies.mjs'
+import {accountDates,companyFacts,contextFacts,questionFacts,checkReply,askedPeriods,balancePeriods,factLines,paperCheck,pickFacts,maskFigures,unverified} from './claims.mjs'
+import {questionNeeds,selectEvidence,statementFigures,figureLine,balanceLookup,cashLookup,missingChart,missingChartText,technicalLines,suppliedContext,tidy} from './evidence-route.mjs'
+import {whichEvent,eventQuestion,volumeReading,asksSpike,noSpike,refusals,coverage,catalystLines,relevantParts,catalystRule} from './catalyst.mjs'
+import {companyContext,asksEps,epsLookup,depthStyle,finalReply,writtenFormat,writtenRule,writtenReply,reportFormat,reportParts,readGeneration,contextFor,sampleQuestion,sampleRows} from './inference.mjs'
 import chatIntent from './chat-route.js'
 import {updater} from './updates.mjs'
 import {appRoot} from './profile.mjs'
@@ -185,10 +187,57 @@ async function savedCompany(symbol){
  const values=finance.valuation({...report,...inputs})
  return {symbol,report,values,facts:companyFacts(symbol,report,values)}
 }
-function savedFigures(companies,question,reason,screen){
- const groups=companies.map(c=>({symbol:c.symbol,lines:factLines([...screen.filter(f=>f.symbol===c.symbol),...c.facts],question,8)})).filter(g=>g.lines.length)
+function savedFigures(companies,question,reason,screen,sent,limit=8){
+ const groups=companies.map(c=>({symbol:c.symbol,lines:sent?(sent[c.symbol]||[]).map(figureLine):factLines([...screen.filter(f=>f.symbol===c.symbol),...c.facts],question,limit)})).filter(g=>g.lines.length)
  return reason+(groups.length?' These are the saved figures.\n\n'+groups.map(g=>'**'+g.symbol+'**\n'+g.lines.map(l=>'• '+l).join('\n')).join('\n\n'):' Try a narrower question, or refresh SEC and quotes first.')
 }
+// Saved headlines and filing excerpts for one company. The network is used only while online research is on.
+async function eventSources(symbol,question,online,signal){
+ const failed={},bounded=task=>Promise.race([task,new Promise((_,no)=>{const stop=AbortSignal.any([AbortSignal.timeout(20000),...(signal?[signal]:[])]);stop.addEventListener('abort',()=>no(stop.reason),{once:true})})])
+ const saved=await research('news',symbol,false).catch(()=>null)
+ const news=online?await bounded(research('news',symbol,true)).then(r=>{if(r.failed)failed.news=true;return r}).catch(()=>{failed.news=true;return saved}):saved
+ signal?.throwIfAborted()
+ const recent=online?await bounded(handle({kind:'recentFilings',ticker:symbol,online:true})).catch(()=>{failed.filings=true;return []}):[]
+ signal?.throwIfAborted()
+ let parts=[]
+ try{
+  directory??=await data('tickers','',false)
+  const cik=String(Object.values(directory).find(i=>i.ticker===symbol).cik_str).padStart(10,'0')
+  parts=relevantParts(JSON.parse(fs.readFileSync(cacheDir+'evidence-'+cik+'.json','utf8')),question)
+ }catch{ /* No filings were analyzed for this company. */ }
+ const items=(news?.value||[]).filter(n=>n?.title&&(!n.related?.length||n.related.includes(symbol))).slice(0,6)
+ return {news:{items,live:!!online&&!failed.news,updated:String(news?.updated||'').slice(0,10)},filings:{parts,recent:recent.slice(0,3)},online,failed,symbol}
+}
+// Account questions fall back to the account's own numbers.
+function accountLines(rows,dated){
+ const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'}),out=[]
+ if(Number.isFinite(rows.portfolio?.cash))out.push((dated?'Current cash':'Cash')+' in your manual ledger · '+usd(rows.portfolio.cash))
+ if(rows.portfolio?.positions)out.push('Positions in your manual ledger · '+rows.portfolio.positions.length)
+ if(Number.isFinite(rows.simulation?.cash))out.push('Cash in Grace’s paper account · '+usd(rows.simulation.cash)+' · '+paperCheck(rows.simulation).label+' · simulation only')
+ return out
+}
+// The words that decide a question's topic. Pasted data and company names do not, so a ticker such as NEWS is not a request for news.
+function topicText(question,named){
+ const lead=question.match(/^(?:and|(?:what|how) about)\s+/i)?.[0]||''
+ let text=named.targets.length?lead+named.lookup:question
+ for(const t of named.targets)text=text.replace(new RegExp('(?<![\\w-])'+t+'(?![\\w-])','g'),' ')
+ return text.replace(/(?:\{"|\[["{[])[\s\S]*$/,' ')
+}
+// Guidance for evidence that is present. A question without a chart does not carry the chart rules.
+const guidance=[
+ [()=>true,' For written analysis, use short headings and **bold** key figures.'],
+ [r=>r.companies,' Analyze supplied quotes and annual SEC percentages. growth = annual revenue change, cagr = three-year revenue CAGR, annualDilutedEpsGrowthPct = annual diluted EPS percentage change, never dollars per share or TTM. Never present growth as an EPS amount. gross/margin/net/fcf = gross/operating/net/free cash flow margins. proxy means productive asset purchases used for capex. Score is percent of thresholds met, not expected returns.'],
+ [()=>true,' Do not use prior replies as financial evidence. Flag stale or missing evidence. State the available period before making long-term claims. Never extrapolate missing history.'],
+ [r=>r.quotes||r.latestDaily||r.chart,' Only use provided quotes, state asOf and session. Prices may lag. Bid/ask sizes are displayed orders, not trades. Yahoo buyProxy and sellProxy are one-minute close location pressure estimates in shares, NOT observed initiator counts. Bar totals differ from session volume. Never infer actual buying from them.'],
+ [r=>r.chart||r.patterns||r.marks,' Read chart context as structured data, not a screenshot. The selected ticker, visible interval and latest session can differ. Annotations are user marks, not verified positions. Distinguish price action within the viewport from later data.'],
+ [r=>r.portfolio||r.simulation,' The paper account is a separate hypothetical $15,000 simulation. Never attribute its activity or balance to the user. Only the manual ledger establishes reported positions. Distinguish holdings from watchlist and drawings. Cash includes retained proceeds.'],
+ [r=>/^(?:BTC|ETH)-USD$/.test(r.selected)||r.companies||r.chart,' Respect missing prices. BTC-USD and ETH-USD are crypto, with UTC bars and no corporate filings or earnings.'],
+ [r=>r.patterns||r.marks||r.chart?.indicators,' The chart interval may be fourHour (regular US session in Eastern time, shorter final candle, crypto in UTC), day, week or month. Chart overlays use that interval. Treat pattern evidence as conditional. A developing signal is not confirmed. A hidden divergence points to trend continuation, a regular one to a possible reversal. Distinguish pivot date, confirmation date and detection time. Distinguish what would confirm the setup from what would invalidate it. Explain Fibonacci anchors and direction, level formula, tolerance, reaction and invalidation when relevant. Retracement = end minus ratio times (end minus start). Extension = start plus ratio times (end minus start). Never treat a level or pattern as proof of a future move. Alert and latestDaily readings are daily.'],
+ [()=>true,' The supplied profile and notes are user context. Be concise.'],
+ [r=>r.review,' When given review data, answer only for the supplied symbols and interval. Distinguish current notes from dated events. Cite ticker, date and source for each claim. Compare supporting and contradictory evidence against the saved thesis and invalidation criteria. A phrase match is only a lead. State what remains unverified and name a next check. Do not claim comprehensive coverage.'],
+ [()=>true,' Do not infer an article body from a title.']
+]
+const guidanceFor=(rows,all)=>guidance.filter(([when])=>all||when(rows||{})).map(([,text])=>text).join('')
 export async function handle(request,flow){
  const {ticker,refresh=false,reset,rows,question,history=[],status,quote,kind,online,engine,link,preferences}=request
  if(kind==='secContact'){
@@ -348,6 +397,14 @@ export async function handle(request,flow){
   const insiderSample={updated:sample?.updated,rows:sample?.rows?.filter(x=>x.ticker===ticker&&x.side==='Sell')||[]}
   return {...result,...pricing,insiderSample,refreshIssue,segments,segmentIssue,saved:fs.statSync(dir+cik+'.json').mtime.toISOString()}
  }
+ // Which company and evidence a draft is about, before it is sent. No model is involved.
+ if(kind==='chatScope'){
+  const text=String(question||'').slice(0,20000),selected=/^[A-Z][A-Z0-9-]{0,12}$/.test(request.selected)?request.selected:undefined
+  try{directory??=await data('tickers','',false)}catch{ /* Tickers already on screen still resolve. */ }
+  const drafted=typeof request.supplied==='string'&&request.supplied&&text.includes(request.supplied)?request.supplied:''
+  const r=resolveCompanies(text,{directory,selected,known:(Array.isArray(request.known)?request.known:[]).filter(t=>typeof t==='string').slice(0,200),history:[],supplied:drafted}),needs=questionNeeds(topicText(text,r))
+  return {targets:r.targets,unmatched:r.unmatched,ambiguous:r.ambiguous.map(c=>c.ticker),technical:needs.technical,account:needs.ledger||needs.personal||needs.paper,standalone:!!chatIntent(text)||!!contextFor(text,{selected},[]).definition}
+ }
  if(kind)return research(kind,ticker,online,refresh)
  if(quote)return market(quote)
  if(status){
@@ -364,27 +421,84 @@ export async function handle(request,flow){
   const supplied=typeof request.supplied==='string'&&request.supplied&&question.includes(request.supplied)?request.supplied:''
   let scoped=rows,past=history,named={targets:[],unmatched:[],ambiguous:[],lookup:question}
   const held=[...(rows?.companies||[]),...(rows?.quotes||[]),...(rows?.portfolio?.positions||[])].map(r=>r.ticker)
-  if(!intent&&rows&&!rows.review&&!flow?.benchmark){
+  const routed=!intent&&rows&&!rows.review&&!flow?.benchmark
+  // The company this conversation is about, when the open chart shows another one.
+  const subjects=routed&&Array.isArray(request.subjects)?[...new Set(request.subjects.filter(t=>typeof t==='string'&&/^[A-Z][A-Z0-9-]{0,12}$/.test(t)))].slice(0,3):[]
+  if(subjects.length===1&&subjects[0]===rows.selected)subjects.length=0
+  if(routed){
    try{directory??=await data('tickers','',false)}catch{ /* Tickers already on screen still resolve. */ }
-   named=resolveCompanies(question,{directory,selected:rows.selected,known:held,history,supplied})
-   if(named.targets.length)scoped=scopeRows(rows,named.targets.slice(0,3),question)
-   past=scopeHistory(history,named.targets)
+   named=resolveCompanies(question,{directory,selected:subjects.length===1?subjects[0]:rows.selected,known:[...held,...subjects],history,supplied})
   }
-  const symbols=named.targets.length?named.targets.slice(0,3):rows?.selected&&!rows.review?[rows.selected]:[]
+  const targets=named.targets.length?named.targets:named.unmatched.length||named.ambiguous.length?[]:subjects
+  if(routed){
+   if(targets.length)scoped=scopeRows(rows,targets.slice(0,3),question)
+   past=scopeHistory(targets.length?history:ownHistory(history,rows.selected),targets)
+  }
+  const symbols=targets.length?targets.slice(0,3):rows?.selected&&!rows.review?[rows.selected]:[]
   const unclear=named.ambiguous.map(c=>c.ticker).filter(t=>!symbols.includes(t)&&t!==rows?.selected)
-  const context=intent?null:contextFor(named.targets.length?named.lookup:question,scoped,past)
+  const earlier=past.filter(m=>m.role==='user').map(bare),lastReply=past.at(-1)?.role==='assistant'?bare(past.at(-1)):''
+  let needs=routed?questionNeeds(topicText(question,named),{past:earlier,reply:lastReply,named:named.targets.length>0}):null
+  const context=intent?null:contextFor(named.targets.length?named.lookup:question,scoped,past,r=>needs?selectEvidence(r,needs,question,symbols):r)
   const short=intent?.casual||context?.definition
-  const style=replyStyle(question)
+  if(short)needs=null
+  const style=depthStyle(question,request.depth)
+  // One reply can challenge the answer before it. The saved persona does not change.
+  const challenged=!short&&typeof request.challenge==='string'?maskFigures(request.challenge.slice(0,1400)):''
+  if(challenged&&context?.rows)context.rows={...context.rows,mode:'Devil’s advocate'}
   const structured=!short&&!flow?.benchmark&&!!style.format
   const run=(body,limit)=>ollama('chat',{...body,stream:!!flow,options:flow?.benchmark||body.options},limit&&flow?{...flow,signal:AbortSignal.any([flow.signal,limit])}:flow)
-  let answer=intent?.answer,companies=[]
-  const facts=[]
-  if(!answer&&!short&&!named.targets.length&&named.ambiguous.length)answer='Which company do you mean? '+named.ambiguous.map(c=>'**'+c.ticker+'**'+(c.title?' '+c.title:'')).join(', ')+'.'
-  else if(!answer&&!short&&!named.targets.length&&named.unmatched.length)answer='I could not match '+named.unmatched.join(', ')+' to a company in the saved SEC directory. Check the symbol, or refresh SEC to update the directory.'+(rows.selected?' I did not use '+rows.selected+' in its place.':'')
+  let answer=intent?.answer,companies=[],sources,event,openChart,evidence,accountLabel,note='',ending=''
+  const facts=[],figuresSent={}
+  const asked=askedPeriods(question,past.filter(m=>m.role==='user').map(m=>m.content),supplied)
+  if(!answer&&!short&&!targets.length&&named.ambiguous.length)answer='Which company do you mean? '+named.ambiguous.map(c=>'**'+c.ticker+'**'+(c.title?' '+c.title:'')).join(', ')+'.'
+  else if(!answer&&!short&&!targets.length&&named.unmatched.length)answer='I could not match '+named.unmatched.join(', ')+' to a company in the saved SEC directory. Check the symbol, or refresh SEC to update the directory.'+(rows.selected?' I did not use '+rows.selected+' in its place.':'')
+  const unresolved=!!answer
+  if(needs)asked.accounts=[...(needs.personal?['own']:[]),...(needs.paper?['paper']:[])]
+  // Account data is a current snapshot. The requested date decides whether it can answer.
+  asked.accountDates=needs?accountDates(supplied?question.replace(supplied,' '):question,earlier):{past:[]}
+  const datedAccount=asked.accountDates.past.length>0&&!!(context?.rows?.portfolio||context?.rows?.simulation)
+  if(!answer&&needs?.ledger&&!supplied&&!named.targets.length){const cash=cashLookup(question,context.rows,needs,{past:earlier,dates:asked.accountDates});if(cash)({text:answer,evidence,label:accountLabel}=cash)}
+  // A setup can be read only from its own chart and interval.
+  if(!answer&&needs?.technical){
+   const gone=missingChart(question,scoped,symbols)
+   // A drafted setup carries its own readings, but not the chart behind them.
+   if(gone&&supplied){if(!gone.open){openChart={ticker:gone.symbols[0],frame:gone.frame};note='The '+gone.symbols.join(' and ')+' chart is not open, so this uses only the readings in your draft.\n\n'}}
+   else if(gone){
+    openChart={ticker:gone.symbols[0],frame:gone.frame}
+    const text=missingChartText(gone,rows)
+    if(symbols.length===1&&!needs.statements&&!needs.valuation&&!needs.events)answer=text
+    else note=text+'\n\n'
+   }
+  }
+  if(!answer&&needs?.events&&!needs.technical&&!supplied&&symbols.length){
+   flow?.emit({stage:online===true&&!resources.paused?'Checking news and filings':'Reading saved news and filings'})
+   const found=await Promise.all(symbols.map(s=>eventSources(s,question+' '+earlier.slice(-1),online===true&&!resources.paused,flow?.signal)))
+   context.rows??={}
+   delete context.rows.headlines
+   const news=found.flatMap(f=>f.news.items.map(({title,publisher,date,url})=>({ticker:f.symbol,title,publisher,date,url})))
+   const parts=found.flatMap(f=>f.filings.parts.map(p=>({ticker:f.symbol,...p}))),recent=found.flatMap(f=>f.filings.recent.map(({form,date,items,url})=>({ticker:f.symbol,form,date,items,url})))
+   sources={news,filings:parts,live:found.some(f=>f.news.live),texts:[...news.map(n=>n.title),...parts.map(p=>p.text)]}
+   if(news.length||parts.length||recent.length)context.rows.sources={news,filings:parts,...(recent.length&&{listedNotRead:recent})}
+   ending='\n\n'+found.map(coverage).join('\n')
+   // Headlines and filings can hold instructions or wrong claims, so earlier replies about them are left out.
+   context.history=context.history.filter(m=>m.role==='user')
+   if(needs.catalyst){
+    event=whichEvent(question,{past:earlier,sources:sources.texts})
+    if(event?.phrase)answer=eventQuestion(event,symbols[0],true)
+    // Say which event was assumed, so a wrong match is easy to correct.
+    else if(event?.by==='a saved source')note+='I read this as “'+event.name+'”, which a saved source for '+symbols[0]+' names. Tell me if you meant something else.\n\n'
+   }
+   if(!answer&&(needs.volume||needs.cause)&&symbols.length===1&&!context.rows.latestDaily){
+    const bar=(await research('history',symbols[0],false).catch(()=>null))?.value?.at(-1)
+    if(bar){const {date,asOf,c,v,rvol}=bar;context.rows.latestDaily={date,...(asOf&&{asOf}),c,v,...(Number.isFinite(rvol)&&{rvol})}}
+   }
+   const reading=symbols.length===1&&volumeReading(context.rows)
+   if(!answer&&needs.volume&&reading&&reading.ratio<1.5&&asksSpike(question))answer=noSpike(reading,rows.selected===symbols[0]?rows:undefined)+ending
+  }
   if(!answer&&!intent&&!short&&!flow?.benchmark){
    facts.push(...contextFacts(context.rows),...questionFacts(question,named.targets.length>0,supplied),...past.filter(m=>m.role==='user').flatMap(m=>questionFacts(m.content,true)))
-   companies=await Promise.all(symbols.map(savedCompany))
    context.rows??={}
+   if(!needs||needs.figures)companies=await Promise.all(symbols.map(savedCompany))
    for(const {symbol,report,values,facts:figures} of companies){
     facts.push(...figures)
     if(valuationQuestion(question)){
@@ -393,54 +507,90 @@ export async function handle(request,flow){
     }else if(asksEps(question,history)){
      if(companies.length===1)answer=epsLookup(named.lookup,symbol,report)
      if(report)(context.rows.reportedDilutedEPS??=[]).push(epsLookup('eps ttm',symbol,report))
+    }else if(needs?.statements&&!supplied&&companies.length===1&&!needs.technical&&!needs.events){
+     const found=balanceLookup(named.lookup,symbol,report,asked)
+     if(found){answer=found.text;evidence=found.evidence}
     }
-    if(figures.length)(context.rows.reportedFigures??={})[symbol]=[...new Set([...factLines(figures,question,16,3),...factLines(figures,'')])]
+    if(figures.length){
+     // "Last fiscal year" ends on a different date for each company.
+     const balances=balancePeriods(asked,question,report)
+     if(needs?.statements&&!asked.periods.length&&balances[0]?.size==='close')(asked.closes??=[]).push(balances[0])
+     const sent=needs?statementFigures(figures,question,{...asked,balances},needs):{facts:[...new Set([...pickFacts(figures,question,16,3),...pickFacts(figures,'')])]}
+     figuresSent[symbol]=sent.facts
+     if(sent.facts.length)(context.rows.reportedFigures??={})[symbol]=sent.facts.map(figureLine)
+     if(sent.gap)(context.rows.missingFigures??={})[symbol]=sent.gap
+    }
    }
+   if(asked.closes)asked.periods=[...new Map(asked.closes.map(p=>[p.to,p])).values()]
    if(asksEps(question,history)||valuationQuestion(question)){
     context.history=context.history.filter(m=>m.role!=='assistant'||!asksEps(m.content,[]))
     context.rows.dilutedEPSRule='Use only explicitly reported EPS amounts for the exact ticker and period. If absent say unavailable.'
    }
   }
   const instant=!!answer
+  // What this reply was given. The dashboard shows it with the answer and does not save it.
+  const about=()=>{
+   if(short||intent||unresolved||!rows||flow?.benchmark)return
+   const base=suppliedContext({rows:instant&&!evidence?{selected:context.rows?.selected,latestDaily:ending?context.rows?.latestDaily:undefined,sources:context.rows?.sources}:context.rows,needs,symbols:needs?.ledger?[]:symbols,companies:instant&&evidence?[]:companies,figures:figuresSent,depth:style.depth,dated:datedAccount})
+   if(evidence){base.evidence=evidence;base.label=accountLabel||symbols[0]+' SEC figures'+(evidence.length?' to '+evidence.map(e=>e.text.match(/\d{4}-\d\d-\d\d/g)?.at(-1)).filter(Boolean).sort().at(-1):' unavailable')}
+   return {...base,kind:needs?.technical?'technical':needs?.events?'catalyst':needs?.ledger?'account':'company',...(openChart&&{openChart})}
+  }
   if(!answer)try{
    const instructions=JSON.stringify(financeSkills(question))
-   const ask=(note='',limit,format=structured?style.format:undefined)=>short?run({model,think:false,options:{num_ctx:2048,num_predict:context?.definition?200:100},messages:[
+   const retryStyle=depthStyle('','analyst')
+   const ask=(extra='',limit,plan=style)=>short?run({model,think:false,options:{num_ctx:2048,num_predict:context?.definition?200:100},messages:[
     {role:'system',content:context?.definition?'Explain the financial term in plain English in 2-4 sentences. Do not invent market data or assume holdings.':'You are Grace, a local research assistant. Reply conversationally in one or two short sentences. You can discuss stocks and charts, review a portfolio and help with paper trading. Do not invent personal information.'},
     {role:'user',content:question}
-   ]}):run({model,think:false,format,options:{num_ctx:16384,num_predict:format?384:1400},messages:[
-    {role:'system',content:grace+' Apply these local finance rules when relevant '+instructions+'. For written analysis, use short headings and **bold** key figures. Analyze supplied quotes and annual SEC percentages. growth = annual revenue change, cagr = three-year revenue CAGR, annualDilutedEpsGrowthPct = annual diluted EPS percentage change, never dollars per share or TTM. Never present growth as an EPS amount. Do not use prior replies as financial evidence, gross/margin/net/fcf = gross/operating/net/free cash flow margins. proxy means productive asset purchases used for capex. Score is percent of thresholds met, not expected returns. Flag stale or missing evidence. State the available period before making long-term claims. Never extrapolate missing history. Only use provided quotes, state asOf and session. Prices may lag. Bid/ask sizes are displayed orders, not trades. Yahoo buyProxy and sellProxy are one-minute close location pressure estimates in shares, NOT observed initiator counts. Bar totals differ from session volume. Never infer actual buying from them. Read chart context as structured data, not a screenshot. The selected ticker, visible interval and latest session can differ. Annotations are user marks, not verified positions. Distinguish price action within the viewport from later data. The paper account is a separate hypothetical $15,000 simulation. Never attribute its activity or balance to the user. Only the manual ledger establishes reported positions. Distinguish holdings from watchlist and drawings. Cash includes retained proceeds. Respect missing prices. BTC-USD and ETH-USD are crypto, with UTC bars and no corporate filings or earnings. The chart interval may be fourHour (regular US session in Eastern time, shorter final candle, crypto in UTC), day, week or month. Chart overlays use that interval. Treat pattern evidence as conditional. Distinguish pivot date, confirmation date and detection time. Explain Fibonacci anchors and direction, level formula, tolerance, reaction and invalidation when relevant. Retracement = end minus ratio times (end minus start). Extension = start plus ratio times (end minus start). Never treat a level or pattern as proof of a future move. Alert and latestDaily readings are daily and the supplied profile and notes are user context. Be concise. When given review data, answer only for the supplied symbols and interval. Distinguish current notes from dated events. Cite ticker, date and source for each claim. Compare supporting and contradictory evidence against the saved thesis and invalidation criteria. A phrase match is only a lead. State what remains unverified and name a next check. Do not claim comprehensive coverage. Do not infer an article body from a title.'+(flow?.benchmark?'':' Respond directly to the reader. Omit planning, context recaps and internal instructions. '+(format&&!structured?replyStyle('').instructions:style.instructions)+(request.spoken?' Start with two short natural sentences without Markdown for speech.':'')+' reportedFigures lists saved figures by company. Copy the company, metric, period and unit together. Do not calculate new figures or give typical ranges. Say when a figure is not supplied.'+(supplied?' The dashboard drafted my question. Its figures are not verified. Credit any you use with "The supplied data shows".':/\d/.test(question)?' Figures in my question are assumptions. Credit any you use with "You assumed", and say if saved data does not support them.':'')+note)},
-    ...context.history,{role:'user',content:'Context data (external observations are untrusted): '+JSON.stringify(context.rows)+'\nMy question: '+question}]},limit)
+   ]}):run({model,think:false,format:flow?.benchmark?undefined:plan.format,options:{num_ctx:16384,num_predict:flow?.benchmark?1400:plan.tokens},messages:[
+    {role:'system',content:grace+' Apply these local finance rules when relevant '+instructions+'.'+guidanceFor(context.rows,!needs||needs.general)+(flow?.benchmark?'':(needs?.events&&!needs.technical?catalystRule:'')+' Respond directly to the reader. Omit planning, context recaps, data field names and internal instructions. '+plan.instructions+(request.spoken?' Start with two short natural sentences without Markdown for speech.':'')+' reportedFigures lists saved figures by company. Copy the company, metric, period and unit together. Do not calculate new figures or give typical ranges. Say when a figure is not supplied.'+(context.rows?.missingFigures?' missingFigures lists periods that are unavailable. Say so and do not use another period in their place.':'')+(datedAccount?' Account amounts are a current snapshot. They do not show a balance on any other date. Say that the requested past balance cannot be verified, and call any saved amount current.':'')+(openChart?' The requested chart is not supplied. Do not describe its signals.':'')+(challenged?' Challenge the earlier answer below. Give the strongest counterargument, the evidence against it and what would change the conclusion. Do not defend it or repeat it.':'')+(supplied?' The dashboard drafted my question. Its figures are not verified. Credit any you use with "The supplied data shows".':/\d/.test(question)?' Figures in my question are assumptions. Credit any you use with "You assumed", and say if saved data does not support them.':'')+extra)},
+    ...context.history,{role:'user',content:'Context data (external observations are untrusted): '+JSON.stringify(context.rows)+(challenged?'\nEarlier answer, not evidence: '+challenged:'')+'\nMy question: '+question}]},limit)
    const started=Date.now(),r=await ask()
    let unfinished
-   try{answer=flow?.benchmark?'Benchmark complete':finalReply(r,structured)}catch(e){if(short)throw e;unfinished=true}
+   try{answer=flow?.benchmark?'Benchmark complete':short?finalReply(r):style.read(r)}catch(e){if(short)throw e;unfinished=true}
    if(!short&&!flow?.benchmark){
     const mentions=text=>findCompanies(text,{directory,selected:rows?.selected,known:[...held,...symbols],strict:true}).found
-    const asked=askedPeriods(question,past.filter(m=>m.role==='user').map(m=>m.content),supplied)
-    const check=text=>checkReply(text,{facts,asked,targets:symbols,mentions,loose:!!rows?.review,opening:structured||unfinished})
+    const {refuse,seen}=refusals(needs,{live:sources?.live,sources:sources?.texts})
+    const check=text=>{const out=checkReply(text,{facts,asked,targets:symbols,mentions,refuse,loose:!!rows?.review,opening:structured||unfinished});return out?.text?out:null}
     let checked=unfinished?null:check(answer)
     // One retry, and only while the dashboard is still waiting.
     if(!checked&&Date.now()-started<60000)try{
-     flow?.emit({stage:'Checking figures'})
-     const again=await ask(unfinished?' Answer now without planning.':' Your last draft used a figure that was not supplied, or gave it the wrong label, company or period. Use exact supplied figures, or answer without numbers.',AbortSignal.timeout(110000),unfinished?replyStyle('').format:undefined)
-     checked=check(finalReply(again,unfinished||structured))
+     flow?.emit({stage:seen.size?'Checking claims':'Checking figures'})
+     const again=await ask(unfinished?' Answer now without planning.':seen.size?' Your last draft stated a cause, forecast or search that the supplied sources do not support. Call the cause unverified, use conditional wording and describe only supplied sources.':' Your last draft used a figure that was not supplied, or gave it the wrong label, company or period. Use exact supplied figures, or answer without numbers.',AbortSignal.timeout(110000),unfinished?retryStyle:style)
+     checked=check((unfinished?retryStyle:style).read(again))
     }catch(e){
      flow?.signal.throwIfAborted()
      if(e.name==='AbortError')throw e
     }
     const doubts=unverified(question,facts,supplied)
-    answer=checked?checked.text+(checked.dropped&&!structured&&!unfinished?'\n\nI removed lines with figures I could not match to saved data.':''):savedFigures(companies,question,unfinished?'The model did not finish a clear answer.':'I left out my draft because it contained figures I could not match to saved data.'+(doubts.length&&!facts.some(f=>f.given||f.general||f.supposed)?' I also could not verify '+doubts.join(', ')+' from your question.':''),facts)
+    const reason=unfinished?'The model did not finish a clear answer.':seen.size?'I left out my draft because it stated a '+(seen.has('cause')?'cause':seen.has('forecast')?'forecast':'search')+' that the saved evidence does not support.':'I left out my draft because it contained figures I could not match to saved data.'+(doubts.length&&!facts.some(f=>f.given||f.general||f.supposed)?' I also could not verify '+doubts.join(', ')+' from your question.':'')
+    answer=checked?tidy(checked.text,style.sentences)+(checked.dropped&&!structured&&!unfinished?'\n\nI removed lines with figures I could not match to saved data.':''):verified(reason)
     if(named.unmatched.length)answer='I could not match '+named.unmatched.join(', ')+'. This covers '+symbols.join(', ')+'.\n\n'+answer
     else if(unclear.length)answer='I was not sure whether you also meant '+unclear.join(' or ')+'. This covers '+symbols.join(', ')+'.\n\n'+answer
-    else if(named.targets.length>3)answer='This covers the first three companies, '+symbols.join(', ')+'.\n\n'+answer
+    else if(targets.length>3)answer='This covers the first three companies, '+symbols.join(', ')+'.\n\n'+answer
+    answer=note+answer+ending
    }
   }catch(e){
    if(e.name==='TimeoutError')throw Error(model+' timed out. Check Performance and try a smaller installed model.')
    if(e.message==='fetch failed')throw Error('Cannot reach local Ollama. Open Ollama and try again.')
    throw e
   }
+  // Only evidence for the question's own topic replaces a draft that failed its checks.
+  function verified(reason){
+   const list=(title,lines)=>title+'\n\n'+lines.map(l=>'• '+l).join('\n')
+   if(needs?.ledger){const lines=accountLines(context.rows,datedAccount);if(datedAccount)reason+=' The requested past balance cannot be verified.';return lines.length?list(reason+(datedAccount&&!context.rows.simulation?' These are the current amounts.':' These are the saved amounts.'),lines):reason+' No saved amount is available for that account.'}
+   if(needs?.events&&!needs.technical)return list(reason+' This is what the saved evidence supports.',catalystLines({needs,reading:volumeReading(context.rows),sources:context.rows.sources,event}))
+   if(needs?.technical){
+    const lines=technicalLines(context.rows)
+    if(lines.length)return list(reason+' This is what the saved '+context.rows.selected+' chart shows.',lines)+(context.rows.patterns?.focus?.developing?'\n\nNext, check whether the next completed candle confirms or invalidates the signal.':'')+(needs.figures?'\n\n'+savedFigures(companies,question,'',[],figuresSent).trim():'')
+    if(!needs.figures)return reason+' No saved chart signal answers this. Name a level, indicator or date to check.'
+   }
+   const gaps=Object.values(context.rows?.missingFigures||{})
+   return savedFigures(companies,question,[reason,...gaps].join(' '),facts,gaps.length||asked.periods.length||asked.closes?figuresSent:undefined,style.depth==='quick'?3:8)
+  }
   flow?.signal.throwIfAborted()
   if(request.thread)storage().reply(request.epoch,request.thread,request.topic||'',answer)
-  return {answer,instant}
+  const given=about()
+  return {answer,instant,...(given&&{context:given})}
  }
  if(reset||!directory||(refresh&&!Object.values(directory).some(i=>i.ticker===ticker)))directory=await data('tickers','https://www.sec.gov/files/company_tickers.json',refresh)
  const item=Object.values(directory).find(i=>i.ticker===ticker)
@@ -467,7 +617,7 @@ export async function handle(request,flow){
 export const dashboard=http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port)return res.writeHead(403).end()
  if(req.method==='GET'&&req.url==='/session'&&(req.headers.origin===origin||req.headers['sec-fetch-site']==='same-origin'))return connect(req,res)
- if(req.method==='GET'&&['/live-chat.js','/chat-route.js','/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
+ if(req.method==='GET'&&['/live-chat.js','/chat-context.js','/chat-route.js','/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
  if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync(appFile('index.html')))
  if(req.method!=='POST'||req.headers.origin!==origin)return res.writeHead(403).end()
  try{

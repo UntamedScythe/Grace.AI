@@ -3,6 +3,7 @@ import finance from './fundamentals.js'
 import {financeSkills,multipleLookup} from './finance-skills.mjs'
 import {epsLookup} from './inference.mjs'
 import {statements} from './statements.mjs'
+import {balanceLookup} from './evidence-route.mjs'
 let checks=0
 function check(actual,expected){assert.deepEqual(actual,expected);checks++}
 const date='2026-11-23',end='2026-09-30',bar={date,c:60}
@@ -56,4 +57,21 @@ check(epsLookup('diluted EPS','DEMO',report).includes('$2.00'),true)
 check(epsLookup('TTM EPS','DEMO',report).includes('No directly reported'),true)
 check(epsLookup('basic and diluted EPS','DEMO',report).match(/\$[23]\.00/g),['$3.00','$2.00'])
 check(epsLookup('EPS for MSFT','DEMO',report),undefined)
+// Balances and the change in equity. Fictional figures in USD.
+const ledger=(flows={})=>({cik:1,refs:{a:{form:'10-K',filed:'2026-02-19',accn:'0000000001-26-000001'}},quarter:[],annual:[
+ {start:'2025-01-01',end:'2025-12-31',d:{equity:{v:230e6,ids:['a']},inventory:{v:40e6,ids:['a']},net:{v:33e6,ids:['a']},buybacks:{v:4e6,ids:['a']},...flows}},
+ {start:'2024-01-01',end:'2024-12-31',d:{equity:{v:200e6,ids:['a']},inventory:{v:30e6,ids:['a']}}}]})
+const equity=(report=ledger(),q='What changed in equity?')=>balanceLookup(q,'DEMO',report)?.text
+check(/Change between those dates \*\*\+\$30\.00 million\*\*/.test(equity()),true)
+check(/explain \+\$29\.00 million of the \+\$30\.00 million change, which leaves \+\$1\.00 million unexplained/.test(equity()),true)
+check(/not a full statement of changes in equity/.test(equity()),true)
+check(/Not found in saved data: [^.]*dividends/i.test(equity()),true)
+check(balanceLookup('What is inventory?','DEMO',ledger()).evidence.map(e=>e.text.slice(-14)),['$40.00 million','$30.00 million'])
+// Another company, a flow metric and a missing balance never borrow a figure.
+check(balanceLookup('What is OTHR inventory?','DEMO',ledger()),undefined)
+check(balanceLookup('What is revenue?','DEMO',ledger()),undefined)
+check(balanceLookup('What are total liabilities?','DEMO',ledger()).evidence,[])
+// Flows count only when they cover the whole time between the two balances.
+const late=ledger();late.annual[0].start='2025-02-01'
+check(/Flows between those dates are not complete/.test(equity(late))&&!/explain/.test(equity(late)),true)
 console.log(checks,'finance regression checks passed')

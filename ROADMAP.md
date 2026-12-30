@@ -2,26 +2,58 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
-## Current plan after v1.1.0
+## Current plan after v1.1.1
 
-### v1.1.1 · Financial accuracy and reliability
+### v1.1.2 · Ask Grace and financial context — next patch
 
-Resolve the eight audit defects and protect existing profiles. Check split coverage, company selection, consolidated revenue, capital spending, numeric claims, decision scoring, strategy suggestions and incomplete model output. Use the [implementation brief](claude-v1.1.1.md) and reproduce the nine regression cases. This release stays on the current data providers.
+Follow the [implementation brief](claude-v1.1.2.md). Route questions to relevant saved financial statements, valuations, charts or portfolio data. Show which evidence was supplied. Keep concise replies by default and add visible depth controls and contextual follow-ups. Preserve the [v1.1.1 accuracy protections](claude-v1.1.1.md).
 
-### v1.1.1.5 · Market open and optional streaming
+### v1.1.2.5 · Chart labels and drawing tools (planned after v1.1.2)
+
+Use Webull as a reference for a compact chart. Keep these changes separate from the v1.1.2 chat patch.
+
+- **Moving averages and indicators.** Match each enabled line's color to its name, period and latest value on the right price axis. Prevent collisions with price and Fibonacci labels. Add a compact legend that follows the crosshair and returns to the latest candle on exit. Allow independent visibility controls for lines, labels and legend. Show distance from price and short explanations on hover or focus. Use the active candle interval and indicate insufficient history.
+- **Settings.** Group indicator periods, colors, thickness and opacity behind a settings icon. Consolidate Fibonacci controls with separate automatic and manual styles, adjustable levels, line styles, 1–5 px thickness, 10–100% opacity and label placement. Save preferences locally across restarts.
+- **Drawing tools.** Drag between two prices to preview a retracement, release to place it and drag endpoints to adjust. Support optional candle high/low snapping, extending levels, locking, hiding, editing, deleting and undo/redo with shortcuts. Preserve existing drawings and ordinary chart navigation.
+- **Grace and confluence.** Let users ask about a selected indicator or drawing. Offer optional support and resistance zones with the contributing levels, distance, timeframe and conflicting signals. Explain that overlapping price-derived indicators can be correlated. Do not count them as independent confirmations.
+
+### Financial workspace and analysis
+
+| Release | Planned work |
+| --- | --- |
+| v1.1.3 | Compact financial dashboard with distinct Overview, Statements, Ratios, Valuation and Grace Analysis views. Reduce repetition, synchronize periods and make small charts expandable. |
+| v1.1.4 | Expand operating, investing and financing cash flows. Add a statement of changes in shareholders’ equity with issuance, repurchases, dividends and dilution where disclosed. |
+| v1.1.5 | Visualize corporate assets and disclosed investments. Separate aggregate balances from individual holdings and show incomplete coverage. |
+| v1.1.6 | Financial ratios and optional Learn mode with accessible explanations, formulas and industry context. |
+| v1.1.7 | Enterprise value, debt, dilution, DCF scenarios and peer comparisons with interactive tables, charts and checked citations. |
+| v1.2.0 | Integrated research reports and repeatable model exams covering correctness, missing data, latency and resource use across model sizes. |
+
+### Local knowledge and shared skills
+
+| Release | Planned work |
+| --- | --- |
+| v1.2.1 | Private local library with source metadata, removal and indexing controls. |
+| v1.2.2 | Import authorized PDF, EPUB and research documents with page or section references. |
+| v1.2.3 | Retrieve relevant passages locally, including filing search. Verify citations and separate educational material from dated company facts. |
+| v1.2.4 | Share original, tested investment frameworks, formulas, lessons and synthetic examples through Grace updates. |
+| v1.2.5 | Compare investment perspectives and identify conflicting evidence and limits. |
+| v1.2.6 | Review decisions and paper outcomes against benchmarks. Keep personal lessons local and require review before changing strategies or durable memory. |
+| v1.3.0 | Grace Intelligence foundation. Evaluate optional specialist roles and independent knowledge versioning against measured results. |
+
+GitHub distributes reusable code and original material cleared for sharing. Each PC keeps its own books, excerpts, embeddings, indexes, preferences, credentials, conversations, holdings and trade history. Test clean installs and updates with separate fictional profiles. Keep the default experience local and free. Consider fine-tuning only if evaluation establishes a need.
+
+### Separate backlog · Market open and optional streaming
 
 - **Standard is the default.** Keep the app usable without a new account, key or subscription. Refresh the active watchlist at the US market open using the existing providers. Respect exchange holidays, early closes, daylight saving time, provider limits and cache expiry. Show source, trade time, local retrieval time and stale or delayed status. Polling alone never earns a live label.
 - **Enhanced is opt-in per PC.** Explore Alpaca paper-only credentials for market data. Check current entitlements and streaming limits before implementation. Clearly label IEX-only prices and volume. Never share keys between installations, include them in exports or request trading access. Grace must work when no credentials are configured.
 - Update charts and watchlists as data arrives. Handle disconnects, stale feeds and symbol limits explicitly. Fall back to Standard with a visible status change. Keep quote timestamps separate from chart intervals. Test the opening transition, extended hours, reconnect and fallback with simulated feeds.
 - Respect gaming pause and stop all streams and timers on last-window exit. No changes to real orders or paper execution rules.
 
-### Later milestones
+## Release history
 
-1. **v1.1.2** · Shared financial facts with ticker, period, units, provenance and display formatting.
-2. **v1.1.3** · Model exams for correctness, refusal quality, response time and resource use.
-3. **v1.1.4** · Enterprise value, debt, dilution and DCF scenarios.
-4. **v1.1.5** · Interactive comparison tables, charts and checked citations.
-5. **v1.2 and beyond** · Reviewed memory, investment strategy evaluation, local filing search and optional assistant roles. Evaluate changes before considering fine-tuning.
+### v1.1.1 · Financial accuracy and reliability (released)
+
+Improved split checks, company selection, revenue and capital spending coverage, numeric verification, decision scoring, strategy suggestions and incomplete reply handling. See [changelog](CHANGELOG.md).
 
 ## 0.7.5 · Local continuity
 

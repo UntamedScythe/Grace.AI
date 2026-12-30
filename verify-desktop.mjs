@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.0":"1.1.1")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.1":"1.1.2")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -59,8 +59,9 @@ try{
   console.log('Onboarding persistence and diagnostic fields passed')
  }
  if(process.argv.includes('--migrated'))assert.equal(await evaluate("JSON.parse(prefs['grace.note.AAPL'])"),'Browser sample')
- if(!previous&&process.argv.includes('--migrated'))await evaluate("prefs.graceEngine='4b'")
- if(previous)assert.equal(await evaluate('prefs.graceEngine'),'4b')
+ if(!previous&&process.argv.includes('--migrated'))await evaluate("prefs.graceEngine='4b';prefs.graceDepth='deep'")
+ // Rollback keeps shared settings and removes the one 1.1.1 cannot back up.
+ if(previous){assert.equal(await evaluate('prefs.graceEngine'),'4b');assert(await evaluate('prefs.graceDepth===undefined'))}
  if(previous)assert.equal(await evaluate("JSON.parse(prefs['grace.note.MP'])"),'Desktop sample')
  if(!previous){
   const checks=await evaluate(`(async()=>{

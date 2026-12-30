@@ -8,14 +8,14 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {clean,calculate} from './portfolio.mjs'
 
-export const version='1.1.1'
+export const version='1.1.2'
 const iso=()=>new Date().toISOString()
 const stamp=()=>iso().replaceAll(':','-')+'-'+randomUUID().slice(0,6)
 const text=v=>typeof v==='string'
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v)
 function check(ok,why='Invalid Grace data'){if(!ok)throw Error(why)}
 const ticker=/^[A-Z0-9-]{0,16}$/
-const keyPattern=/^(alerts|watchlists|tickers|active|limits|research|graceEngine|gracePanel|graceWidth|grace\.(?:optionBook|podFeeds|podAuto|videoAuto|videoFeed|videoNotes|patternPrefs|charts|voice|recent|profile|log|(?:note|marks|decisions|thesis|peers|dcf)\.[A-Z0-9-]{0,16}))$/
+const keyPattern=/^(alerts|watchlists|tickers|active|limits|research|graceEngine|graceDepth|gracePanel|graceWidth|grace\.(?:optionBook|podFeeds|podAuto|videoAuto|videoFeed|videoNotes|patternPrefs|charts|voice|recent|profile|log|(?:note|marks|decisions|thesis|peers|dcf)\.[A-Z0-9-]{0,16}))$/
 function validateKey(k,v){
  check(keyPattern.test(k)&&text(v),'Invalid setting '+k)
  if(k==='alerts'){
@@ -44,6 +44,7 @@ function validateKey(k,v){
  if(k==='active')check(/^\d+$/.test(v))
  if(k==='graceWidth')check(Number.isFinite(+v))
  if(k==='gracePanel')check(['Chat','News','Research'].includes(v))
+ if(k==='graceDepth')check(['quick','analyst','deep'].includes(v))
  if(k==='graceEngine')check(['1.7b','4b','8b','14b'].includes(v))
  if(k==='research')check(['yes','no'].includes(v))
  if(k==='tickers')check(/^[a-zA-Z0-9 ,\-]*$/.test(v))
