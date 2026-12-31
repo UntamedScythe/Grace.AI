@@ -100,7 +100,9 @@ function finObservations(data,interval,row,focus='overview'){
  }
  const downside=()=>{
   for(const [k,bad] of [['fcf',-1],['ocf',-1],['revenue',-1],['net',-1],['netMargin',-1],['debt',1]])say(Math.sign(get(k).change)===bad,k==='fcf'&&bridge.text?bridge.text:state(k))
-  for(const k of ['receivables','inventory']){const c=get(k);say(c.pct>sales.pct,finNames[k]+' rose '+c.pct?.toFixed(1)+'% while revenue '+(sales.pct>=0?'rose ':'fell ')+Math.abs(sales.pct??0).toFixed(1)+'%.')}
+  // A balance that fell less than sales did not rise, and one that stood still did neither.
+  const went=c=>!c.change?'did not change':Math.abs(c.pct)<.05?'barely changed':finMoved(c)+' '+Math.abs(c.pct).toFixed(1)+'%'
+  for(const k of ['receivables','inventory']){const c=get(k);say(c.pct>sales.pct,finNames[k]+' '+went(c)+' while revenue '+went(sales)+'.')}
   say(ocf.now<0,state('ocf'));cash();liquidity()
  }
  const growth=()=>{for(const k of ['revenue','net','operating','eps'])say(true,state(k))}

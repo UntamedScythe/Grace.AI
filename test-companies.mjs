@@ -44,6 +44,10 @@ for(const [q,name] of [['What is the P/E of ZZZQ?','ZZZQ'],['EPS for ZZZQ','ZZZQ
  const r=ask(q);assert.deepEqual([r.targets,r.unmatched],[[],[name]],q)
 }
 assert.deepEqual(ask('Compare OTHR and ZZZQ').unmatched,['ZZZQ'])
+ assert.deepEqual(resolveCompanies('What was net income for Zephyr Dynamics?',{selected:'DEMO'}).unmatched,[])
+ // A named company outside the directory is never answered with the selected one. Segments, periods and places are not companies.
+ for(const [q,name] of [['What were the latest earnings of Zephyr Dynamics?','Zephyr Dynamics'],['What was net income for Zephyr Dynamics in 2025?','Zephyr Dynamics'],['Show the balance sheet of Kestrel Harbor and Rail','Kestrel Harbor and Rail'],['What was free cash flow at Zephyr Dynamics Inc.?','Zephyr Dynamics Inc']])assert.deepEqual([ask(q).targets,ask(q).unmatched],[[],[name]],q)
+ for(const q of ['What was net income for Fiscal Year 2025?','What was net income for Data Center?','Explain free cash flow for Small Businesses.','What was EPS for the Third Quarter?','What was free cash flow for North America?','What is the price of Crude Oil?','What were earnings for Q3 2025?','What were the latest earnings of the company?','What was revenue for Zephyr Series Products?'])assert.deepEqual(ask(q).unmatched,[],q)
 assert.deepEqual(resolveCompanies('P/E of MSFT',{selected:'DEMO'}).unmatched,['MSFT'])
 assert.deepEqual(resolveCompanies('P/E of MSFT',{selected:'DEMO',known:['MSFT']}).targets,['MSFT'])
 

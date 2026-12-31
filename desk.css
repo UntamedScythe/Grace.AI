@@ -705,7 +705,7 @@ header #fileStatus:empty{display:none}
 #chatState{overflow-wrap:anywhere;max-height:5em;overflow:auto}
 
 .valGrid button[aria-pressed=true]{border-color:#62dbbf;background:#113037}.valGrid button[data-status=Estimated] small:last-child{color:#f3c382}.valGrid button[data-status=Calculated] small:last-child{color:#8ec8ff}.valGrid button[data-status=Reported] small:last-child{color:#6de4ba}
-#finExtra>details{margin:12px 0}.flagReply{display:block;font-size:11px;color:#9cb3cb;background:transparent;margin-top:6px;padding:2px 0}#reviewFlags article{white-space:pre-wrap}#reviewFlags button{display:block;margin-top:8px}
+#finExtra>details{margin:12px 0}.flagReply{display:block;font-size:11px;color:#9cb3cb;background:transparent;margin-top:6px;padding:2px 0}#reviewFlags article{white-space:pre-wrap}#reviewFlags button{display:block;margin-top:8px}#reviewFlags details{margin-top:8px;white-space:normal}#reviewFlags label{display:block;margin-top:8px;font-size:12px;color:#9cb3cb}#reviewFlags textarea,#reviewFlags select{display:block;width:100%;box-sizing:border-box;margin-top:4px}#reviewFlags details div{display:flex;flex-wrap:wrap;gap:8px}
 
 /* Chart legend, price labels, selection and settings */
 #desk main{position:relative}

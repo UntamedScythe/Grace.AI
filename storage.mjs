@@ -8,7 +8,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {randomUUID} from 'node:crypto'
 import {clean,calculate} from './portfolio.mjs'
 
-export const version='1.1.3'
+export const version='1.1.3.1'
 const iso=()=>new Date().toISOString()
 const stamp=()=>iso().replaceAll(':','-')+'-'+randomUUID().slice(0,6)
 const text=v=>typeof v==='string'

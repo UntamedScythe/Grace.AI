@@ -50,41 +50,66 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPrefs(
 function readFlags(){
  try{
   const flags=JSON.parse(savedJSON('note.','[]'))
-  return Array.isArray(flags)?flags.filter(r=>r&&[r.topic,r.at,r.excerpt,r.note].every(t=>typeof t==='string')).slice(0,40):[]
+  return Array.isArray(flags)?flags.filter(r=>r&&[r.topic,r.at,r.excerpt,r.note].every(t=>typeof t==='string')).slice(0,40).map(readCorrection):[]
  }catch{return []}
 }
-function saveFlags(items){storeJSON('note.',JSON.stringify(items));showFlags()}
-function flagReply(node,topic,answer){
+function saveFlags(items,open){storeJSON('note.',JSON.stringify(items));showFlags(open)}
+// `source` ties a flag to the question it answers and, for a saved filing, to its exact period.
+function flagReply(node,topic,answer,source={}){
  const button=act('Flag for review',()=>{
   const flags=readFlags()
   if(flags.length>=40)return alert('Review saved flags in Memory first.')
   const note=prompt('What should be checked? Saves a local note and the first 400 characters of this reply in Memory.','')
   if(!note?.trim())return
-  flags.unshift({topic:String(topic||'Chat'),at:new Date().toISOString(),note:note.trim().slice(0,500),excerpt:answer.slice(0,400)})
+  flags.unshift({topic:String(topic||'Chat'),at:new Date().toISOString(),note:note.trim().slice(0,500),excerpt:answer.slice(0,400),...(source.question&&{question:source.question.slice(0,500)}),...(source.financial&&{financial:source.financial})})
   saveFlags(flags);button.textContent='Flagged in Memory';button.disabled=true
  })
  button.className='flagReply';node.append(button)
 }
-function showFlags(){
+function showFlags(open=-1){
  const items=readFlags(),root=$('reviewFlags')
- root.replaceChildren(element('summary','Flagged answers · '+items.length),element('p','Local notes for review. These excerpts remain here after chat deletion until you remove them. Grace does not learn from unverified corrections.'))
+ root.replaceChildren(element('summary','Flagged answers · '+items.length),element('p','Local notes for review. These excerpts remain here after chat deletion until you remove them. Grace does not learn from unverified corrections. An approved correction appears as your own note beside similar questions. It never changes Grace’s lessons, rules or model, and it stays on this PC.'))
  items.forEach((r,i)=>{
   const card=element('article')
-  card.append(element('small',r.topic+' · '+r.at.slice(0,10)),element('p',r.excerpt),element('strong',r.note),act('Remove flag',()=>{items.splice(i,1);saveFlags(items)}))
+  card.append(element('small',r.topic+' · '+r.at.slice(0,10)),element('p',r.excerpt),element('strong',r.note),act('Remove flag',()=>{items.splice(i,1);saveFlags(items)}),reviewForm(r,next=>{items[i]=next;saveFlags(items,i)},i===open))
   root.append(card)
  })
+}
+// Works one flag through its steps. Nothing is sent anywhere, and only a button press here approves it.
+function reviewForm(c,save,open){
+ const box=element('details'),fields={},say=element('p');say.setAttribute('role','status')
+ const field=(key,label,control)=>{const l=element('label',label);l.append(control);fields[key]=control;return l}
+ const choice=(options,value,none)=>{const s=element('select');for(const [k,t] of [['',none],...Object.entries(options)]){const o=element('option',t);o.value=k;s.append(o)}s.value=value;return s}
+ const area=(value,max,hint)=>{const t=element('textarea');t.rows=2;t.maxLength=max;t.value=value;t.placeholder=hint;return t}
+ const values=()=>({kind:fields.kind.value,proposal:fields.proposal.value,source:fields.source.value,evidence:fields.evidence.value,tests:Object.fromEntries(Object.keys(correctionTests).map(k=>[k,fields[k].value]))})
+ const decide=decision=>act(decision==='approved'?'Approve':'Reject',()=>{try{save(decideCorrection(editCorrection(c,values()),decision))}catch(e){say.textContent=e.message}})
+ box.append(element('summary','Review this correction · '+correctionStage(c)))
+ if(c.question)box.append(element('p','Question: '+c.question))
+ const period=correctionPeriod(c)
+ box.append(element('p',period?'Shown only with replies about '+periodTitle(period)+'.':period===null?'The period of this note cannot be read, so it is not shown with replies. Flag the reply again from Financials.':'No period is saved with this note, so it can appear with any similar question about '+c.topic+'.'))
+ box.append(field('kind','What went wrong',choice(correctionKinds,c.kind,'Choose…')),field('proposal','Proposed correction',area(c.proposal,correctionLimits.proposal,'What should the answer have said?')),field('source','Evidence comes from',choice(correctionSources,c.source,'Choose…')),field('evidence','Evidence',area(c.evidence,correctionLimits.evidence,'Name the document, date and figure.')))
+ for(const [k,t] of Object.entries(correctionTests))box.append(field(k,t,area(c.tests[k],correctionLimits.test,'What did you try, and what happened?')))
+ const row=element('div')
+ row.append(act('Save progress',()=>save(editCorrection(c,values()))),decide('approved'),decide('rejected'))
+ if(c.question)row.append(act('Draft the question again',()=>{
+  if(c.financial&&typeof draftFinancial==='function')draftFinancial(c.financial,c.question.replace(periodTitle(c.financial)+': ',''))
+  else{if($('q').value.trim())return say.textContent='Send or clear your draft first.';$('q').value=c.question;panel('Chat');$('q').focus()}
+ }))
+ if(c.state==='approved')row.append(act(c.enabled?'Turn off':'Turn on',()=>save({...c,enabled:!c.enabled})))
+ box.append(row,say);box.open=!!open;return box
 }
 function displayThread(c){
  currentThread=c?.id||null;historyLog=c?.messages||[];generation++
  $('messages').replaceChildren()
  $('threadName').textContent=c?.title||'New conversation'
  $('chatState').textContent=!c?'':historyLog.some(m=>m.role==='assistant')?'Saved locally · Evidence lists last until a conversation is reopened. Ask again to use current data.':'Saved locally'
+ let asked=''
  for(const m of historyLog){
   const item=element('article')
   const title=element('small',(m.role==='user'?'You':'Grace')+(m.topic?' · '+m.topic:'')+' · '+new Date(m.time).toLocaleString())
   const content=element('div')
-  if(m.role==='user')content.textContent=m.content
-  else {markdown(content,m.content);flagReply(content,m.topic,m.content)}
+  if(m.role==='user'){content.textContent=m.content;asked=m.content}
+  else {markdown(content,m.content);flagReply(content,m.topic,m.content,{question:asked})}
   item.append(title,content);$('messages').append(item)
  }
  $('messages').scrollTop=$('messages').scrollHeight

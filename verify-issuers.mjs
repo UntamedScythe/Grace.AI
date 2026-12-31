@@ -1,8 +1,8 @@
 // Invented SEC filings for the financial checks. No real company, price or person is described here.
 const day=86400000,iso=t=>new Date(t).toISOString().slice(0,10),after=(date,n)=>iso(Date.parse(date)+n*day)
-const incomeTags={revenue:'Revenues',cost:'CostOfRevenue',operating:'OperatingIncomeLoss',interest:'InterestExpense',net:'NetIncomeLoss'}
-const cashTags={ocf:'NetCashProvidedByUsedInOperatingActivities',capex:'PaymentsToAcquirePropertyPlantAndEquipment',buybacks:'PaymentsForRepurchaseOfCommonStock',comp:'ShareBasedCompensation'}
-const pointTags={cash:'CashAndCashEquivalentsAtCarryingValue',securities:'ShortTermInvestments',receivables:'AccountsReceivableNetCurrent',inventory:'InventoryNet',current:'AssetsCurrent',assets:'Assets',due:'LiabilitiesCurrent',debtCurrent:'LongTermDebtCurrent',debtNon:'LongTermDebtNoncurrent',liabilities:'Liabilities',equity:'StockholdersEquity'}
+const incomeTags={revenue:'Revenues',cost:'CostOfRevenue',research:'ResearchAndDevelopmentExpense',admin:'SellingGeneralAndAdministrativeExpense',operating:'OperatingIncomeLoss',interest:'InterestExpense',tax:'IncomeTaxExpenseBenefit',net:'NetIncomeLoss'}
+const cashTags={ocf:'NetCashProvidedByUsedInOperatingActivities',capex:'PaymentsToAcquirePropertyPlantAndEquipment',invest:'NetCashProvidedByUsedInInvestingActivities',buybacks:'PaymentsForRepurchaseOfCommonStock',comp:'ShareBasedCompensation'}
+const pointTags={cash:'CashAndCashEquivalentsAtCarryingValue',securities:'ShortTermInvestments',receivables:'AccountsReceivableNetCurrent',inventory:'InventoryNet',current:'AssetsCurrent',ppe:'PropertyPlantAndEquipmentNet',assets:'Assets',payables:'AccountsPayableCurrent',due:'LiabilitiesCurrent',debtCurrent:'LongTermDebtCurrent',debtNon:'LongTermDebtNoncurrent',liabilities:'Liabilities',equity:'StockholdersEquity'}
 export const quarterEnd=(year,q)=>year+['-03-31','-06-30','-09-30','-12-31'][q-1]
 // `from` is the first fiscal year. Each list holds one amount in $ millions per quarter, oldest first. Cash flows are filed as year-to-date totals.
 export function filing({cik,name,from,flows,points={},shares=10e6,skip=[]}){

@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.2.7":"1.1.3")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.3":"1.1.3.1")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))
@@ -141,7 +141,7 @@ try{
    })()`)
    console.log('Local greeting with save',reply)
    assert(reply.short&&reply.saved)
-   assert(await evaluate(`(async()=>{
+   assert.equal(await evaluate(`(async()=>{
     renderFundamentals({ticker:'DEMO',listing:{price:60,eps:3,date:new Date(Date.now()-86400000).toISOString().slice(0,10)},ttm:[],annual:[]},[],String,()=>{},()=>{})
     const cards=$('finExtra').querySelectorAll('.valGrid button')
     if(cards.length!==6||!cards[0].textContent.includes('20.00×'))return false
@@ -151,10 +151,20 @@ try{
     try{window.prompt=()=>'Verify EPS';$('messages').querySelector('.flagReply').click()}finally{window.prompt=old}
     await flushPrefs()
     if(!$('reviewFlags').textContent.includes('Verify EPS'))return false
+    // The correction form. Approval stays closed until every step is filled in, and an edit reopens it.
+    const form=()=>$('reviewFlags').querySelector('article details'),press=t=>[...form().querySelectorAll('button')].find(b=>b.textContent===t).click(),fill=(tag,i,v)=>form().querySelectorAll(tag)[i].value=v,stage=()=>form().querySelector('summary').textContent
+    form().open=true;press('Approve')
+    if(!form().querySelector('[role=status]').textContent.startsWith('Still needed')||readFlags()[0].state!=='open')return 'approved without evidence'
+    fill('select',0,'calculation');fill('textarea',0,'Diluted EPS was $2.90.');fill('select',1,'other');fill('textarea',1,'A headline.');press('Save progress')
+    if(!form().open||!stage().includes('needs evidence'))return 'saved step '+stage()
+    fill('select',1,'filing');fill('textarea',1,'Fictional 10-K, earnings per share.');for(const i of [2,3,4])fill('textarea',i,'Tried and correct.');press('Approve')
+    if(!stage().includes('Approved · shown')||!readFlags()[0].enabled)return 'approval '+stage()
+    press('Turn off');if(readFlags()[0].enabled||!stage().includes('turned off'))return 'turn off'
+    fill('textarea',0,'Diluted EPS was $9.00.');press('Save progress');if(readFlags()[0].state!=='open')return 'edited after approval'
     $('reviewFlags').querySelector('button').click()
     await flushPrefs()
     return !readFlags().length
-   })()`))
+   })()`),true)
    console.log('Valuation details, ask control and local flag save/remove passed')
    await evaluate(`(()=>{
     window.realFetch=window.fetch

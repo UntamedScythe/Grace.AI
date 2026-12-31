@@ -242,7 +242,10 @@ function replyTools(msg,turn,{answer,instant,context,extra}){
   $('chatState').textContent=peers.length?'Review the comparison, then send.':'Add one or two symbols to compare with '+target+', then send.'
   q.focus();q.setSelectionRange(q.value.length,q.value.length)
  }))
- flagReply(row,turn.topic,answer)
+ // The user's own approved notes, beside the reply and clearly theirs. They were not part of what the model saw.
+ // Each one says which period it is about, or when it was saved if it names none.
+ for(const c of correctionsFor(readFlags(),{topic:turn.topic,question:turn.question,financial:context?.financial})){const p=correctionPeriod(c),own=element('small','Your reviewed note · '+(p?finPeriodName(p.interval,p.end):'saved '+c.at.slice(0,10)+', no period')+' · '+c.proposal);own.className='given';msg.insertBefore(own,row)}
+ flagReply(row,turn.topic,answer,{question:turn.question,financial:context?.financial})
 }
 function initChatContext(){
  $('depth').value=['quick','deep'].includes(prefs.graceDepth)?prefs.graceDepth:'analyst'

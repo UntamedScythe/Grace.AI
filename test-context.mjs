@@ -444,6 +444,8 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  const paperAt=t=>({...rows(),simulation:{...rows().simulation,asOf:new Date(t).toISOString(),recent:[{t:'OTHR',at:noon(1).toISOString(),side:'Buy',budget:841.32}]}}),pastYear=new Date().getFullYear()-2
  for(const depth of depths){
   const say=(q,reply,extra={})=>ask(q,reply?[[reply]]:undefined,{depth,rows:paperAt(Date.now()),...extra}),told=r=>r.answer+'\n'+(r.context?.evidence||[]).map(e=>e.text).join('\n')
+  // A date keeps its own year, also when today is the same day of the month. This failed on 31 December before 1.1.3.1.
+  {const d=new Date(),day=d.toLocaleString('en-US',{month:'long'})+' '+d.getDate();r=await say('What was my cash balance on '+day+', '+pastYear+'?','You had $4,321.09.');assert(/historical[^\n]*cannot be verified/i.test(r.answer),r.answer)}
   // A simple request is answered directly. The current amount appears only under its own label.
   for(const [q,reply] of [
    ['What was my cash balance in '+pastYear+'?','Your cash balance in '+pastYear+' was $4,321.09.'],['What was my cash balance in '+pastYear+'?','You have $4,321.09.'],['How much cash did I have last year?','You had $4,321.09 last year.'],

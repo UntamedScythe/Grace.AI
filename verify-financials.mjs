@@ -170,6 +170,16 @@ try{
  draft=good;await act('Try again');assert.match(await last(),/Free cash flow fell to \$2 million/);assert.match(await last(),/BBB quarter ended 2025-06-30/)
  // Ollama offline.
  offline=true;await run("byText([...$('messages').querySelectorAll('article')].at(-1),'Ask about this period').click()");await run("$('q').value='Is it generating cash?';$('q').dispatchEvent(new Event('input'))");await send();assert.match(await last(),/The local model did not answer[\s\S]*BBB quarter ended 2025-06-30/);assert.match(await last(),/\$2\.00 million/);offline=false
+ // The reader's own approved note appears only beside its own company, length of period and end date, and says which one that is. The model never sees it.
+ {
+  const note=(text,financial)=>({topic:'BBB',at:'2026-05-01T10:00:00.000Z',note:'Check this',excerpt:'Fictional',question:'Is it generating cash?',...(financial&&{financial}),kind:'calculation',proposal:text,source:'filing',evidence:'Fictional 10-Q',tests:{original:'a',unfamiliar:'b',regressions:'c'},state:'approved',enabled:true}),at=(interval,end,ticker='BBB')=>({ticker,interval,end,focus:'fcf'})
+  const again=async()=>{await run("byText([...$('messages').querySelectorAll('article')].at(-1),'Ask about this period').click()");await run("$('q').value='Is it generating cash?';$('q').dispatchEvent(new Event('input'))");await send();return get("[...[...$('messages').querySelectorAll('article')].at(-1).querySelectorAll('small.given')].map(e=>e.textContent).filter(t=>t.startsWith('Your reviewed'))")}
+  const keep=notes=>run('storeJSON("note.",'+JSON.stringify(JSON.stringify(notes))+');showFlags()')
+  await keep([note('Wrong year.',at('quarter','2024-06-30')),note('Wrong length.',at('ttm','2025-06-30')),note('Wrong company.',at('quarter','2025-06-30','AAA')),{...note('Turned off.',at('quarter','2025-06-30')),enabled:false},note('Lost period.',{ticker:'BBB'})])
+  assert.deepEqual(await again(),[]);await keep([note('Wrong year.',at('quarter','2024-06-30')),note('Private words here.',at('quarter','2025-06-30')),note('A general note.')])
+  assert.deepEqual(await again(),['Your reviewed note · quarter ended 2025-06-30 · Private words here.','Your reviewed note · saved 2026-05-01, no period · A general note.']);assert.doesNotMatch(JSON.stringify(sent),/Private words|general note/);await shot('question-own-note')
+  assert.match(await text('#reviewFlags'),/Shown only with replies about BBB quarter ended 2025-06-30\.[\s\S]*No period is saved with this note/);await keep([])
+ }
  // Editing the subject or the period asks before anything is sent.
  for(const [ask,why,option] of [['What about AAA?',/names AAA/,null],['How was cash in 2024?',/names a period other than/,'Use fiscal year ended 2024-12-31']]){
   await run("byText([...$('messages').querySelectorAll('article')].at(-1),'Ask about this period').click()");n=sent.length;await run(`$('q').value='${ask}';$('q').dispatchEvent(new Event('input'));$('chat').requestSubmit()`)

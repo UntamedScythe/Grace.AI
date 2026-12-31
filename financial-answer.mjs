@@ -7,6 +7,8 @@ import {questionNeeds} from './evidence-route.mjs'
 import {refusals} from './catalyst.mjs'
 import {finalReply} from './inference.mjs'
 import {valuationQuestion} from './finance-skills.mjs'
+import {gather} from './statement-evidence.mjs'
+import {brief} from './academy.mjs'
 const {finNames,finBalances,finIntervals,finPeriodName,finAmount,finPrior,finCompare,finDelta,finReadings,finObservations,finLimit,finFocus,finRatio}=finance
 
 // ---- The selection
@@ -104,6 +106,8 @@ export function questionScope(s,question,supplied,{directory,known=[]}={}){
  if(!own.trim())return {}
  const named=resolveCompanies(own,{directory,selected:s.ticker,known:[s.ticker,...known],history:[]}),others=named.targets.filter(t=>t!==s.ticker)
  if(others.length)return {issue:'company',tickers:others,text:'Your question names '+others.join(' and ')+', but the attached figures are for '+s.label+'.'}
+ // The attached company may be newer than the saved directory. Its own name is never unknown.
+ named.unmatched=named.unmatched.filter(u=>!nameSpans(u,s).some(([a,b])=>a===0&&!/\w/.test(u.slice(b).replace(/\b(?:incorporated|inc|corporation|corp|company|co|ltd|limited|plc|holdings?|group)\b/gi,''))))
  if(named.unmatched.length||named.ambiguous.length)return {issue:'company',tickers:named.ambiguous.map(c=>c.ticker),text:'I could not tell which company you mean by '+(named.unmatched.length?named.unmatched:named.ambiguous.map(c=>c.ticker)).join(' or ')+'. The attached figures are for '+s.label+'.'}
  const needs=questionNeeds(own.replace(new RegExp('(?<![\\w-])'+s.ticker+'(?![\\w-])','g'),' '))
  if(needs.technical)return {issue:'chart',text:'That asks about a price chart. The attached figures are for '+s.label+'.'}
@@ -142,8 +146,8 @@ const focusOf=(s,question,supplied)=>{const own=supplied&&question.includes(supp
 const link=(report,ref)=>/^\d{10}-\d\d-\d{6}$/.test(ref?.accn||'')?'https://www.sec.gov/Archives/edgar/data/'+Number(report.cik)+'/'+ref.accn.replaceAll('-','')+'/'+ref.accn+'-index.html':undefined
 const keysFor=focus=>finNames[focus]?[...new Set([focus,...(finFocus[finBalances.includes(focus)?'liquidity':/^(?:ocf|capex|fcf|fcfMargin)$/.test(focus)?'conversion':focus.endsWith('Margin')?'margins':'growth'])])]:finFocus[focus]
 const line=c=>c.name.replace(' + ',' and ').replace(' & ',' and ')+' '+finAmount(c.now,c.key)+(Number.isFinite(c.was)?' (a year earlier '+finAmount(c.was,c.key)+', change '+finDelta(c)+')':'')
-export function selectionEvidence(s,focus){
- return keysFor(focus).map(s.compare).filter(c=>c.now!==undefined).map(c=>{
+export function selectionEvidence(s,focus,also=[]){
+ return [...new Set([...keysFor(focus),...also.filter(k=>finNames[k])])].map(s.compare).filter(c=>c.now!==undefined).map(c=>{
   const refs=[...new Set([...c.ids,...(c.priorIds||[])])].map(i=>s.report.refs[i]),sources=[...new Map(refs.map(r=>[r.accn,{source:'SEC '+r.form+' · filed '+r.filed,...(link(s.report,r)&&{url:link(s.report,r)})}])).values()]
   return {symbol:s.ticker,text:c.name+' · '+(c.point?'at '+c.end:finPeriodName(s.interval,c.end))+' · '+finAmount(c.now,c.key)+(Number.isFinite(c.was)?' · '+finAmount(c.was,c.key)+' '+(c.point?'at ':'for the period ended ')+c.priorEnd+' · change '+finDelta(c):' · '+c.why)+' · '+(c.note||'Reported by the company'),...sources[0],...(sources.length>1&&{more:sources.slice(1,6)})}
  })
@@ -163,8 +167,8 @@ const phrases=[
  ['current',/\bcurrent assets\b/gi],['due',/\bcurrent liabilities\b/gi],['assets',/\btotal assets\b/gi],['liabilities',/\b(?:total )?liabilities\b/gi],['equity',/\b(?:(?:share|stock)holders?[’'] |book )?equity\b/gi],['shares',/\b(?:common )?shares(?: outstanding)?\b|\bshare count\b/gi],
  ['receivables',/\b(?:accounts )?receivables?\b/gi],['inventory',/\binventor(?:y|ies)\b/gi],['payables',/\b(?:accounts )?payables?\b/gi],['cost',/\bcosts? of (?:sales|revenues?|goods sold)\b/gi],
  ['basicEPS',/\bbasic (?:eps|earnings per share)\b/gi],['eps',/\b(?:diluted )?(?:eps|earnings per share)\b/gi],['operating',/\boperating (?:income|profit|loss(?:es)?|earnings)\b/gi],['gross',/\bgross profit\b/gi],['net',/\bnet (?:income|profit|earnings|loss(?:es)?)\b|\bprofits?\b|\bearnings\b|\bloss(?:es)?\b/gi],
- ['interest',/\binterest expense\b/gi],['tax',/\bincome tax(?:es)?(?: expense)?\b/gi],['comp',/\b(?:share|stock)[- ]based compensation\b/gi],['research',/\bresearch (?:and|&) development\b|\bR&D\b/gi],['admin',/\bselling, general\b[^,.;]*/gi],['buybacks',/\b(?:share )?(?:buybacks?|repurchases?)\b/gi],['dividends',/\bdividends?(?: paid)?\b/gi],
- ['capex',/\bspending\b/gi],['revenue',/\brevenues?\b|\bsales\b/gi],['margin',/\bmargins?\b/gi],['cash',/\bcash(?: (?:and|&)(?: cash)? equivalents)?\b/gi]
+ ['interest',/\binterest expense\b/gi],['tax',/\bincome tax(?:es)?(?: expense)?\b/gi],['comp',/\b(?:share|stock)(?:[- ]based)? (?:compensation|pay)\b/gi],['research',/\bresearch (?:and|&) development\b|\bR&D\b/gi],['admin',/\bselling,? general(?:,? (?:and|&) admin\w*)?(?: (?:costs?|expenses?))?\b|\bSG&A\b(?: (?:costs?|expenses?)\b)?/gi],['buybacks',/\b(?:share )?(?:buybacks?|repurchases?)\b/gi],['dividends',/\bdividends?(?: paid)?\b/gi],
+ ['capex',/\bspending\b/gi],['revenue',/\brevenues?\b|\bsales\b/gi],['profitability',/\bprofitability\b/gi],['margin',/\bmargins?\b/gi],['cash',/\bcash(?: (?:and|&)(?: cash)? equivalents)?\b/gi]
 ]
 // "Operating and net margins" names two margins.
 const shared=[[/\b(gross|operating|net|free cash flow|fcf)(?=(?:\s*,?\s*(?:and|&|or|,)\s*(?:the\s+)?(?:gross|operating|net|free cash flow|fcf))+\s+margins?\b)/gi,w=>({gross:'grossMargin',operating:'operatingMargin',net:'netMargin'})[w]||'fcfMargin'],[/\boperating(?=\s*(?:,|and|&|or)\s*free cash flows?\b)/gi,()=>'ocf'],[/\boperating(?=\s*(?:and|&)\s*net (?:income|loss)\b)/gi,()=>'operating']]
@@ -180,9 +184,16 @@ const moveWords=new RegExp('\\b(?:('+up+')|('+down+'))\\b','gi')
 const some='(?:(?:about|around|roughly|nearly|approximately|almost|just|only|over|a|an|the|its|another|by|of|some|total|\\$)\\s+)*'
 const movedBefore=new RegExp('\\b(?:('+up+')|('+down+')|chang(?:e[sd]?)|differ(?:ed|ence))\\s+'+some+'$','i')
 const movedAfter=new RegExp('^\\s*(?:(?:year[- ]over[- ]year|yoy|annual)\\s+)?(?:('+up+')|('+down+')|change)\\b','i')
+// A number right after "fell" or "rose by" is the size of the move.
+const directMove=new RegExp('\\b(?:'+up+'|'+down+')\\s+(?:(?:by|about|around|roughly|nearly|almost|just|only)\\s+)*$','i')
+// "Fell less sharply than revenue" compares two moves. It says nothing about which figure is larger.
+const briskly='(?:quickly|rapidly|sharply|steeply|strongly|significantly|substantially|markedly|severely|heavily)',gently='(?:slowly|modestly|slightly|gently|gradually|mildly)',pacer='(?:pace|rate|percentage|percent)'
+const pacing=new RegExp('\\b(?:(faster|quicker|outpac(?:ed|es|ing)|more '+briskly+'|less '+gently+'|(?:at|by) an? (?:faster|quicker|higher|larger|greater|bigger) '+pacer+')|(slower|lagged|lags|less '+briskly+'|more '+gently+'|(?:at|by) an? (?:slower|lower|smaller) '+pacer+'))(?:\\s+than)?\\s+(?:(?:the|its)\\s+)*|(?<=\\b(?:'+up+'|'+down+')\\s+(?:by\\s+)?)(?:(more)|(less)) than\\s+(?:(?:the|its)\\s+)*','gi')
 const strictlyPrior=/\b(?:from|than|versus|vs\.?|against|compared (?:to|with)|over)\s+(?:(?:about|around|roughly|nearly|the|its|a|an|net|just)\s+)*$/i
 const back='(?:(?:a|one|the)\\s+)?(?:(?:twelve|12) months (?:ago|earlier|before)|year[- ](?:earlier|ago|before|prior)|(?:prior|previous|preceding|last) (?:fiscal )?(?:year|period)|(?:prior|previous)[- ]year|(?:same|comparable) (?:quarter|period|months) (?:a|one|the|last|of the) (?:year|prior|previous)(?: earlier| ago| year)?|earlier (?:year|period))'
 const priorAfter=new RegExp('^[\\s,(]*(?:(?:in|for|during|at|reported|of)\\s+)*'+back+'\\b','i'),priorWords=new RegExp('\\b'+back+'\\b','i')
+// "$34 million, a year earlier $32 million" gives the older amount second.
+const olderNext=new RegExp('^[\\s,(]*(?:in\\s+)?'+back+'\\s+(?:(?:it\\s+)?(?:was|were|had|at|of)\\s+)?-?[$\\d]','i'),priorTo=after=>priorAfter.test(after)&&!olderNext.test(after)
 // "$14 million (a year earlier $10 million)" names the period before its amount.
 const priorLead=new RegExp('(?:^|[(,;:]\\s*|\\band\\s+)(?:in\\s+)?(?:the\\s+)?'+back+'[\\s,:]*(?:(?:it|this|that)\\s+)?(?:(?:was|were|had|at|of)\\s+)?$','i')
 const breaks=/[;:,]\s|\s[-–—]\s|\b(?:while|but|whereas|although|though|even as|as|and|yet|despite)\b/gi
@@ -194,7 +205,7 @@ const causal=/\b(?:because(?: of)?|due to|driven by|caused by|as a result of|res
 const hedged=/\b(?:could|might|may|possibly|perhaps|whether|if|unknown|not (?:established|explained|disclosed|stated|say|show|give|known)|do(?:es)? not (?:say|show|give|explain|establish|identify)|cannot|can['’]t|unclear|would need|check)\b/i
 // The figures each result is made of. A cause must be one of them and move the right way.
 const parts={fcf:{ocf:1,capex:-1},operatingMargin:{operating:1,revenue:-1},netMargin:{net:1,revenue:-1},grossMargin:{gross:1,revenue:-1,cost:-1},fcfMargin:{fcf:1,ocf:1,capex:-1,revenue:-1},gross:{revenue:1,cost:-1},liquid:{cash:1,securities:1},cover:{liquid:1,cash:1,debt:-1}}
-const versus=/\b(?:exceed(?:s|ed)?|trail(?:s|ed)?|outpaced|above|below|ahead of|behind|outpaced|greater than|less than|more than|higher than|lower than|larger than|smaller than|short of)\b/i
+const versus=/\b(?:exceed(?:s|ed|ing)?|trail(?:s|ed)?|outpaced|above|below|ahead of|behind|outpaced|greater than|less than|more than|higher than|lower than|larger than|smaller than|short of)\b/i
 // Two periods cannot show a record, a streak or a habit.
 const streak=/\b(?:record|all[- ]time|highest|lowest|best|worst|consecutive|straight|in a row|consistent(?:ly)?|steadily|historical(?:ly)?|always|(?:several|many|few|two|three|four|five|\d+) years)\b/i
 // Statements hold totals. They never mention the people, products or plans behind them.
@@ -208,15 +219,15 @@ const neutral=words(`a an the its it their they them this that these those there
  what how why when where whether if is are was were be been being has have had having do does did not no yes can cannot could may might would about around roughly nearly approximately almost just only even still yet however
  although though while whereas despite because due between across within during after before beside alongside against versus vs compared comparing compare relative per overall meanwhile all any some most much other another
  year years quarter quarters quarterly month months period periods fiscal annual trailing twelve day end ended ending earlier ago one two prior previous preceding last current latest recent comparable
- company business firm issuer filing filings filed statement statements figure figures data number numbers amount amounts balance balances level levels ratio total dollar dollars usd million billion trillion thousand percent percentage point points
- report reports reported reporting posted showed shows show showing shown stood came reached amounted totaled totalled represents change changes changed changing difference measure measures measured based calculated
+ company business firm issuer filing filings filed sheet statement statements figure figures data number numbers amount amounts balance balances level levels ratio total dollar dollars usd million billion trillion thousand percent percentage point points
+ report reports reported reporting posted showed shows show showing shown stood came reached amounted totaled totalled represents appears appear seems seem change changes changed changing difference measure measures measured based calculated
  mainly mostly largely primarily partly entirely combination combined operations operating activities spent paid held holds define defined differently saved available`)
 // What a limitation may say is missing, and what a next step may look up.
 const openTopics=words(`reason reasons cause causes explain explains explained explaining explanation explanations behind underlying driver drivers detail details detailed breakdown context information more full complete picture whole outlook future performance sustainability sustainable
  continue continues persist recover trend trends timing season seasonal seasonality payment payments collection collections customer customers demand pricing price prices volume mix competition management plans plan strategy decisions decision credit undrawn facility facilities line lines leases
  commitments obligations maturity maturities terms borrowing borrowings lending needs ability capacity meet repay pay manage liquidity risk risks magnitude direction effect effects impact affect specific operational factor factors events one-time items item capital working investment investments segment segments
  geography products product units cost costs composition quality long-term short-term long short term next later beyond fully directly exactly alone separately given provided disclosed disclose stated state say says identify identified specify establish established unknown unclear unavailable missing separate
- include includes included exclude excludes lack lacks cannot determine determined judge assess understand see find note notes footnote footnotes section sections schedule table tables discussion mda check review read look examine confirm verify track growth further additional new sustain health financial strategic strategies insight efficiency conditions market potential expectations absolute exact depreciation`)
+ include includes included exclude excludes lack lacks cannot determine determined judge assess understand see find note notes footnote footnotes section sections schedule table tables discussion mda check review read look examine confirm verify track growth further additional new sustain health financial strategic strategies insight efficiency conditions market potential expectations absolute exact depreciation status mentioned listed`)
 // What may follow "could" or "may". These are ordinary readings of a statement, not events.
 const possible=words(`reflect affect limit support ease help mean explain indicate suggest signal continue persist reverse timing seasonal seasonality payment payments collection collections slower capacity inventory building working capital needs one-off one-time temporary investment investing reinvesting
  growth opportunities flexibility equipment maintenance future new more spending constrain offset short-term long-term short long term available if funding`)
@@ -236,7 +247,7 @@ function meets(limit,v,amount,size){
  return !(limit.close&&Math.abs(gap)>Math.abs(t)*.05)&&({under:gap<0,over:gap>0,most:gap<=0,least:gap>=0}[limit.kind]??false)
 }
 const contrast=/;|\b(?:while|but|whereas|although|though|yet|despite|however)\b/gi
-const missingFrom=/\b(?:(?:filings?|statements?|figures?|data|numbers?|balances?|reports?|analysis|comparison|evidence|information|this|these|periods?|quarter|year)\s+(?:alone\s+)?(?:(?:(?:do|does|did|can|could)\s+not|don['’]t|doesn['’]t|didn['’]t|can['’]t|cannot)\s+(?:\w+ly\s+)?(?:show|say|explain|establish|identify|reveal|give|provide|state|disclose|specify|tell|describe|indicate|include|cover|capture|address|separate|report|detail|contain|list)|excludes?|omits?|lacks?)|(?:is|are|was|were|remains?)\s+(?:not\s+(?:\w+ly\s+)?(?:explained|shown|disclosed|reported|provided|available|clear|known|established|stated|given|included|specified|identified|calculated)|unknown|unclear|unavailable|missing)|cannot\s+be\s+(?:calculated|determined|explained|established|identified|compared)|no\s+(?:\w+\s+)?(?:explanations?|reasons?|details?|breakdown|information|context|comparable)|(?:statements?|figures?|filings?|data)\s+(?:do|does)\s+not\s+say)\b/i
+const missingFrom=/\b(?:(?:filings?|statements?|figures?|data|numbers?|balances?|reports?|analysis|comparison|evidence|information|this|these|periods?|quarter|year)\s+(?:alone\s+)?(?:(?:(?:do|does|did|can|could)\s+not|don['’]t|doesn['’]t|didn['’]t|can['’]t|cannot)\s+(?:\w+ly\s+)?(?:show|say|explain|establish|identify|reveal|give|provide|state|disclose|specify|tell|describe|indicate|include|cover|capture|address|separate|report|detail|contain|list)|excludes?|omits?|lacks?)|(?:is|are|was|were|remains?)\s+(?:not\s+(?:\w+ly\s+)?(?:explained|shown|disclosed|reported|provided|available|mentioned|listed|clear|known|established|stated|given|included|specified|identified|calculated)|unknown|unclear|unavailable|missing)|cannot\s+be\s+(?:calculated|determined|explained|established|identified|compared)|no\s+(?:\w+\s+)?(?:explanations?|reasons?|details?|breakdown|information|context|comparable)|(?:statements?|figures?|filings?|data)\s+(?:do|does)\s+not\s+say)\b/i
 const lookUp=/^\W*(?:next,?\s+)?(?:check|review|read|compare|look (?:at|for)|see|examine|confirm|verify|find|track)\b/i
 const negated=/(?:\b(?:not|never|no longer|without|no|hardly|barely|neither)|n['’]t)\s+(?:(?!and\b|or\b|but\b)[\w-]+\s+){0,3}$/i
 const priorLink=/\b(?:from|than|versus|vs\.?|against|compared (?:to|with)|relative to|over|since|between)\s+(?:(?:about|around|roughly|nearly|the|its|a|an|in|for|of|that|those|it|was|were|level|levels|fiscal|trailing|twelve|months|year|quarter|period|ended|same|at|reported|figure)\s+)*$/i
@@ -265,7 +276,8 @@ export function checkSentence(sentence,s,ctx={}){
  if(/\?\s*$/.test(text)||ctx.loaded&&/^\W*(?:yes|no)\b/i.test(text))return 'unsupported'
  const metrics=metricSpans(text),spent=m=>/\b(?:used|uses|using|burn(?:s|ed|ing)?|consum(?:es|ed|ing))\s+(?:(?:up|more|less|some|its|the)\s+)*$/i.test(text.slice(0,m.start))
  // Cash that is generated or used is a flow. Cash that is held is a balance.
- for(const m of metrics)if(m.key==='cash'&&(spent(m)||/\b(?:generat|produc)(?:e[sd]?|ing)\s+(?:(?:more|less|some|its|the|enough|any)\s+)*$/i.test(text.slice(0,m.start))))m.key='cashFlow'
+ for(const m of metrics)if(m.key==='cash'&&/\boperations\s+(?:used|uses|burned|consumed)\s+(?:(?:about|around|roughly|nearly)\s+)?\$?[\d.,]+\s*(?:million|billion|[MB])?\s+(?:(?:of|in)\s+)?$/i.test(text.slice(0,m.start)))m.key='ocf'
+  else if(m.key==='cash'&&(spent(m)||/\b(?:generat|produc)(?:e[sd]?|ing)\s+(?:(?:more|less|some|its|the|enough|any)\s+)*$/i.test(text.slice(0,m.start))))m.key='cashFlow'
  const ahead=text.search(/\b(?:will|(?:is|are) (?:going|set|likely|expected) to|should (?:recover|improve|continue|grow|rise|fall))\b/i)
  const cuts=[...text.matchAll(contrast)].map(m=>m.index),segment=at=>[cuts.filter(c=>c<=at).at(-1)??0,cuts.find(c=>c>at)??text.length]
  // Inside "whether" or after "could", nothing is asserted. "Why" and "what caused" still take the claim for granted.
@@ -288,7 +300,7 @@ export function checkSentence(sentence,s,ctx={}){
   if(/\b(?:no|zero|without(?: any)?)\s+$/i.test(before)&&!m.loss&&!m.profit&&c.now!==0)return 'figure'
   // A figure that is on file cannot be called missing.
   const of=isOlder(m)?c.was:c.now
-  if(of!==undefined&&(/^\s+(?:is|are|was|were)\s+(?:not\s+(?:available|reported|shown|included|disclosed|provided|calculated|known)|unavailable|missing|unknown)\b/i.test(after)||/^\s+cannot be (?:calculated|determined)\b/i.test(after)||!m.loss&&!m.profit&&/\bnot\s+(?:include|report|provide|show|contain|cover|give|disclose|list)\s+(?:(?:the|its|any|a)\s+)*$/i.test(before)&&/^\s*(?:[.,;)]|$|(?:and|or|for|in)\b)/i.test(after)))return 'figure'
+  if(of!==undefined&&(/^\s+(?:is|are|was|were)\s+(?:not\s+(?:available|reported|shown|included|disclosed|provided|calculated|known|mentioned|listed)|unavailable|missing|unknown)\b/i.test(after)||/^\s+cannot be (?:calculated|determined)\b/i.test(after)||!m.loss&&!m.profit&&/\bnot\s+(?:include|report|provide|show|contain|cover|give|disclose|list)\s+(?:(?:the|its|any|a)\s+)*$/i.test(before)&&/^\s*(?:[.,;)]|$|(?:and|or|for|in)\b)/i.test(after)))return 'figure'
  }
 
  // ---- Which period a claim describes
@@ -319,7 +331,7 @@ export function checkSentence(sentence,s,ctx={}){
  const groupFrom=m=>{const out=[m];for(let i=metrics.indexOf(m)+1;i<metrics.length&&joined.test(flat.slice(metrics[i-1].end,metrics[i].start))&&!new RegExp('^\\s*(?:(?:both|all|also)\\s+)*(?:'+up+'|'+down+'|was|were|did|is|are)\\b','i').test(text.slice(metrics[i].end));i++)out.push(metrics[i]);return out}
  // A bare "margins" or "cash flow" speaks for every figure of that kind, so all of them have to agree.
  const spared=metrics.filter(m=>/\b(?:except(?: for)?|excluding|apart from|other than|aside from)\s+(?:the\s+)?$/i.test(text.slice(0,m.start)))
- const every=m=>(m.key==='margin'?m.like&&!/s$/i.test(text.slice(m.start,m.end))?[m.like]:allMargins:m.key==='cashFlow'?['ocf','fcf']:known(m.key)?[m.key]:[]).filter(k=>m.key!=='margin'&&m.key!=='cashFlow'||value(k).now!==undefined&&!spared.some(x=>x.key===k))
+ const every=m=>(m.key==='profitability'?['grossMargin','operatingMargin','netMargin'].filter(k=>value(k).now!==undefined):m.key==='margin'?m.like&&!/s$/i.test(text.slice(m.start,m.end))?[m.like]:allMargins:m.key==='cashFlow'?['ocf','fcf']:known(m.key)?[m.key]:[]).filter(k=>m.key!=='margin'&&m.key!=='cashFlow'||value(k).now!==undefined&&!spared.some(x=>x.key===k))
  for(const x of spared){const m=text.slice(0,x.start).match(/\b(?:except(?: for)?|excluding|apart from|other than|aside from)\s+(?:the\s+)?$/i);pass(m.index,x.start)}
  const own=metrics.filter(m=>!spared.includes(m))
  // A bare "margin" or "cash flow" beside an amount takes its meaning from the specific one already named.
@@ -356,7 +368,7 @@ export function checkSentence(sentence,s,ctx={}){
   if(Math.sign(now)!==want||Math.sign(was)===want)return 'direction'
   claim(m.index,m.index+m[0].length)
  }
- for(const m of text.matchAll(/\b(?:(turned |became |went )|remain(?:s|ed) |stay(?:s|ed) )?(negative|positive)\b/gi)){
+ for(const m of text.matchAll(/\b(?:(turned |became |went )|remain(?:s|ed)? |stay(?:s|ed)? )?(negative|positive)\b/gi)){
   const end=m.index+m[0].length,next=own.find(x=>/^\s+$/.test(text.slice(end,x.start))),last=own.filter(x=>x.end<=m.index).at(-1),list=next?groupFrom(next):last?groupTo(last):[],want=/negative/i.test(m[2])?-1:1
   if(!list.length)continue
   if(open(m.index)){pass(m.index,end);continue}
@@ -384,7 +396,8 @@ export function checkSentence(sentence,s,ctx={}){
  }
 
  // ---- Amounts
- const list=figuresIn(text,[],true).filter(f=>!(f.kind==='number'&&Number.isInteger(f.n)&&f.n<=20&&!/\./.test(text.slice(f.start,f.end))&&!/\$\s*$/.test(text.slice(0,f.start))))
+ const found=figuresIn(text,[],true),list=found.filter(f=>!(f.kind==='number'&&Number.isInteger(f.n)&&f.n<=20&&!/\./.test(text.slice(f.start,f.end))&&!/\$\s*$/.test(text.slice(0,f.start))))
+ if(found.some(f=>!list.includes(f)&&directMove.test(text.slice(0,f.start))))return 'unit'
  const single=s.report?new Map([['conversion',row=>finRatio(row?.d.ocf?.v,row?.d.net?.v)],['currentRatio',row=>finRatio(row?.d.current?.v,row?.d.due?.v)],['cashDebt',row=>finRatio(row?.d.liquid?.v,row?.d.debt?.v)]]):new Map()
  // Bind each figure to one name, then to the period it is said to describe.
  const bound=[],each=/\brespectively\b/i.test(text)&&metrics.length===list.length
@@ -394,7 +407,7 @@ export function checkSentence(sentence,s,ctx={}){
   const after=text.slice(f.end),from=list[i-1]?.end??0;let before=text.slice(0,f.start),limit=limitBefore(before)
   // "$7 million, under $12 million a year earlier" and "lower than $12 million a year earlier" compare two periods. They set no limit.
   if(limit&&/than$|^(?:over|above|under|below|beneath)$/.test(limit.word)){
-   const last=bound.at(-1),clear=/^(?:lower|higher|greater|smaller|larger)/.test(limit.word),older=priorAfter.test(after)&&!/^[\s,]*\(/.test(after),date=dates.find(d=>d.start>=f.end&&/^\s*(?:(?:in|for|during|at|the|fiscal|trailing|quarter|year|period|ended)\s+)*$/i.test(text.slice(f.end,d.start)))
+   const last=bound.at(-1),clear=/^(?:lower|higher|greater|smaller|larger)/.test(limit.word),older=priorTo(after)&&!/^[\s,]*\(/.test(after),date=dates.find(d=>d.start>=f.end&&/^\s*(?:(?:in|for|during|at|the|fiscal|trailing|quarter|year|period|ended)\s+)*$/i.test(text.slice(f.end,d.start)))
    if((older||date&&!names(s,s.row,date))&&(older&&clear||last?.role==='now'||last?.role==='change'&&limit.word==='over')){
     if(!/than$/.test(limit.word)){
      const c=value(last.key)
@@ -429,9 +442,11 @@ export function checkSentence(sentence,s,ctx={}){
   let key=nameOf(m)||(/\b(?:it|this|that)\b/i.test(before)?ctx.metric:undefined)
   if(share)key={net:'netMargin',operating:'operatingMargin',gross:'grossMargin',fcf:'fcfMargin'}[key]
   if(f.kind==='multiple'){
+   // 1.33 times as much is not "more by 1.33 times".
+   if(/\bby\s+(?:about |around |roughly |nearly )?$/i.test(before)||directMove.test(before))return 'figure'
    const pair=[...new Set(metrics.map(x=>x.key))],read=key==='conversion'||pair.includes('ocf')&&pair.includes('net')?'conversion':key==='currentRatio'||pair.includes('current')&&pair.includes('due')?'currentRatio':pair.includes('liquid')&&pair.includes('debt')?'cashDebt':null
    if(!read)return 'metric'
-   const wasPrior=strictlyPrior.test(before.slice(from))&&i>0||priorAfter.test(after)||led(f.start),v=single.get(read)(wasPrior?s.prior:s.row)
+   const wasPrior=strictlyPrior.test(before.slice(from))&&i>0||priorTo(after)||led(f.start),v=single.get(read)(wasPrior?s.prior:s.row)
    if(!Number.isFinite(v)||!holds(v,false,x=>Math.abs(x-f.value)<=f.step+1e-9))return 'figure'
    // "Net income was 1.07× operating cash" turns the ratio over.
    const top=metrics.filter(x=>x.end<=f.start&&({conversion:['ocf','net'],currentRatio:['current','due'],cashDebt:['liquid','debt']})[read].includes(x.key)).at(-1)?.key
@@ -439,6 +454,16 @@ export function checkSentence(sentence,s,ctx={}){
    bound.push({key:read,role:'level'});continue
   }
   if(!key||!known(key))return 'metric'
+  // "$36 million above net income" and "67% above net income" give the size of a gap between two figures, not a level or a yearly change.
+  // With a comma, "$90 million, above net income", the amount is a level and the comparison is checked below.
+  const past=after.match(/^\s+(?:(above|over|ahead of|(?:more|higher|greater|larger) than)|(below|under|behind|short of|(?:less|lower|smaller) than))\s+(?:(?:the|its|reported)\s+)*/i),other=past&&metrics.find(x=>x.start===f.end+past[0].length)
+  if(other&&m?.end<=f.start&&other.key!==key&&known(other.key)&&!limit){
+   const [a,b]=[value(key).now,value(other.key).now],gap=f.kind==='percent'?100*(a/b-1):a-b
+   if(!Number.isFinite(a)||!Number.isFinite(b)||f.kind==='percent'&&!(b>0))return 'missing'
+   if(f.kind==='percent'&&value(key).unit!==value(other.key).unit||movedBefore.test(before)||Math.abs(Math.abs(gap)-Math.abs(f.value))>f.step+Math.abs(gap)*1e-9)return 'figure'
+   if(past[1]?gap<=0:gap>=0)return 'direction'
+   bound.push({key,role:'gap'});continue
+  }
   // A single amount applies to the whole noun list. With "respectively"
   // the amounts have already been paired in order. Stop at an earlier amount.
   const group=each||!m?[]:m.end<=f.start?groupTo(m):list.length===1?groupFrom(m):[]
@@ -447,16 +472,16 @@ export function checkSentence(sentence,s,ctx={}){
   if(c.now===undefined)return 'missing'
   // "Rose above $13 million" gives the level it passed. "Rose over $4 million" gives the change.
   const crossed=!!limit&&/^(?:just |slightly |barely )?(?:under|below|beneath|above)$/.test(limit.word)&&!/\bby\s+$/i.test(before)&&movedBefore.test(before)
-  const moved=crossed?null:(each?before.replace(/\s*[\d.,]+\s*(?:%|percentage points?|points?|pp)?\s*(?:,|and)\s*$/i,' '):before.slice(from)).replace(/\+\s*$/,'').match(movedBefore),tail=/\bto\s+(?:about |around |roughly |nearly |just )?$/i.test(before)?null:/^\s*(?:\w+ed|rose|fell|grew|slid|shrank)\b/i.test(after)?null:after.match(movedAfter),points=/pp|point/i.test(text.slice(f.start,f.end)),change=!!(moved||tail)||points
+  const moved=crossed?null:(each?before.replace(/\s*-?\$?[\d.,]+\s*(?:%|percentage points?|points?|pp|thousand|million|billion|trillion|[KMBT]\b)?\s*(?:,|and)\s*$/i,' '):before.slice(from)).replace(/\+\s*$/,'').match(movedBefore),tail=/\bto\s+(?:about |around |roughly |nearly |just )?$/i.test(before)?null:/^\s*(?:\w+ed|rose|fell|grew|slid|shrank)\b/i.test(after)?null:after.match(movedAfter),points=/pp|point/i.test(text.slice(f.start,f.end)),paced=f.kind==='percent'&&!key.endsWith('Margin')&&m?.end<=f.start&&/\b(?:faster|slower|(?:more|less) \w+ly) than\s+(?:the\s+|its\s+)?$/i.test(text.slice(0,m.start))&&/^\s*(?:growth\s+)?(?:at|of)\s+$/i.test(text.slice(m.end,f.start)),change=!!(moved||tail)||points||paced
   const clause=clauseIn(text,f.start),dated=dates.filter(d=>d.start>=clause[0]&&d.start<clause[1]).sort((a,b)=>Math.min(Math.abs(a.start-f.end),Math.abs(f.start-a.end))-Math.min(Math.abs(b.start-f.end),Math.abs(f.start-b.end)))[0]
-  const wasPrior=priorAfter.test(after)&&!/^[\s,]*\(/.test(after)||priorLead.test(before.slice(from))||strictlyPrior.test(before.slice(from))&&(!i||bound.at(-1)?.key===key||/\bfrom\s+(?:\w+\s+)?$/i.test(before.slice(from)))||priorWords.test(text.slice(...clause))&&!list.some((g,j)=>j!==i&&g.start>=clause[0]&&g.end<=clause[1])||(dated?!names(s,s.row,dated):led(f.start)&&!/\b(?:to|with|by|than|against|versus)\s+$/i.test(before))
+  const wasPrior=priorTo(after)&&!/^[\s,]*\(/.test(after)||priorLead.test(before.slice(from))||strictlyPrior.test(before.slice(from))&&(!i||bound.at(-1)?.key===key||/\bfrom\s+(?:\w+\s+)?$/i.test(before.slice(from)))||priorWords.test(text.slice(...clause))&&!list.some((g,j)=>j!==i&&g.start>=clause[0]&&g.end<=clause[1])||(dated?!names(s,s.row,dated):led(f.start)&&!/\b(?:to|with|by|than|against|versus)\s+$/i.test(before))
   // "Rose $4 million (40%)" and "rose $4 million, or 40%" give one change twice. "Revenue growth was 12%" names the change first.
   const again=f.kind==='percent'&&!key.endsWith('Margin')&&!moved&&!tail&&(bound.at(-1)?.key===key&&bound.at(-1).role==='change'&&/^\s*,?\s*\(?\s*(?:or\s+|about\s+|a\s+)*$/i.test(before.slice(from))?bound.at(-1):[...before.slice(low).matchAll(moveWords)].map(x=>({sign:x[1]?1:-1})).at(-1))
   const same=(v,n=Math.abs(f.value))=>Number.isFinite(v)&&Math.abs(Math.abs(v)-n)<=f.step+Math.abs(v)*1e-9&&!(f.scaled&&Math.abs(Math.abs(v)-n)>Math.abs(v)*.06)
   if(key.endsWith('Margin')!==(f.kind==='percent')&&!(f.kind==='percent'&&(change||again)&&!points)&&!(each&&key.endsWith('Margin')&&moved))return 'unit'
   if(f.kind==='number'&&key!=='shares'&&!each||f.kind==='money'&&key==='shares')return 'unit'
   if((change||again)&&!(wasPrior&&!moved&&!tail&&!again)){
-   const sign=again?again.sign:(moved?.[1]||tail?.[1])?1:(moved?.[2]||tail?.[2])?-1:f.value<0?-1:/\+\s*\$?$/.test(before)||text[f.start]==='+'?1:0,want=points||key.endsWith('Margin')?c.change:f.kind==='percent'?c.pct:c.change
+   const sign=again?again.sign:paced?1:(moved?.[1]||tail?.[1])?1:(moved?.[2]||tail?.[2])?-1:f.value<0?-1:/\+\s*\$?$/.test(before)||text[f.start]==='+'?1:0,want=points||key.endsWith('Margin')?c.change:f.kind==='percent'?c.pct:c.change
    // A margin that moves from 12% to 15% rose 3 points, not 3%.
    if(!each&&points!==(key.endsWith('Margin'))||each&&key.endsWith('Margin')&&!/\bpoints?\b|\bpp\b/i.test(text))return 'unit'
    if(!Number.isFinite(want))return 'missing'
@@ -514,24 +539,38 @@ export function checkSentence(sentence,s,ctx={}){
   if((Math.sign(c.change)===(m[1]?1:-1)*(loss?-1:1))===isNegated(m.index))return 'direction'
   settle(m.index,m.index+m[0].length)
  }
+ // Compares the size of two moves. Every figure named on either side has to fit.
+ const target=x=>/\b(?:than|outpac\w+|lagged)\s+(?:(?:the|its)\s+)*$/i.test(text.slice(0,x.start))
+ for(const m of text.matchAll(pacing)){
+  const end=m.index+m[0].length,a=own.filter(x=>x.end<=m.index).at(-1),b=own.find(x=>x.start>=end&&/^(?:(?:the|its|a|an|in|of|for|-?[\d.,]+%|growth|rise|increase|gain|fall|decline|drop|decrease)\s+)*$/i.test(text.slice(end,x.start)))
+  if(new RegExp('^'+back+'\\b','i').test(text.slice(end)))return 'period'
+  if(!a||!b||!known(a.key)||!known(b.key))continue
+  const faster=!!(m[1]||m[3]),bare=!!(m[3]||m[4]),not=isNegated(m.index),fell=new RegExp('\\b(?:'+down+')\\b','i').test(text.slice(a.end,m.index))
+  for(const k of groupTo(a).filter(x=>x===a||!target(x)).flatMap(every))for(const t of groupFrom(b).filter(x=>x===b||!/^\s+(?:faster|slower|quicker|more|less|at|by)\b/i.test(text.slice(x.end))).flatMap(every)){
+   if(k===t)continue
+   const [p,q]=[value(k),value(t)],margins=[k,t].filter(x=>x.endsWith('Margin')).length;if(margins===1)return 'unit'
+   const [x,y]=margins?[p.change,q.change]:[p.pct,q.pct]
+   if(!Number.isFinite(x)||!Number.isFinite(y))return 'missing'
+   // "Outpaced" says that the first figure moved.
+   if(faster&&!x&&y<0)return 'direction'
+   // Something that rose did not fall less. The two have to move the same way when the sentence says they fell.
+   if((fell||bare)&&x<0!==y<0)return 'direction'
+   if(((faster?1:-1)*(x<0&&y<0?-1:1)*Math.sign(x-y)>0)===not)return 'direction'
+   // Without "sharply" or "faster", dollars and percent have to agree.
+   if(bare&&(Math.sign(Math.abs(p.change)-Math.abs(q.change))===(faster?1:-1))===not)return 'direction'
+  }
+  settle(m.index,end)
+ }
  // "Operating cash exceeded net income" compares two figures from the same period.
  for(const m of text.matchAll(/\b(?:(exceed(?:s|ed|ing)?|covers?|covered|(?:was|were|is|are|stood|remained)?\s*(?:above|more than|greater than|higher than|larger than|ahead of|over))|(trail(?:s|ed|ing)?|(?:fell |falls )?short of|(?:was|were|is|are|stood|remained)?\s*(?:below|less than|lower than|smaller than|behind|under)))\s+(?:the\s+|its\s+|reported\s+)*/gi)){
   const a=own.filter(x=>x.end<=m.index).at(-1),b=own.find(x=>x.start===m.index+m[0].length)
-  if(!a||!b||a.key===b.key)continue
+  if(!a||!b||a.key===b.key||used.some(([x,y])=>x<=m.index+m[0].search(/\S/)&&y>=m.index+m[0].length))continue
   const not=isNegated(m.index+m[0].search(/\S/)),to=every(b);if(to.length!==1)return 'metric'
   for(const k of groupTo(a).flatMap(every))for(const when of covers(b.start,b.end)){
    const [x,y]=[value(k)[when],value(to[0])[when]]
    if(!Number.isFinite(x)||!Number.isFinite(y))return 'missing'
    if((m[1]?x>y:x<y)===not)return 'direction'
   }
-  settle(m.index,m.index+m[0].length)
- }
- for(const m of text.matchAll(/\b(?:(faster|more (?:quickly|sharply)|outpac(?:ed|ing))|(slower|more slowly|lagged))(?:\s+than)?\s+(?:the\s+|its\s+)*/gi)){
-  const a=own.filter(x=>x.end<=m.index).at(-1),b=own.find(x=>x.start===m.index+m[0].length)
-  if(!a||!b||!known(a.key)||!known(b.key))continue
-  const [x,y]=[value(a.key).pct,value(b.key).pct]
-  if(!Number.isFinite(x)||!Number.isFinite(y))return 'missing'
-  if(((m[1]?1:-1)*(x<0&&y<0?-1:1)*Math.sign(x-y)<=0)!==isNegated(m.index))return 'direction'
   settle(m.index,m.index+m[0].length)
  }
 
@@ -617,7 +656,7 @@ export function checkSentence(sentence,s,ctx={}){
  for(const cause of text.matchAll(new RegExp(causal.source,'gi'))){
   const end=cause.index+cause[0].length
   if(open(cause.index)||gapAt(cause.index)&&!own.some(x=>x.start>=end)){pass(cause.index,end);continue}
-  const reason=text.slice(end),named=metricSpans(reason),effect=metrics.filter(m=>m.end<=cause.index),result=nameOf(effect.at(-1))||ctx.metric
+  const reason=text.slice(end),named=metricSpans(reason),effect=metrics.filter(m=>m.end<=cause.index),aside=[...text.slice(0,cause.index).matchAll(/\b(?:despite|although|even though|though)\b/gi)].at(-1)?.index,main=aside>0&&!parts[nameOf(effect.at(-1))]?effect.filter(m=>m.end<=aside).at(-1):undefined,result=nameOf(main||effect.at(-1))||ctx.metric
   let rest=reason.toLowerCase();for(const m of [...named].reverse())rest=rest.slice(0,m.start)+' '+rest.slice(m.end)
   for(const f of figuresIn(reason,[],true).reverse())rest=rest.slice(0,f.start)+' '+rest.slice(f.end)
   if((rest.match(/[a-z][a-z'’-]+/g)||[]).some(w=>!plain.has(w)&&!w.match(moveWords)))return 'cause'
@@ -646,85 +685,132 @@ export function checkSentence(sentence,s,ctx={}){
  if(!made&&!looking&&!missingFrom.test(text))return 'unsupported'
  if(metrics.length)ctx.metric=metrics.find(m=>known(m.key))?.key||ctx.metric
 }
-// Keeps the sentences that pass. Returns the first problem as well, for the retry.
+// Line numbers belong to the prompt. A reader never sees them.
+const unnumbered=t=>String(t).replace(/\s*[([](?:lines? )?F\d{1,2}(?:\s*(?:,|and|&)\s*F\d{1,2})*[)\]]/gi,'').replace(/,?\s+(?:as per|per|see|from) (?:lines? )?F\d{1,2}\b/gi,'')
+// Where a sentence stops reporting and starts to interpret. What comes before is checked as a sentence of its own, with every rule.
+const turn=/[,;]?\s+(?:(?:which|and|this|that)\s+)?(?:(?:may|might|could)\s+)?(?:suggest(?:s|ing)?|indicat(?:es?|ing)|impl(?:y|ies|ying)|signal(?:s|l?ing)?|reflect(?:s|ing)?|rais(?:es|ing)|highlight(?:s|ing)?|mean(?:s|ing)|point(?:s|ing) to|boost(?:s|ing)?|show(?:s|ing)|rest(?:s|ing)? on|based on|as (?:shown|evidenced|supported) by|due to|because|driven by|thanks to|so)\b|,\s+(?:and\s+)?(?:not|which|made up|made|close to|the (?:largest|biggest|main|sharpest)|its (?:largest|biggest))\b/gi
+// Where a report begins after "Yes,", a judgement and a colon, or "is improving as".
+const begins=/^\W*(?:yes|no)\b[,:;.\s]+|[:;]\s+|\s+(?:as|because|since)\s+(?=[a-z])/gi
+function reported(sentence,s,ctx){
+ if(/^\W*(?:if|whether|unless|although|though|while|whereas|despite|even|because|since|suppose|when)\b/i.test(sentence))return ''
+ // The longest piece that passes as a complete sentence wins. The start moves first, because the end carries the figures.
+ const starts=[0,...[...sentence.matchAll(begins)].map(m=>m.index+m[0].length)],ends=[sentence.length,...[...sentence.matchAll(turn)].map(m=>m.index).reverse()]
+ for(const [a,b] of starts.flatMap(a=>ends.filter(b=>b>a&&(a||b<sentence.length)).map(b=>[a,b])).sort((x,y)=>y[1]-y[0]-(x[1]-x[0]))){
+  const piece=sentence.slice(a,b).replace(/[\s,;:.!–-]+$/,''),part=piece.charAt(0).toUpperCase()+piece.slice(1),trial={...ctx}
+  if(part.split(/\s+/).length<(/\d/.test(part)?3:4)||!metricSpans(part).length||a&&/^(?:it|its|this|that|these|those|they|their|both|so|and|or|but|not|if|whether|when|while|although|though|despite|even|because|as)\b/i.test(part)||/\b(?:and|or|but|while|as|with|by|to|of|from|than|the|a|an|its|not|is|are|was|were|no|if|although|though|despite)$/i.test(part)||checkSentence(part+'.',s,trial))continue
+  ctx.metric=trial.metric;return part+'.'
+ }
+ return ''
+}
+// Without an amount, a shortened conclusion still answers when it sets two things against each other. "Free cash flow fell." does not.
+const setsApart=/\b(?:but|while|whereas|although|despite|not)\b/i
+// Keeps the sentences that pass, and the report inside one that does not. Returns the first problem as well.
 function checkPart(text,s,ctx){
  const kept=[];let why,lost=false
- for(const sentence of splitSentences(String(text).replace(/\s+/g,' ').trim())){
+ for(const sentence of splitSentences(unnumbered(text).replace(/\s+/g,' ').trim())){
   if(!sentence)continue
   // "It fell too" loses its meaning with the sentence it leaned on.
-  const bad=lost&&/^\W*(?:it|this|that|these|those|they|both|so)\b/i.test(sentence)?why:checkSentence(sentence,s,ctx);lost=!!bad
-  if(bad){why??=bad;continue}
-  kept.push(sentence)
+  const leans=lost&&/^\W*(?:it|this|that|these|those|they|both|so)\b/i.test(sentence),bad=leans?why:checkSentence(sentence,s,ctx);lost=!!bad
+  if(bad){why??=bad;const part=leans?'':reported(sentence,s,ctx);if(part)kept.push(part);continue}
+  // "Cash also rose" has nothing left to add to when the sentence before it went.
+  kept.push(why&&!kept.length?sentence.replace(/\balso\s+/i,''):sentence)
  }
  return {text:kept.join(' '),why}
 }
 
 // ---- The reply
-const text={type:'string'},shape=(max,...more)=>({type:'object',additionalProperties:false,required:['conclusion','observations','limitation',...more],properties:{conclusion:text,observations:{type:'array',items:text,minItems:2,maxItems:max},limitation:text,...Object.fromEntries(more.map(k=>[k,text]))}})
+// The model writes one conclusion and chooses the lines under it by number. Code renders those lines, so a chosen amount is never copied by hand.
+const text={type:'string'}
+const shape=(ids,plan)=>({type:'object',additionalProperties:false,required:['conclusion','observations',...(plan.counter?['counterpoint']:[])],properties:{conclusion:text,observations:{type:'array',items:{type:'string',enum:ids},minItems:Math.min(plan.pick[0],ids.length),maxItems:Math.min(plan.pick[1],ids.length)},...(plan.counter&&{counterpoint:text})}})
 const plans={
- quick:{tokens:260,format:shape(2),ask:'"conclusion" is one short sentence. "observations" has two short sentences. "limitation" is one short sentence. Use under 70 words.'},
- analyst:{tokens:340,format:shape(2),ask:'"conclusion" answers in one sentence and names the figures it rests on. "observations" has two sentences, each with a supplied figure. "limitation" is one sentence about what these figures cannot show. Use under 100 words.'},
- deep:{tokens:700,format:shape(4,'counterpoint','next'),ask:'"conclusion" answers in one or two sentences. "observations" has three or four sentences, each with a supplied figure. "counterpoint" gives the strongest reading against the conclusion. "limitation" says what is missing. "next" names one thing to check in the filing.'}
+ quick:{tokens:150,pick:[2,2],shown:2,ask:'Use at most 20 words for "conclusion". "observations" holds the numbers of the two most useful lines.'},
+ analyst:{tokens:190,pick:[2,3],shown:3,ask:'Use at most 30 words for "conclusion". "observations" holds the numbers of the two or three most useful lines, best first.'},
+ deep:{tokens:360,pick:[3,4],shown:4,counter:true,ask:'Use at most 50 words for "conclusion". "observations" holds the numbers of the three or four most useful lines, best first. "counterpoint" is one sentence with the figure that speaks most against the conclusion.'}
 }
-const reasons={company:'named another company',period:'used another period',chart:'used chart signals',unsupported:'made a claim these statements cannot support',metric:'named a figure that was not supplied',missing:'used a figure that is unavailable',unit:'mixed up units',figure:'used a figure that does not match the filing',direction:'reversed a comparison',cause:'gave a business cause the filings do not establish'}
-const ending=s=>/[.!?]$/.test(s)?s:s+'.'
-// Code writes this reading. It stands in when the model is unavailable or its draft fails.
+const reasons={company:'named another company',period:'used another period',chart:'used chart signals',unsupported:'said something these figures cannot confirm',metric:'named a figure that was not supplied',missing:'used a figure that is unavailable',unit:'mixed up units',figure:'used a figure that does not match the filing',direction:'reversed a comparison',cause:'gave a business cause the filings do not establish'}
+const ending=s=>/[.!?]$/.test(s)?s:s.replace(/[\s,;:]+$/,'')+'.',same=s=>String(s).toLowerCase().replace(/[\s.!?]+$/,'').replace(/\s+/g,' ')
+// Code writes this reading of one subject. It leads when the question names no figure of its own.
 export function filedReading(s,focus,depth){
  const reading=finReadings(s.report,s.interval,s.row),lead=reading.find(r=>r.focus===focus),notes=finObservations(s.report,s.interval,s.row,focus),count=depth==='deep'?4:2
  const first=lead&&!finNames[focus]?lead.text:notes.shift()||s.compare(finNames[focus]?focus:'revenue').why||'No matching figures are saved for this period.'
  return {conclusion:first,observations:notes.filter(n=>!first.includes(n)).slice(0,count),limitation:finLimit(s.report,s.interval,s.row,focus)}
 }
-const write=(p,labels)=>[ending(p.conclusion),p.observations.map(o=>'• '+ending(o)).join('\n'),p.counterpoint&&'**Counterpoint** '+ending(p.counterpoint),p.limitation&&'**Keep in mind** '+ending(p.limitation),p.next&&'**Next check** '+ending(p.next)].filter(Boolean).join('\n\n')
+const write=p=>[ending(p.conclusion),p.observations.map(o=>'• '+ending(o)).join('\n'),p.counterpoint&&'**Counterpoint** '+ending(p.counterpoint),p.limitation&&'**Keep in mind** '+ending(p.limitation),p.next&&'**Next check** '+ending(p.next)].filter(Boolean).join('\n\n')
+// The amounts in a text, without their sign. A line that only repeats amounts already shown adds nothing.
+const amounts=t=>figuresIn(t,[],true).filter(f=>f.kind!=='number'||/×/.test(t)).map(f=>({v:Math.abs(f.value),step:f.step}))
+const repeats=(line,shown,part=1)=>{const mine=amounts(line),theirs=amounts(shown);return shown.includes(line)||mine.length>0&&mine.filter(a=>theirs.some(b=>Math.abs(a.v-b.v)<=Math.max(a.step,b.step)*.51)).length>=mine.length*part}
 export async function financialReply(request,report,{directory,chat,signal,emit}){
  const s=resolveSelection(readSelection(request.financial),report),question=String(request.question),supplied=typeof request.supplied==='string'&&request.supplied&&question.includes(request.supplied)?request.supplied:''
- const depth=plans[request.depth]?request.depth:'analyst',challenge=typeof request.challenge==='string'?maskFigures(request.challenge.slice(0,700)):'',focus=challenge?'downside':focusOf(s,question,supplied)
+ const depth=Object.hasOwn(plans,request.depth)?request.depth:'analyst',plan=plans[depth],challenge=typeof request.challenge==='string'?maskFigures(request.challenge.slice(0,700)):'',focus=challenge?'downside':focusOf(s,question,supplied)
  const about={kind:'financial',symbols:[s.ticker],depth,label:s.label+(s.prior?' against '+s.prior.end:' · no comparison saved')+' · SEC figures',financial:{ticker:s.ticker,interval:s.interval,end:s.end,focus:s.focus,...(s.prior&&{compare:s.prior.end})}}
  const scope=questionScope(s,question,supplied,{directory})
  if(scope.issue)return {answer:scope.text+' Change the period or remove the attached figures, then ask again.',instant:true,context:{...about,evidence:[]}}
+ // The label in front of a drafted question is not part of what was asked.
+ const asked=(supplied?question.replace(supplied,supplied.replace(/^[^:]{0,80}: /,'')):question).replace(s.label+':',' ').trim()
  const own=[...new Set([...keysFor(focus),...(challenge?keysFor(finFocus[s.focus]||finNames[s.focus]?s.focus:'overview'):[])])],figures=own.map(s.compare),have=figures.filter(c=>c.now!==undefined),gaps=figures.filter(c=>c.why).map(c=>c.why)
- const evidence=[...new Map([...selectionEvidence(s,focus),...(challenge?selectionEvidence(s,s.focus):[])].map(e=>[e.text,e])).values()],notes=finObservations(report,s.interval,s.row,focus).slice(0,depth==='deep'?5:3),filed=filedReading(s,focus,depth)
- const context={...about,evidence}
- if(!have.length)return {answer:write(filed),instant:true,context}
- const plan=plans[depth],prompt=['Company: '+s.ticker+', '+s.company,'Period: '+finPeriodName(s.interval,s.end)+(s.prior?', compared with '+finPeriodName(s.interval,s.prior.end):', with no earlier period to compare'),'Figures:\n'+have.map(c=>'- '+line(c)).join('\n'),notes.length&&'Checked observations:\n'+notes.map(n=>'- '+n).join('\n'),gaps.length&&'Not available:\n'+[...new Set(gaps)].slice(0,4).map(g=>'- '+g).join('\n'),challenge&&'Earlier answer to challenge, not evidence: '+challenge,'Question: '+(supplied?question.replace(supplied,supplied.replace(/^[^:]{0,80}: /,'')):question)].filter(Boolean).join('\n')
- const system='You are Grace, a candid investment research partner. Explain the filed figures below in plain words. Use only these figures and copy each with its name. Say "a year earlier" for the comparison figure. Do not calculate anything new. Revenue, income and cash flow cover the period. Balances describe its last day. A margin change is in percentage points. Debt here is long-term debt only. These statements do not say why the business changed, so never give a business cause. No forecasts, price views or trading advice. Do not judge health, strength, solvency or risk. Say "margins" only with the name of each one. '+(challenge?'Give the strongest evidence against the earlier answer. ':'')+'Return JSON only. '+plan.ask
- const ask=(extra='',limit)=>chat({think:false,format:plan.format,options:{num_ctx:4096,num_predict:plan.tokens},messages:[{role:'system',content:system+extra},{role:'user',content:prompt}]},limit)
+ const filed=filedReading(s,focus,depth),facts=gather(s,{question:asked,focus,depth,challenge:!!challenge,spans:metricSpans,moves:moveWords,reading:filed.conclusion}),{lines,opening,lead}=facts,byId=Object.fromEntries(lines.map(l=>[l.id,l]))
+ const evidence=used=>[...new Map([...selectionEvidence(s,focus,used),...(challenge?selectionEvidence(s,s.focus):[])].map(e=>[e.text,e])).values()]
+ const context=(used,more)=>({...about,evidence:evidence(used.flatMap(l=>l.keys||[])),...(facts.lessons.length&&{lessons:facts.lessons.map(l=>l.id)}),...more})
+ // Fills the space under a conclusion. The user asked for the first kind of line, the model chose the second and code ranked the rest.
+ function compose(conclusion,picked,extra=[]){
+  const used=[],shown=[conclusion]
+  for(const l of [...lines.filter(l=>l.must),...picked,...lines]){
+   if(used.length>=plan.shown||used.includes(l)||!l.must&&!picked.includes(l)&&used.length>=(facts.signs&&l.relation?.tone==='watch'?3:2))continue
+   // Two margins can both move 0.1 points. A line repeats another only if it is about the same figure.
+   const told=shown.join(' '),single=!l.relation&&l.keys?.length===1
+   if(told.includes(l.text)||(!single||metricSpans(told).some(m=>m.key===l.keys[0]))&&repeats(l.text,told,l.relation?1:.5)||!l.must&&!l.relation&&l.keys?.length===1&&used.some(u=>u.relation?.figures[0].key===l.keys[0]))continue
+   used.push(l);shown.push(l.text)
+  }
+  // A line can end with the sentence the reply opened with. Once is enough.
+  const once=t=>{const all=splitSentences(t);while(all.length>1&&splitSentences(conclusion).some(x=>same(x)===same(all.at(-1))))all.pop();return all.join(' ')}
+  const bullets=[...extra.filter(t=>!shown.some(x=>repeats(t,x))),...used.map(l=>once(l.text))].slice(0,plan.shown)
+  return {used,parts:{conclusion,observations:bullets,limitation:facts.limitation(used),next:depth==='quick'?'':facts.next(used)}}
+ }
+ if(!have.length&&!lines.length){const {parts,used}=compose(opening||filed.conclusion,[]);return {answer:write(parts),instant:true,context:context(used)}}
+ const prompt=['Company: '+s.ticker+', '+s.company,'Period: '+finPeriodName(s.interval,s.end)+(s.prior?', compared with '+finPeriodName(s.interval,s.prior.end):', with no earlier period to compare'),'Figures:\n'+have.map(c=>'- '+line(c)).join('\n'),'Checked lines:\n'+lines.map(l=>l.id+' '+l.text).join('\n'),gaps.length&&'Not available:\n'+[...new Set(gaps)].slice(0,4).map(g=>'- '+g).join('\n'),facts.lessons.length&&'Background, not about this company: '+facts.lessons.map(brief).join(' '),challenge&&'Earlier answer to challenge, not evidence: '+challenge,opening&&'Already told the reader: '+opening,'Question: '+asked].filter(Boolean).join('\n')
+ const system='You are Grace, a candid investment research partner. The figures and checked lines come from SEC filings and are correct. '+(challenge?'Give the strongest evidence against the earlier answer. ':'')+(opening?'The reader already has the direct answer. "conclusion" adds the one filed fact that matters most next to it. ':'"conclusion" answers the question in your own plain words. If the question assumes something these figures contradict, say what they show. ')+'Say which named figure rose, fell or is above or below another. Copy any amount exactly, with its name. Say "a year earlier" for the comparison. A margin change is in percentage points. Debt here is long-term debt only. Never give a reason for a change, a judgement of health, strength or risk, a forecast or advice. Return JSON only. '+plan.ask
+ const ask=(extra='',limit)=>chat({think:false,format:shape(lines.map(l=>l.id),plan),options:{num_ctx:4096,num_predict:plan.tokens},messages:[{role:'system',content:system+extra},{role:'user',content:prompt}]},limit)
  const {refuse}=refusals(null,{})
  // "Yes" to a question about bankruptcy would be a claim of its own.
- const asked=(supplied?question.replace(supplied,' '):question).replace(s.label+':',' '),loaded=loose(asked,[...metricSpans(asked),...periodsIn(asked)].map(m=>[m.start,m.end]).concat(nameSpans(asked,s),timeSpans(asked,periodsIn(asked)))).some(({word})=>!neutral.has(word)&&!openTopics.has(word)&&!word.match(moveWords)&&!/^(?:who|generate|generating|turning|turn|into|profitable|profitability|undermine|well|good|cash|money)$/.test(word)),fresh=()=>({directory,refuse,loaded})
- // Each part is checked alone. A failed conclusion fails the draft. A failed observation gives way to a checked one.
+ const typed=supplied?question.replace(supplied,' ').replace(s.label+':',' '):asked,loaded=loose(typed,[...metricSpans(typed),...periodsIn(typed)].map(m=>[m.start,m.end]).concat(nameSpans(typed,s),timeSpans(typed,periodsIn(typed)))).some(({word})=>!neutral.has(word)&&!openTopics.has(word)&&!word.match(moveWords)&&!/^(?:who|generate|generating|turning|turn|into|profitable|profitability|undermine|well|good|cash|money)$/.test(word)),fresh=metric=>({directory,refuse,loaded,metric})
+ const supplies=t=>lines.find(l=>same(l.text)===same(t))
+ // A line number, a copy of a checked line, or the model's own words, which have to pass every check.
+ function take(value,ctx){
+  const known=byId[String(value).trim().toUpperCase()]||supplies(value)
+  return known?{text:known.text,line:known}:checkPart(value,s,ctx)
+ }
  function read(result){
   let data
   try{data=JSON.parse(finalReply(result))}catch{return {why:'unfinished'}}
   if(typeof data?.conclusion!=='string'||!data.conclusion.trim()||!Array.isArray(data.observations))return {why:'unfinished'}
-  const ctx=fresh(),conclusion=checkPart(data.conclusion,s,ctx),failed=!conclusion.text||conclusion.why?conclusion.why||'unfinished':''
-  // The code-written reading answers in place of a failed conclusion. Checked lines from the model stay.
-  if(failed){conclusion.text=filed.conclusion;ctx.metric=undefined}
-  const checked=data.observations.filter(o=>typeof o==='string'&&o.trim()).slice(0,depth==='deep'?4:2).map(o=>checkPart(o,s,ctx)),kept=checked.map(o=>o.text).filter(Boolean)
-  for(const note of notes)if(kept.length<2&&note!==conclusion.text&&!kept.includes(note))kept.push(note)
-  const other=k=>typeof data[k]==='string'&&data[k].trim()?checkPart(data[k],s,fresh()):{text:''}
-  const written=checked.some(o=>o.text)
-  const [counterpoint,limitation,next]=['counterpoint','limitation','next'].map(other)
-  const parts={conclusion:conclusion.text,observations:kept,counterpoint:counterpoint.text,limitation:limitation.text||filed.limitation,next:next.text}
-  if(failed){
-   // A line that only repeats amounts from the replacement adds nothing.
-   const given=figuresIn(filed.conclusion,[],true).map(f=>Math.abs(f.value)),fresh=list=>list.filter(o=>{const f=figuresIn(o,[],true);return !filed.conclusion.includes(o)&&(!f.length||f.some(x=>!given.some(v=>Math.abs(v-Math.abs(x.value))<=x.step)))}),lines=fresh(kept)
-   for(const note of fresh(notes))if(lines.length<2&&!lines.includes(note))lines.push(note)
-   return {why:failed,...(written&&{rest:{...parts,counterpoint:'',observations:lines}})}
-  }
-  return {parts,replaced:checked.some(o=>o.why)||!!limitation.why,dropped:!!(counterpoint.why||next.why)}
+  const ctx=fresh(facts.only),conclusion=take(data.conclusion,ctx),failed=!conclusion.text||conclusion.why?conclusion.why||'unfinished':''
+  if(failed)ctx.metric=undefined
+  const checked=data.observations.filter(o=>typeof o==='string'&&o.trim()).slice(0,plan.shown).map(o=>take(o,ctx)),picked=checked.map(o=>o.line).filter(Boolean),extra=checked.filter(o=>o.text&&!o.line).map(o=>o.text)
+  const counter=plan.counter&&typeof data.counterpoint==='string'&&data.counterpoint.trim()?take(data.counterpoint,fresh()):{text:''}
+  return {conclusion:failed?'':conclusion.text,part:failed&&metricSpans(conclusion.text).length&&(amounts(conclusion.text).length||setsApart.test(conclusion.text))?conclusion.text:'',failed,picked,extra,counter:failed?'':counter.text,lost:checked.some(o=>o.why),dropped:!failed&&!!counter.why}
  }
  let draft,offline=false
  const started=Date.now()
  try{
   draft=read(await ask())
-  if(!draft.parts&&Date.now()-started<60000){emit?.({stage:'Checking figures'});draft=read(await ask(draft.why==='unfinished'?' Answer now without planning.':' Your last draft '+(reasons[draft.why]||'was unclear')+'. Copy the supplied figures and directions exactly. Say only what a named figure did.',AbortSignal.timeout(110000)))}
+  // Only an unfinished draft is asked for again. A refused conclusion gives way to a checked line, which is faster and never worse than a second guess.
+  if(draft.why&&Date.now()-started<60000){emit?.({stage:'Checking figures'});draft=read(await ask(' Answer now without planning.',AbortSignal.timeout(110000)))}
  }catch(e){
   signal?.throwIfAborted()
   if(e.name==='AbortError')throw e
-  offline=true
+  offline=true;draft=undefined
  }
- if(draft?.rest?.observations.length)return {answer:write(draft.rest)+'\n\nI replaced the model’s conclusion because it '+(reasons[draft.why]||'could not be checked')+'. The first lines are a plain reading of the filed figures.',context:{...context,retry:true}}
- if(draft?.parts)return {answer:write(draft.parts)+(draft.replaced?'\n\nI replaced a line that the filing does not support.':draft.dropped?'\n\nI left out a line that the filing does not support.':''),context}
- const why=offline?'The local model did not answer, so this is a plain reading of the filed figures.':draft?.why==='unfinished'?'The model did not finish a clear answer, so this is a plain reading of the filed figures.':'I left out the model’s draft because it '+(reasons[draft?.why]||'could not be checked')+'. This is a plain reading of the filed figures.'
- return {answer:write(filed)+'\n\n'+why,context:{...context,retry:true}}
+ const ready=draft&&!draft.why,picked=ready?draft.picked:[],extra=ready?draft.extra:[]
+ // Where the filing itself settles the question, that comes first. The model's sentence follows only when it adds a figure.
+ // A conclusion that passed only in part leads if it speaks of what was asked. Otherwise it follows the plain reading, unless the lines below already say it.
+ const said=ready?draft.conclusion||draft.part:'',first=picked.find(l=>l.must)||(lead?undefined:picked[0]),base=opening||lead||first?.text||lines[0]?.text||filed.conclusion
+ const leads=said&&!opening&&(draft.conclusion||facts.covers(said)),below=compose(base,picked,extra),told=below.parts.observations.join(' ');let before=false
+ // After a direct answer, a further sentence has to be about a figure the reply already deals with.
+ const near=new Set([...metricSpans(base+' '+question).map(m=>m.key),...below.used.flatMap(l=>l.keys||[])])
+ const adds=!said||leads?'':splitSentences(said).filter(x=>before=!!amounts(x).length&&(before||!/^\W*(?:it|this|that|these|those|they|both|so)\b/i.test(x))&&!repeats(x,base,.5)&&!repeats(x,told,.6)&&(!opening||metricSpans(x).some(m=>near.has(m.key)))).join(' ')
+ const conclusion=leads?said:base+(adds?' '+ending(adds):'')
+ const {parts,used}=compose(conclusion,picked,extra);if(ready&&draft.counter&&!repeats(draft.counter,[conclusion,...parts.observations].join(' ')))parts.counterpoint=draft.counter
+ const parted=ready&&draft.part&&(leads||adds),replaced=ready&&draft.failed&&!opening&&!parted
+ const note=offline?'The local model did not answer, so this is a plain reading of the filed figures.':!ready?'The model did not finish a clear answer, so this is a plain reading of the filed figures.':replaced?picked.length||extra.length?'I replaced the model’s conclusion because it '+(reasons[draft.failed]||'could not be checked')+'. The first line is a plain reading of the filed figures.':'I left out the model’s draft because it '+(reasons[draft.failed]||'could not be checked')+'. This is a plain reading of the filed figures.':parted?'I left out part of the model’s conclusion because it '+(reasons[draft.failed]||'could not be checked')+'.':draft.lost?'I replaced a line that I could not check against the filing.':draft.dropped?'I left out a line that I could not check against the filing.':''
+ return {answer:write(parts)+(note?'\n\n'+note:''),context:context(used,{...((offline||!ready||replaced)&&{retry:true})}),...(opening&&{direct:true})}
 }

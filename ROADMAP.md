@@ -2,11 +2,19 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
-## Current plan after v1.1.3
+## Current plan · v1.1.3.1
+
+### v1.1.3.1 · Intelligence evaluation, education framework, forensic accounting pilot and response quality (in review)
+
+- **Exam.** Fictional companies with worked answers measure what a local model wrote and what the reader finally saw. A held-out set stays out of development. Both sets of 1.1.3.1 are used up, so 1.1.3.2 needs new questions. See AGENTS.md for the optional command.
+- **Grace Finance Academy.** Versioned lessons ship with ordinary app updates and are the same on every PC. The first module covers accounting and earnings quality.
+- **Forensic observations.** Code compares receivables, inventory, payables, profit, cash flow and spending with the company's own earlier periods. It lists ordinary explanations and missing evidence, and it never scores fraud.
+- **Replies.** The model picks checked lines by number instead of copying amounts. Code settles wrong premises and missing figures first.
+- **Corrections.** A flagged reply can be worked into a reviewed personal note. Shared corrections are kept by developers and tied to exam cases.
 
 ### v1.1.3 · Financials workspace and evidence-based answers (released)
 
-Financials has its own company and period selection, independent of the chart. See the [implementation brief](claude-v1.1.3.md). The next release is v1.1.4, covering cash flow and equity.
+Financials has its own company and period selection, independent of the chart. See the [implementation brief](claude-v1.1.3.md).
 
 ### v1.1.2.7 · Chart questions (released)
 
@@ -25,30 +33,58 @@ Follow the [implementation brief](claude-v1.1.2.5.md). Use Webull as a reference
 - **Drawing tools.** Drag between two prices to preview a retracement, release to place it and drag endpoints to adjust. Support optional candle high/low snapping, extending levels, locking, hiding, editing, deleting and undo/redo with shortcuts. Preserve existing drawings and ordinary chart navigation.
 - **Grace and confluence.** Let users ask about a selected indicator or drawing. Offer optional support and resistance zones with the contributing levels, distance, timeframe and conflicting signals. Explain that overlapping price-derived indicators can be correlated. Do not count them as independent confirmations.
 
-### Financial workspace and analysis
+### Next releases
 
 | Release | Planned work |
 | --- | --- |
-| v1.1.3 | Five compact views with synchronized periods, expandable charts and optional analysis of the selected financial evidence. Reuse current metrics and valuation tools. |
-| v1.1.4 | Expand operating, investing and financing cash flows. Add a statement of changes in shareholders’ equity with issuance, repurchases, dividends and dilution where disclosed. |
-| v1.1.5 | Visualize corporate assets and disclosed investments. Separate aggregate balances from individual holdings and show incomplete coverage. |
-| v1.1.6 | Financial ratios and optional Learn mode with accessible explanations, formulas and industry context. |
-| v1.1.7 | Enterprise value, debt, dilution, DCF scenarios and peer comparisons with interactive tables, charts and checked citations. |
-| v1.2.0 | Integrated research reports and repeatable model exams covering correctness, missing data, latency and resource use across model sizes. |
+| v1.1.3.1 | Intelligence evaluation, education framework, forensic accounting pilot and response quality. |
+| v1.1.3.2 | Expanded accounting education and financial manipulation warning signs. |
+| v1.1.3.3 | Growth investing, value investing and business quality education. |
+| v1.1.3.4 | Investment psychology and risk education. |
+| v1.1.3.5 | Technical analysis education and validation. |
+| v1.1.4 | Expanded cash flow and shareholders’ equity. |
+| v1.1.5 | Corporate investments and asset breakdowns. |
+| v1.1.6 | Advanced ratios and educational explanations. |
+| v1.1.7 | Advanced valuation methodologies. |
+| v1.1.8 | Options education and risk assessment. |
+| v1.2.0 | Integrated specialist perspectives and intelligence examinations. |
+| v1.3.0 | Grace Intelligence architecture. |
 
-### Local knowledge and shared skills
+### Planned improvements · Company view, charts and paper trading
 
-| Release | Planned work |
-| --- | --- |
-| v1.2.1 | Private local library with source metadata, removal and indexing controls. |
-| v1.2.2 | Import authorized PDF, EPUB and research documents with page or section references. |
-| v1.2.3 | Retrieve relevant passages locally, including filing search. Verify citations and separate educational material from dated company facts. |
-| v1.2.4 | Share original, tested investment frameworks, formulas, lessons and synthetic examples through Grace updates. |
-| v1.2.5 | Compare investment perspectives and identify conflicting evidence and limits. |
-| v1.2.6 | Review decisions and paper outcomes against benchmarks. Keep personal lessons local and require review before changing strategies or durable memory. |
-| v1.3.0 | Grace Intelligence foundation. Evaluate optional specialist roles and independent knowledge versioning against measured results. |
+These items are planned separately from v1.1.3.1. Release numbers are open.
 
-GitHub distributes reusable code and original material cleared for sharing. Each PC keeps its own books, excerpts, embeddings, indexes, preferences, credentials, conversations, holdings and trade history. Test clean installs and updates with separate fictional profiles. Keep the default experience local and free. Consider fine-tuning only if evaluation establishes a need.
+#### Company view and navigation
+
+- Show a compact Financials section directly below the selected company’s chart. Switching tickers updates it automatically, with a clear company name, reporting period and link to the full statements. Clear the previous company’s figures immediately, even if the next request is slow or fails.
+- Put frequent chart actions within one click. Replace repeated dropdowns with visible controls and a small favorites toolbar for drawing tools. Keep advanced styling in one settings panel. Check that controls leave room for the chart on smaller screens.
+- Give Updates and rollback a visible entry in the main navigation. Show the installed version, available update and last restorable version together. Preview changes and confirm before installing or rolling back.
+
+#### Fibonacci extensions and drawing tools
+
+- Add optional extension levels to automatic and hand-drawn retracements. Offer editable presets including 1.272, 1.618, 2.618, 3.618 and 4.236. Label each line with its ratio and price. Allow faint color bands, individual visibility, thickness and opacity. Preserve existing retracements and avoid compressing the candles to fit distant levels by default.
+- Add a drawable **Trend-based Fib extension**. Mark the start and end of a move, then the pullback. Project each level from the third point using the signed first move. Preview while drawing, support moves in both directions, and allow dragging or snapping all three anchors. Reuse lock, hide, undo, saved layouts and Ask Grace.
+- Group the other requested drawing tools with retracements and extensions. Follow up with Fib channels, time zones, trend-based Fib time, speed resistance fans and arcs, circles, spirals, wedges and pitchfans. Let users pin favorites without opening a menu each time.
+
+#### Chart events in plain language
+
+- Selecting a marker such as a golden cross or bearish harami should open a short explanation of what happened, what it could mean here, conflicting evidence and what would confirm or weaken that reading. Explain the difference between a forming candle and a completed signal.
+- Keep exact readings and dates available under Details. Anchor the explanation to the original ticker, interval and event candle. Label later price action separately so historical explanations never assume the outcome was known. Offer deeper analysis through Ask Grace.
+
+#### Paper trading together
+
+- Let users propose a simulated trade in chat or from the chart, such as “Buy GME at $20 or less” or “Sell GME at $25 or more.” Preview the ticker, side, quantity, price condition and expiry. Ask for missing terms and confirm before placing a paper order. Support editing, cancellation and clear pending, filled and expired states.
+- Keep Grace’s independent paper strategy running alongside user-directed orders. Aim for about **2–4 independent trades per market day** when qualifying setups exist. Allow fewer or none when evidence is weak, data is stale or risk limits intervene. Track user orders separately, check shared cash and holdings, and prevent duplicate or conflicting fills. Keep all execution simulated.
+- For each decision, save who initiated it, the evidence available then and a short explanation in sentences. Explain why Grace acted or waited, the main risk and what would change her view. For a user idea, record whether Grace would have taken it herself and why.
+- Review both sets of decisions side by side using the same time horizons and realistic fill assumptions. Compare outcomes with the original reasoning and a benchmark, distinguish good reasoning from a lucky result, and suggest lessons for user review. Keep personal trading history local. Strategy changes require explicit approval.
+
+### Shared knowledge
+
+Lessons are written by developers, reviewed, tested and shipped with app updates. This replaces the earlier plan for a library where each user imports textbooks. No book, excerpt, summary that replaces a book, image or embedding belongs in the repository or the package. Module text is original, names its public sources and carries a review date.
+
+Shared knowledge is the lessons, formulas, procedures, tested corrections and fictional exam cases. Personal data is everything a user adds: preferences, conversations, holdings, trades, flags and personal corrections. Personal data stays on that PC and is never sent to a developer automatically.
+
+Test clean installs and updates with separate fictional profiles. Keep the default experience local and free. Consider embeddings or fine-tuning only if the exam shows a need that better lessons and routing cannot meet.
 
 ### Separate backlog · Market open and optional streaming
 

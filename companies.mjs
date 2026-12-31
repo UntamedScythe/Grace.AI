@@ -17,6 +17,9 @@ const places=words('china europe america asia india japan germany canada mexico 
 const filler=/^(?:what|whats|which|is|was|are|the|its|their|for|of|on|in|a|an|this|that|stock|stocks|company|give|tell|show|me|please|can|you|i|want|need|actual|no|nope|not|growth|basic|diluted|eps|earnings|per|share|shares|net|income|outstanding|divided|by|weighted|latest|last|current|reported|gaap|ttm|trailing|forward|12|twelve|months|annual|fiscal|fy|quarter|quarterly|yoy|ratio|pe|p\/e|p\/s|p\/b|p\/fcf|peg|valuation|multiple|revenue|sales|margin|margins|flow|price|and|about|does|do|did|have|much|cheap|expensive|overvalued|undervalued|market|cap)$/
 const metric="(?:trailing |forward |diluted |basic |net |gross |operating |free )?(?:p\\/?e\\b|p\\/s\\b|p\\/b\\b|p\\/fcf\\b|peg\\b|eps\\b|earnings|valuation|revenue|sales|margins?|income|profit|cash flow|fcf\\b|debt|dividends?|market cap|stock|shares|price|financials|chart|rsi|macd)\\b"
 const lookup=/\b(?:p\/?e|p\/s|p\/b|p\/fcf|peg|eps|earnings per share|price[- ]to[- ]earnings|market cap|valuation)\b/i
+// Figures a whole company reports, and words that name a segment, commodity or group instead of one.
+const figureOf=/\b(?:earnings|eps|net income|(?:operating|free) cash flow|balance sheet|financials|annual report)(?:\s+(?:results|report|figures|numbers))?\s+(?:of|for|at)\s+$/i
+const generic=/^(?:data|cent(?:er|re)s?|cloud|services?|products?|consumer|commercial|retail|wholesale|segments?|divisions?|regions?|groups?|business(?:es)?|small|mid|large|caps?|crude|oil|gas|gold|silver|natural|holders?|owners?|investors?|common|preferred|international|domestic|online|stores?|advertising|hardware|software|devices|gaming|automotive|energy|healthcare|digital|media|networking|subscriptions?|companies|firms|banks|tech|technology|sector|industry|and|&)$/i
 const finance=new RegExp('\\b(?:'+metric+'|cheap|expensive|overvalued|undervalued|growth|buy|sell|outlook|compare)','i')
 const plain=s=>s.toLowerCase().replace(/[’']s\b/g,'').replace(/[’']/g,'').replace(/[^a-z0-9&]+/g,' ').trim()
 const legal=/\s\/[a-z]{2,3}\/?$|\b(?:incorporated|inc|corporation|corp|company|co|ltd|limited|plc|com|class [a-c]|n v|s a|ag|nv|sa|se)\b/g
@@ -118,6 +121,11 @@ export function findCompanies(text,{directory,selected,known=[],strict=false}={}
    if(chosen)add(chosen,start,end)
    else if(!strict)options.push(...list.slice(0,3))
   }else if(!hit&&!strict&&!common&&!filler.test(first)&&asked(start)&&lookup.test(text))unmatched.push(text.slice(start,end))
+  // "The latest earnings of Zephyr Dynamics" names a company even when the directory does not have it. Without a directory, nothing can be called missing from it.
+  else if(index.size&&!hit&&!strict&&!common&&!filler.test(first)&&figureOf.test(before(start))){
+   const run=text.slice(start).match(/^[A-Z][\w&-]*(?: (?:[A-Z][\w&-]*|&|and(?= [A-Z])))+(?=['’]s\b|\s*(?:[?.!,;]|$)|\s+(?:in|for|last|this|during|over|and|versus|vs)\b)/)?.[0],parts=run?.split(' ')
+   if(parts&&!parts.every(w=>generic.test(w))&&!parts.some(w=>{const p=plain(w);return everyday.has(p)&&w!=='and'||places.has(p)||jargon.has(w)||/^(?:19|20)\d\d$/.test(w)}))unmatched.push(run)
+  }
  }
  if(!strict)spoken()
  // Typed and spoken questions often skip capitals. Accept a symbol or name only in a place where one belongs.

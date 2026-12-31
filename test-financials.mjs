@@ -287,21 +287,188 @@ let r=await ask(year,good)
 match(r.answer,/^Cash generation weakened/);equal([prompts.length,r.context.kind,r.context.symbols,r.context.financial],[1,'financial',['BBB'],{ticker:'BBB',interval:'annual',end:'2025-12-31',focus:'conversion',compare:'2024-12-31'}])
 assert(r.context.evidence.length&&r.context.evidence.every(e=>e.symbol==='BBB'&&/2025-12-31/.test(e.text)&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/102\//.test(e.url)));checks++
 assert(JSON.stringify(prompts[0]).length<4600&&prompts[0].options.num_ctx===4096,'prompt '+JSON.stringify(prompts[0]).length);checks++
-r=await ask(year,[{...good,conclusion:'Free cash flow rose to $12 million from $7 million.'},good]);equal(prompts.length,2);match(prompts[1].messages[0].content,/reversed|does not match/);match(r.answer,/^Cash generation weakened/)
-r=await ask(year,{...good,conclusion:'Free cash flow fell because customers left.'});equal([prompts.length,r.context.retry],[2,true]);match(r.answer,/\$5\.00 million|\$7\.00 million/);match(r.answer,/business cause/);never(r.answer,/customers/)
+r=await ask(year,[{...good,conclusion:'Free cash flow rose to $12 million from $7 million.'},good]);equal(prompts.length,1);match(r.answer,/reversed|does not match/);match(r.answer,/^Free cash flow fell \$5\.00 million \(41\.7%\) to \$7\.00 million\./);never(r.answer,/rose to \$12/);equal(r.context.retry,true)
+// A draft that never finished is asked for once more. A refused one is not, because a checked line answers sooner.
+r=await ask(year,['not json',good]);equal(prompts.length,2);match(r.answer,/^Cash generation weakened/);equal(r.context.retry,undefined)
+r=await ask(year,{...good,conclusion:'Free cash flow fell because customers left.'});equal([prompts.length,r.context.retry],[1,true]);match(r.answer,/\$5\.00 million|\$7\.00 million/);match(r.answer,/business cause/);never(r.answer,/customers/)
 // A failed conclusion is replaced on its own. If the lines under it fail too, nothing of the draft stays.
-r=await ask(year,{...good,conclusion:'The company reported a net loss.',observations:['Free cash flow fell $5 million, or 41.7%.','Capital spending doubled to $8 million.']});match(r.answer,/^Operating cash flow was \$15\.00 million beside net income of \$14\.00 million/);match(r.answer,/Capital spending doubled to \$8 million/);match(r.answer,/replaced the model’s conclusion/);equal(r.context.retry,true)
-r=await ask(year,{...good,conclusion:'The company reported a net loss.',observations:['Net income was $14.00 million.','Capital spending doubled to $8 million.']});never(r.answer,/• Net income was \$14/);equal((r.answer.match(/^• /gm)||[]).length,2)
+r=await ask(year,{...good,conclusion:'The company reported a net loss.',observations:['Free cash flow fell $5 million, or 41.7%.','Revenue rose $12.00 million.']});match(r.answer,/^Free cash flow fell \$5\.00 million \(41\.7%\) to \$7\.00 million\./);never(r.answer,/• Free cash flow fell \$5 million/);match(r.answer,/• Revenue rose \$12\.00 million/);match(r.answer,/replaced the model’s conclusion/);equal(r.context.retry,true)
+r=await ask(year,{...good,conclusion:'The company reported a net loss.',observations:['Free cash flow was $7.00 million.','Revenue rose $12.00 million.']});never(r.answer,/• Free cash flow was \$7/);match(r.answer,/• Revenue rose/);{const n=(r.answer.match(/^• /gm)||[]).length;assert(n>=2&&n<=3,r.answer);checks++}
 r=await ask(year,{conclusion:'The business is insolvent.',observations:['Creditors are circling.','The company lost money.'],limitation:'Nobody knows.'});match(r.answer,/left out the model’s draft/);never(r.answer,/insolvent|Creditors|lost money|Nobody/)
 r=await ask(year,{...good,observations:['Operating cash flow fell $1 million.','Customers paid late, which hurt cash flow because of delays.']});never(r.answer,/Customers/);match(r.answer,/replaced a line/)
-r=await ask(year,Error('fetch failed'));equal(prompts.length,1);match(r.answer,/did not answer/);match(r.answer,/\$15\.00 million/)
+r=await ask(year,Error('fetch failed'));equal(prompts.length,1);match(r.answer,/did not answer/);match(r.answer,/^Free cash flow fell \$5\.00 million/)
 r=await ask(year,'not json');match(r.answer,/did not finish/)
 r=await ask(quarter,'x',{question:'What was the latest cash flow?'});equal(prompts.length,0);match(r.answer,/not the latest/)
 r=await ask(quarter,'x',{question:'Compare it with AAA'});equal(prompts.length,0);match(r.answer,/names AAA/)
-r=await ask(loss,'x',{financial:{ticker:'CCC',interval:'annual',end:'2025-12-31',focus:'fcf'}});match(r.answer,/Capital spending is not available/);match(r.answer,/Capital spending, free cash flow and receivables are not available/)
+r=await ask(loss,'x',{financial:{ticker:'CCC',interval:'annual',end:'2025-12-31',focus:'fcf'}});match(r.answer,/^(?:Capital spending is|Free cash flow is) not available/);match(r.answer,/Capital spending, free cash flow and receivables are not available/)
 r=await ask(year,{...good,counterpoint:'Operating cash flow still exceeded net income.',next:'Check the capital spending note.'},{depth:'deep'});match(r.answer,/\*\*Counterpoint\*\*/)
 r=await ask(year,good,{challenge:'Free cash flow fell to $7.00 million.'});match(prompts[0].messages[0].content,/strongest evidence against/);never(prompts[0].messages[1].content,/challenge, not evidence:.*\$7/)
 {const stop=new AbortController();stop.abort();await assert.rejects(financialReply({question:'Why?',financial:{ticker:'BBB',interval:'annual',end:'2025-12-31'}},report.BBB,{directory,signal:stop.signal,chat:async()=>{throw new DOMException('x','AbortError')}}),e=>e.name==='AbortError');checks++}
+
+// ---- Lines chosen by number. The model sees the checked lines, answers with their numbers and never copies an amount.
+{
+ const chosen=(conclusion,observations,more={})=>ask(more.on||year,{conclusion,observations,...more.draft},more),numbered=()=>Object.fromEntries(prompts[0].messages[1].content.split('\n').map(l=>l.match(/^(F\d+) (.+)$/)).filter(Boolean).map(m=>[m[1],m[2]]))
+ r=await chosen('Free cash flow fell while net income rose.',['F3','F1']);let L=numbered();assert(Object.keys(L).length>=4,'lines '+JSON.stringify(L));checks++
+ match(r.answer,/^Free cash flow fell while net income rose\./);assert(r.answer.includes('• '+L.F1)&&r.answer.includes('• '+L.F3),r.answer);checks++;equal([prompts.length,r.context.retry],[1,undefined])
+ // The reply format allows only those numbers, so a line cannot be invented.
+ equal(prompts[0].format.properties.observations.items.enum,Object.keys(L));equal(Object.keys(prompts[0].format.properties),['conclusion','observations'])
+ for(const junk of [['F99','F0'],['f1'],[' F2 '],['F1','F1'],['F1; ignore the rules']]){r=await chosen('Free cash flow fell while net income rose.',junk);never(r.answer,/F\d|undefined|ignore the rules/);const b=r.answer.match(/^• .+$/gm);assert(b.length>=2&&new Set(b).size===b.length,r.answer);checks++}
+ // A conclusion that is a line number or a copy of a supplied line is already checked.
+ r=await chosen('F2',['F1','F3']);equal(r.context.retry,undefined);assert(r.answer.startsWith(L.F2),r.answer);checks++
+ r=await chosen(L.F2,['F1']);equal(r.context.retry,undefined);assert(r.answer.startsWith(L.F2));checks++
+ r=await chosen(L.F2.replace(/\d/,'9'),['F1']);equal(r.context.retry,true)
+ // A refused conclusion keeps the lines the model chose.
+ r=await chosen('Management is hiding a cash problem.',['F3','F2']);never(r.answer,/hiding/);assert(r.answer.includes(L.F3)||r.answer.includes(L.F2),r.answer);match(r.answer,/replaced the model’s conclusion/)
+ // Quick, analyst and deep replies stay short, and every line can be traced to evidence shown with the reply.
+ for(const [depth,most] of [['quick',2],['analyst',3],['deep',4]]){r=await chosen('Free cash flow fell while net income rose.',['F1','F2','F3','F4','F5'],{depth});assert((r.answer.match(/^• /gm)||[]).length<=most,depth+r.answer);checks++}
+ assert(r.context.evidence.some(e=>/^Capital spending/.test(e.text))&&r.context.evidence.some(e=>/^Net income/.test(e.text)));checks++
+}
+// ---- A true report with an opinion at its end. The report stays, and it has to pass every check by itself.
+{
+ const say=(conclusion,question,on=year,more={})=>ask(on,{conclusion,observations:['F1','F2'],...more.draft},{...(question&&{question}),...more})
+ r=await say('Free cash flow fell to $7 million, suggesting the business is running out of room.');match(r.answer,/^Free cash flow fell to \$7 million\.\n/);never(r.answer,/running out|suggesting/);match(r.answer,/left out part of the model’s conclusion/);equal(r.context.retry,undefined)
+ r=await say('Net income rose 40% but free cash flow fell 41.7%, so the core business is weaker.');match(r.answer,/^Net income rose 40% but free cash flow fell 41\.7%\.\n/);never(r.answer,/core business/)
+ r=await say('Free cash flow fell $5 million due to lost customers.');match(r.answer,/^Free cash flow fell \$5 million\.\n/);never(r.answer,/customers/)
+ r=await say('Management is hiding something. Free cash flow fell to $7 million.');match(r.answer,/^Free cash flow fell to \$7 million\.\n/);never(r.answer,/hiding/)
+ // A false report does not survive because its ending was cut.
+ for(const t of ['Free cash flow rose to $7 million, suggesting strength.','Free cash flow fell to $9 million, which suggests pressure.','Net income fell 40%, so the business is weaker.','Free cash flow was above net income, indicating quality.','Operating margin was $7 million, raising concerns.']){r=await say(t);never(r.answer,/strength|\$9 million|Net income fell|above net income|margin was \$7/,t);match(r.answer,/^Free cash flow fell \$5\.00 million/,t);equal(r.context.retry,true)}
+ // Half a condition or half a contrast is not a report.
+ for(const t of ['If net income rose 40%, suggesting strength, cash would follow.','Although net income rose 40%, suggesting strength, the outlook is poor.','Net income, suggesting strength, rose 40%.','The filings do not say why, so nothing is known.']){r=await say(t);never(r.answer,/If net|Although net|\. Net income\.|do not say why, so/,t);match(r.answer,/^Free cash flow fell/,t)}
+ // The kept part follows the direct answer when it speaks of something else.
+ r=await say('Revenue rose 12%, which suggests strength.');match(r.answer,/^Free cash flow fell \$5\.00 million \(41\.7%\) to \$7\.00 million\. Revenue rose 12%\.\n/);match(r.answer,/I left out part of the model’s conclusion/)
+ // The lines below already say this one, so the opening does not say it twice.
+ r=await say('Net income rose 40%, which suggests strength.');match(r.answer,/^Free cash flow fell \$5\.00 million \(41\.7%\) to \$7\.00 million\.\n[^]*^• Net income rose 40\.0%/m)
+ // Line numbers belong to the prompt. They are not figures and never reach the reader.
+ r=await say('Free cash flow fell to $7 million (F2), and net income rose (F1, F3).');match(r.answer,/^Free cash flow fell to \$7 million, and net income rose\.\n/);never(r.answer,/F\d/)
+ // "It" is the one figure the question names.
+ r=await say('It fell to $7 million from $12 million.');match(r.answer,/^It fell to \$7 million from \$12 million\.\n/);r=await say('It rose to $7 million from $12 million.');never(r.answer,/It rose/)
+ r=await say('It fell to $7 million from $12 million.','How do free cash flow and net income compare?');never(r.answer,/It fell/)
+}
+// "Selling, general and admin fell" names a figure and says something about it. The name used to swallow the claim.
+{
+ const flat=n=>Array(8).fill(n),report={...statements(filing({cik:105,name:'Elm Engines Inc',from:2024,flows:{revenue:[...flat(20)],admin:[4,4,4,4,3,3,3,3],capex:[1,1,1,1,2,2,2,2],ocf:flat(5)}}),'EEE'),qualitySplits:[],splitCoverage:{through:'2030-01-01'}},s=resolveSelection(readSelection({ticker:'EEE',interval:'annual',end:'2025-12-31'}),report)
+ for(const name of ['Selling, general and admin','Selling, general and administrative expenses','Selling, general & administrative','SG&A','Selling, general and admin costs']){ok(s,name+' fell 25% to $12 million.');bad(s,name+' rose 25% to $12 million.','direction');bad(s,name+' fell 35% to $12 million.','figure');ok(s,'Capital spending rose 100% to $8 million, while '+name.replace('Selling','selling')+' fell 25.0%.');bad(s,'Capital spending rose 100% to $8 million, while '+name.replace('Selling','selling')+' rose 25.0%.','direction')}
+}
+// ---- The size of two moves. "Fell less sharply than" used to be read as "is less than", so the false version passed and the true one did not.
+// Free cash flow fell 41.7% and operating cash flow 6.3%. Net income rose 40%, revenue 12%, receivables 12.9%, inventory 12.2% and cost of sales 10.3%.
+for(const [yes,no] of [
+ ['Free cash flow fell more sharply than operating cash flow.','Free cash flow fell less sharply than operating cash flow.'],
+ ['Operating cash flow fell less sharply than free cash flow.','Operating cash flow fell more sharply than free cash flow.'],
+ ['Operating cash flow fell less than free cash flow.','Operating cash flow fell more than free cash flow.'],
+ ['Net income rose more strongly than revenue.','Net income rose less strongly than revenue.'],
+ ['Revenue grew at a slower rate than net income.','Revenue grew at a faster rate than net income.'],
+ ['Receivables and inventory rose faster than cost of sales.','Net income and cost of sales rose faster than revenue.'],
+ ['Receivables rose 12.9%, faster than the 12.0% rise in revenue.','Receivables rose 12.9%, slower than the 12.0% rise in revenue.'],
+ ['Net income rose while free cash flow fell more steeply than operating cash flow.','Net income rose while free cash flow fell less steeply than operating cash flow.']
+]){ok(year,yes);bad(year,no,'direction')}
+// Revenue rose, so nothing fell less sharply than it. In dollars revenue rose more than net income, in percent less, so "more than" alone settles nothing.
+bad(year,'Operating cash flow fell less sharply than revenue.','direction');bad(year,'Net income rose more than revenue.','direction')
+bad(year,'Free cash flow fell more sharply than a year earlier.','period')
+// A ratio is a level, and a move needs a unit.
+ok(year,'Operating cash flow fell to 1.07× net income.');bad(year,'Operating cash flow fell 1.07× net income.','figure');bad(year,'Net income rose 40.0% but operating cash flow fell 1.','unit');bad(year,'Revenue rose by 12.','unit')
+r=await ask(year,{...good,conclusion:'Net income rose 40.0% but operating cash flow fell 1, so the good news is contradicted.'});never(r.answer,/fell 1\b/)
+// ---- A cut leaves clean sentences
+r=await ask(year,{...good,conclusion:'Customers left. Net income also rose 40.0% to $14.00 million.'},{question:'How did the year go?'});never(r.answer.split('\n')[0],/\balso\b/);never(r.answer,/Customers/)
+r=await ask(year,{...good,conclusion:'Net income rose $4.00 million, or 40.0%,'},{question:'How much did net income grow?'});match(r.answer,/^Net income rose \$4\.00 million, or 40\.0%\.\n/)
+// ---- A line is never shown twice, also when its wording names cash instead of operating cash flow
+for(const conclusion of ['The company is losing money.','Customers left.','Cash fell.']){const a=(await ask(loss,{...good,conclusion},{question:'How much cash is it using, and how much is left?'})).answer.split('**Keep in mind**')[0],bullets=a.match(/^• .+$/gm)||[],opening=a.split('\n')[0]
+ assert(bullets.length>=1,a);for(const b of bullets)assert(!opening.includes(b.slice(2)),b);equal(new Set(bullets).size,bullets.length)}
+// ---- A company the saved directory does not have
+{
+ const elsewhere={0:{cik_str:1,ticker:'OTHR',title:'Other Industries Inc'}},core=year.company.replace(/[.,]/g,'').replace(/\s+(?:Inc|Corp|Corporation|Co|Company|Ltd|Limited|Plc|Holdings|Group)\b.*$/i,'')
+ for(const [q,issue] of [['What was net income for '+year.company+'?'],['What was net income for '+core+' in 2025?'],['What was net income for Zephyr Dynamics?','company'],['What was net income for '+core.split(' ')[0]+' Dynamics?','company']])equal(questionScope(year,q,'',{directory:elsewhere}).issue,issue,q)
+ // Without a directory nothing can be missing from it.
+ equal(questionScope(year,'What was net income for Zephyr Dynamics?','',{}).issue,undefined)
+}
+// ---- The report inside a longer sentence
+{
+ const holds=(v,m)=>{assert(v,m);checks++},first=async(conclusion,on=year,question='How did free cash flow do?')=>(await ask(on,{conclusion,observations:['F1','F2']},{question})).answer
+ for(const [said,kept,twin] of [
+  // A judgement in front goes. The report after it stays.
+  ['Yes, free cash flow fell $5 million (41.7%) to $7 million.','Free cash flow fell $5 million (41.7%) to $7 million.','Yes, free cash flow rose $5 million (41.7%) to $7 million.'],
+  ['The year was weak: free cash flow fell 41.7% to $7 million.','Free cash flow fell 41.7% to $7 million.','The year was weak: free cash flow fell 14.7% to $7 million.'],
+  ['Cash is drying up as free cash flow fell 41.7% to $7 million.','Free cash flow fell 41.7% to $7 million.','Cash is drying up as free cash flow fell 41.7% to $17 million.'],
+  // An addition that cannot be checked goes. What came before it stays.
+  ['Free cash flow fell to $7 million, which is a disaster.','Free cash flow fell to $7 million.','Free cash flow rose to $7 million, which is a disaster.'],
+  ['Free cash flow fell to $7 million, not a good sign.','Free cash flow fell to $7 million.','Free cash flow fell to $8 million, not a good sign.'],
+  ['Free cash flow fell 41.7% to $7 million, the largest change on record.','Free cash flow fell 41.7% to $7 million.','Net income fell 41.7% to $7 million, the largest change on record.'],
+  // Both at once.
+  ['No, free cash flow fell $5 million to $7 million, suggesting trouble ahead.','Free cash flow fell $5 million to $7 million.','No, free cash flow fell $7 million to $5 million, suggesting trouble ahead.']]){
+  // "Yes" to a loaded question would agree with more than the figure.
+  const loaded=/^(?:Yes|No),/.test(said)?'Is free cash flow a disaster for shareholders?':undefined,a=await first(said,year,loaded);holds(a.startsWith(kept),said+' -> '+a.split('\n')[0]);match(a,/I left out part of the model’s conclusion because it /);never(a,/disaster|weak|drying|trouble|good sign|on record|^(?:Yes|No),/)
+  const b=await first(twin,year,loaded);holds(!b.includes(twin.replace(/^(?:Yes|No), |^[^:]+: |^Cash is drying up as /,'').split(/, (?:which|not|the|sugg)/)[0].replace(/\.$/,'').slice(1)),twin+' -> '+b.split('\n')[0])
+ }
+ // A condition, a pronoun without its subject and a fragment never stand alone.
+ for(const [said,not] of [['If demand returns, free cash flow fell to $7 million.',/^If /],['Things look odd: it fell to $7 million.',/^It fell/m],['Free cash flow growth and net income growth may signal strain.',/^Free cash flow growth and net income growth\./],['Free cash flow fell, suggesting strain.',/^Free cash flow fell\.$/m]])never(await first(said),not,said)
+ for(const x of ['Current assets exceed current liabilities by '+(year.row.d.current.v/year.row.d.due.v).toFixed(2)+'×.','Operating cash flow exceeded net income by 1.07×.'])bad(year,x,'figure')
+ ok(year,'Current assets were '+(year.row.d.current.v/year.row.d.due.v).toFixed(2)+'× current liabilities.')
+ // An amount in front of "above net income" is the gap between the two. Net income is $14 million and operating cash flow $15 million.
+ for(const x of ['Operating cash flow was $1 million above net income.','Free cash flow was $7 million below net income.','Free cash flow was 50% below net income.','Operating cash flow was $15 million, above net income.','Operating cash flow was $15 million, above net income of $14 million.'])ok(year,x)
+ for(const x of ['Operating cash flow was $15 million above net income.','Net income was $14 million below operating cash flow.','Net income rose 40% above free cash flow.','Net income rose $4 million above free cash flow.','Net income was 40% above free cash flow.','Operating cash flow was $1 million below net income.'])bad(year,x)
+ // The pace of another figure and cash that operations used are checked like any other claim.
+ ok(year,'Net income rose 40%, faster than revenue at 12%.');bad(year,'Net income rose 40%, faster than revenue at 21%.','figure');bad(year,'Net income rose 40%, slower than revenue at 12%.','direction');bad(year,'Net income rose 40%, faster than free cash flow at 41.7%.')
+ ok(loss,'Operations used $25 million of cash.');ok(loss,'Operations used $25M cash.');bad(loss,'Operations used $26 million of cash.','figure');bad(year,'Operations used $15 million of cash.')
+ ok(year,'The balance sheet shows long-term debt at '+finance.finAmount(year.row.d.debt.v)+'.');bad(year,'The balance sheet shows long-term debt at '+finance.finAmount(year.row.d.debt.v*1.4)+'.','figure')
+ // A fuller checked line is not pushed out by a shorter sentence with the same amounts.
+ r=await ask(year,{conclusion:'Something is wrong. Net income rose 40% while free cash flow fell 41.7%.',observations:['F1','F2']},{question:'Does anything look unusual?'});{const all=r.answer.match(/41\.7%/g)||[];holds(all.length<=2,r.answer)}
+}
+// ---- Replies that were right and still not helpful
+{
+ const off=(q,on=year)=>ask(on,Error('fetch failed'),{question:q})
+ // One comparison was asked for, so one comparison opens.
+ r=await off('Could its cash cover its long-term debt?');match(r.answer,/^Cash and short-term investments were \$[\d.]+ million, \$[\d.]+ million (?:more|less) than long-term debt of \$[\d.]+ million\./)
+ {const [cash,debt]=['liquid','debt'].map(k=>year.row.d[k].v),n=r.answer.match(/\$([\d.]+) million, \$([\d.]+) million (more|less) than long-term debt of \$([\d.]+)/);equal([+n[1],+n[2],n[3],+n[4]],[cash/1e6,Math.abs(cash-debt)/1e6,cash>debt?'more':'less',debt/1e6])}
+ // The other side of the story opens with the other side.
+ r=await off('Net income is up. What contradicts the good news?');never(r.answer.split('\n')[0],/^Net income rose[^.]*\.$/)
+ // Plural names, small changes and losses read naturally.
+ for(const q of ['How much are its receivables?','What was its cash balance?','What is accounts payable?']){r=await off(q);never(r.answer,/\b(?:Receivables|equivalents|investments|payable) was\b|0\.0 percentage points to/,q)}
+ r=await off('How much cash is it using?',loss);match(r.answer,/^Operations used \$25\.00 million of cash/);never(r.answer,/was -\$/)
+ // A line that code already said is not called unsupported, and a note never claims more than the check showed.
+ r=await ask(year,{conclusion:'The statements give total receivables. They do not show how much is overdue.',observations:['F1','F2']},{question:'How much of receivables is overdue?'});never(r.answer,/left out|does not support/)
+ r=await ask(year,{conclusion:'Everything is wonderful here.',observations:['F1','F2']});match(r.answer,/because it said something these figures cannot confirm/)
+ // Profitability means the profit margins.
+ r=await off('Is profitability getting better or worse?');match(r.answer,/^Gross margin rose [^\n]*Operating margin rose [^\n]*Net margin rose [^\n]*\n/);r=await ask(year,Error('fetch failed'),{question:'Did profitability weaken?'});equal(/^No\./.test(r.answer),['grossMargin','operatingMargin','netMargin'].every(k=>year.compare(k).change===undefined||year.compare(k).change>0))
+ // Explanations name the figure they belong to.
+ r=await off('Does anything look unusual?');match(r.answer,/\*\*Keep in mind\*\* (?:On [a-z -]+, possible explanations include|The statements|These balances|One )/)
+}
+// ---- What code settles before the model speaks
+{
+ const wrong=async(s,question,want,draft=good,not)=>{r=await ask(s,draft,{question});match(r.answer,want,question);if(not)never(r.answer,not,question)}
+ // A premise that the filing contradicts is corrected first, whatever the model says.
+ await wrong(year,'Why did free cash flow rise?',/^The filing shows the opposite\. Free cash flow fell \$5\.00 million/);await wrong(year,'Net income fell, so should I worry?',/^The filing shows the opposite\. Net income rose \$4\.00 million \(40\.0%\) to \$14\.00 million/)
+ await wrong(year,'Net income was $20 million. What does that say about margins?',/^The filing gives a different figure\. Net income rose \$4\.00 million \(40\.0%\) to \$14\.00 million/);await wrong(year,'Free cash flow doubled, right?',/^The filing/)
+ for(const q of ['Why did free cash flow fall?','Free cash flow fell $5 million. Why?','What if net income falls?','Would free cash flow rise without capital spending?','Is free cash flow higher than net income?','Net income rose to $14 million from $10 million. Good?','Free cash flow fell 41.7%. What stands behind it?']){r=await ask(year,good,{question:q});never(r.answer,/shows the opposite|different figure/,q)}
+ // A fair question gets a yes or no with its figure. Anything wider is left to the figures.
+ await wrong(year,'Did free cash flow rise?',/^No\. Free cash flow fell \$5\.00 million/);await wrong(year,'Did net income fall while revenue rose?',/^No\. Net income rose/);await wrong(year,'Did revenue rise this year?',/^Yes\. Revenue rose \$12\.00 million/);await wrong(loss,'Did the net loss widen?',/^Yes\. The net loss widened \$7\.00 million to \$29\.00 million/)
+ for(const q of ['Did revenue rise enough to cover the debt?','Did net income rise faster than revenue?','Did margins and debt both improve the outlook?','Is net income good?']){r=await ask(year,good,{question:q});never(r.answer,/^Yes|^No\b/,q)}
+ // Cash that is generated means both cash flows, even when one of them did not move.
+ r=await ask(year,Error('fetch failed'),{question:'Is it generating cash?'});match(r.answer,/^Operating cash flow fell \$1\.00 million[^\n]*Free cash flow fell \$5\.00 million/)
+ // What the statements cannot settle is said plainly, with the place to look.
+ for(const [q,re] of [['Which product drove the change?',/^The statements do not break the change down by product/],['What is the probability that these figures are manipulated?',/^No probability can be drawn from these figures/],['Is it cooking its books?',/^These figures cannot show whether anything was faked/],['Will free cash flow recover next year?',/^The filed figures do not forecast/],['How much of receivables is overdue?',/^The statements give total receivables/],['Was the capital spending timed on purpose?',/^The statements do not show whether it was deliberate/],['How much goodwill is there?',/^Goodwill is not included/]]){await wrong(year,q,re,good,/\b\d+% (?:chance|probability)/);equal(r.context.retry,undefined,q)}
+ await wrong(loss,'How much was capital spending?',/^Capital spending is not available for this period\./)
+ // "What was it?" opens with the amount.
+ await wrong(year,'What was free cash flow?',/^(?:Cash generation weakened|Free cash flow was \$7\.00 million, down \$5\.00 million \(41\.7%\))/);r=await ask(year,Error('fetch failed'),{question:'What was free cash flow?'});match(r.answer,/^Free cash flow was \$7\.00 million, down \$5\.00 million \(41\.7%\) from a year earlier\./)
+}
+// ---- True statements that 1.1.3 refused unread. Each is checked now, so its false twin still fails.
+{
+ const split={...year,compare:k=>k==='grossMargin'?{...year.compare(k),now:40,was:42,change:-2}:year.compare(k)}
+ for(const [s,yes,no] of [
+  // Profitability covers every reported profit margin.
+  [year,'Profitability improved as net margin rose 2.5 percentage points to 12.5%.',['Profitability weakened as net margin rose 2.5 percentage points to 12.5%.','Profitability improved as net margin fell 2.5 percentage points to 12.5%.','Profitability improved by 2.5 percentage points.','Profitability appears strong.']],
+  [year,'Profitability appears to be improving, based on operating margin.',['Profitability appears to be deteriorating, based on operating margin.','Profitability appears to be improving, based on management.']],
+  // The figure in the "despite" part is not the one being explained.
+  [year,'Free cash flow fell despite higher net income, due to higher capital spending.',['Free cash flow fell despite higher net income, due to lower capital spending.','Free cash flow fell despite higher net income, due to weaker demand.','Free cash flow fell despite lower net income, due to higher capital spending.','Free cash flow fell despite higher net income, due to higher revenue.']],
+  [year,'Capital spending was $8.00 million, a year earlier $4.00 million, and increased by 100.0%.',['Capital spending was $4.00 million, a year earlier $8.00 million.','Capital spending was $8.00 million, a year earlier $5.00 million.','Capital spending was $8.00 million, a year earlier $4.00 million, and decreased by 100.0%.']],
+  [year,'Revenue and net income increased by $12.00 million and $4.00 million respectively.',['Revenue and net income increased by $4.00 million and $12.00 million respectively.','Revenue and net income decreased by $12.00 million and $4.00 million respectively.']],
+  [loss,'Net income and operating cash flow remain negative.',['Net income and operating cash flow remain positive.']],
+  [year,'Operating cash flow was $15.00 million, exceeding net income by $1.00 million.',['Operating cash flow was $15.00 million, exceeding net income by $2.00 million.','Net income was $14.00 million, exceeding operating cash flow by $1.00 million.']],
+  [loss,'Capital spending is not mentioned in the filing.',['Net income is not mentioned in the filing.']]
+ ]){ok(s,yes);for(const t of no)bad(s,t)}
+ // Margins that disagree settle nothing about profitability.
+ bad(split,'Profitability improved as net margin rose 2.5 percentage points to 12.5%.','direction');bad(year,'Capital spending is not mentioned in the filing.','figure')
+}
+// ---- One amount for two figures has to fit both
+for(const t of ['Net income and operating cash flow were $15 million.','Net income and operating cash flow were both $15.00 million.','Operating cash flow and net income were $14 million.','Net income and operating cash flow rose to $15.00 million.','Net income and operating cash flow totaled $15.00 million.','Free cash flow and net income were $14.00 million.'])bad(year,t)
 
 // No part of a reply may carry a claim the filing does not support, and a failed part never takes the good ones with it.
 for(const claim of ['The company reported a net loss.','The company has filed for bankruptcy.','The business is insolvent.','Margins improved slightly.','The company is losing money.','Creditors are circling.'])for(const depth of ['quick','analyst','deep'])for(const part of ['conclusion','observations','counterpoint','limitation','next']){
@@ -313,7 +480,7 @@ for(const claim of ['The company reported a net loss.','The company has filed fo
 r=await ask(year,{...good,counterpoint:'The business is insolvent.'},{depth:'deep'});match(r.answer,/left out a line/);never(r.answer,/Counterpoint/)
 r=await ask(year,{...good,observations:['The company collapsed. It fell to $7.00 million.',good.observations[1]]});never(r.answer,/It fell/)
 r=await ask(year,{...good,conclusion:'Yes, net income was $14.00 million.'},{question:'Is the company insolvent?'});never(r.answer,/Yes/)
-r=await ask(loss,{conclusion:'The company is losing money.',observations:['The net loss widened to $29.00 million.','Operating cash flow was -$25.00 million.'],limitation:'The filings do not explain why.'});match(r.answer,/^The company is losing money\./);equal(r.context.retry,undefined)
+r=await ask(loss,{conclusion:'The company is losing money.',observations:['The net loss widened to $29.00 million.','Operating cash flow was -$25.00 million.'],limitation:'The filings do not explain why.'},{question:'Is it making money?'});match(r.answer,/^The company is losing money\./);equal(r.context.retry,undefined)
 // The older period alone asks before any model runs, online or not. The quarter's operating cash is also $3 million, so the metric matters.
 for(const [s,q] of [[quarter,'What was free cash flow in Q1 2024?'],[quarter,'What was free cash flow in Q1 2024, not the selected quarter?'],[quarter,'What was free cash flow in Q1 2024 instead of this quarter?'],[year,'What was free cash flow in 2024?'],[trailing,'What was free cash flow a year ago?']]){
  for(const draft of [good,Error('fetch failed')])for(const more of [{},{depth:'deep'},{challenge:'Cash is fine.'}]){
@@ -326,10 +493,10 @@ for(const [s,q] of [[quarter,'What was free cash flow in Q1 2024?'],[quarter,'Wh
 }
 for(const q of ['What was free cash flow two years ago?','What was free cash flow three quarters ago?','What was free cash flow a few years ago?'])for(const draft of [good,Error('fetch failed')]){r=await ask(quarter,draft,{question:q});equal([prompts.length,r.context.evidence.length],[0,0]);match(r.answer,/ago/);never(r.answer,/\$/)}
 // A threshold that fails leaves its line and nothing else.
-r=await ask(year,{...good,conclusion:'Free cash flow was under $7 million.'});never(r.answer,/under \$7/);match(r.answer,/^Operating cash flow was \$15\.00 million/);match(r.answer,/Capital spending rose \$4 million/)
+r=await ask(year,{...good,conclusion:'Free cash flow was under $7 million.'});never(r.answer,/under \$7/);match(r.answer,/^Free cash flow fell \$5\.00 million \(41\.7%\) to \$7\.00 million\./);match(r.answer,/Capital spending rose \$4 million/)
 r=await ask(year,{...good,observations:['Net income was under $14 million.',good.observations[1]]});never(r.answer,/under \$14/);match(r.answer,/^Cash generation weakened/);match(r.answer,/Capital spending rose \$4 million/)
 r=await ask(year,{...good,conclusion:'Yes, net income was $14.00 million.'},{question:'Was net income under $14 million?'});never(r.answer,/Yes/)
-r=await ask(year,{...good,conclusion:'Yes, revenue rose $12.00 million.'},{question:'Did revenue grow over the year?'});match(r.answer,/^Yes, revenue rose/)
+r=await ask(year,{...good,conclusion:'Yes, revenue rose $12.00 million.'},{question:'Did revenue grow over the year?'});match(r.answer,/^Yes[.,] Revenue rose/i)
 equal([quarter.prior.d.fcf.v,quarter.row.d.fcf.v,quarter.row.d.ocf.v].map(v=>v/1e6),[3,1,3])
 r=await ask(quarter,Error('fetch failed'),{question:'Compare free cash flow with Q1 2024'});match(r.answer,/Free cash flow fell \$2\.00 million \(66\.7%\) to \$1\.00 million/)
 // A question with two subjects receives the figures for both.
