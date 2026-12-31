@@ -1,4 +1,4 @@
-# Grace Finance 1.1.2.7 for Windows
+# Grace Finance 1.1.3 for Windows
 
 1. Use a 64-bit Windows PC with Microsoft Edge. Extract the entire ZIP to a writable folder. Keep the app folder beside the setup files.
 2. Run **Install Grace.cmd**. If Node.js with SQLite is missing, setup offers to install Node.js LTS with Windows Package Manager. If Windows blocks a script, check the source and file integrity with the sender. Leave Windows protection enabled.
@@ -14,4 +14,4 @@ Open **About Grace → Feedback & diagnostics**, pick the area, review the previ
 
 ## Updates and recovery
 
-Checking for updates requires Git and access to the source repository. Otherwise ask the sender for the next ZIP. Export a backup from Memory before an upgrade. Close all windows and wait five seconds. **Repair Grace.cmd** checks installed files and preserves damaged copies. **Rollback Grace.cmd** is only for users with version 1.1.2.6 already installed. Your data lives separately under %LOCALAPPDATA%\Grace\Stable.
+Checking for updates requires Git and access to the source repository. Otherwise ask the sender for the next ZIP. Export a backup from Memory before an upgrade. Close all windows and wait five seconds. **Repair Grace.cmd** checks installed files and preserves damaged copies. **Rollback Grace.cmd** is only for users with version 1.1.2.7 already installed. Your data lives separately under %LOCALAPPDATA%\Grace\Stable.

@@ -1,7 +1,7 @@
 param([switch]$Interactive,[switch]$TestInstall,[switch]$Repair,[switch]$Rollback)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Drawing
-$version='1.1.2.7'
+$version='1.1.3'
 $root=if ($TestInstall) {Join-Path $PSScriptRoot 'Preview'} else {Join-Path $env:LOCALAPPDATA 'Programs\Grace'}
 $dir=Join-Path $root $version
 $env:Path="$env:ProgramFiles\nodejs;$env:Path"
@@ -31,7 +31,7 @@ function Confirm-GraceFiles($folder) {
 }
 if ($Rollback) {
     if ($Repair) {throw 'Choose repair or rollback.'}
-    $version='1.1.2.6'
+    $version='1.1.2.7'
     $dir=Join-Path $root $version
     foreach ($name in 'start-desktop.ps1','launch.mjs','desktop.mjs','storage.mjs','Start MyAgent.cmd','server.mjs','index.html') {
         if (!(Test-Path -LiteralPath "$dir\$name" -PathType Leaf)) {throw 'Previous desktop installation is unavailable.'}

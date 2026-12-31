@@ -4,6 +4,7 @@ import {selectSeries,revenueTags,capexTags} from './series.mjs'
 import {resolveCompanies,findCompanies,scopeRows,scopeHistory,ownHistory,bare} from './companies.mjs'
 import {accountDates,companyFacts,contextFacts,questionFacts,checkReply,askedPeriods,balancePeriods,factLines,paperCheck,pickFacts,maskFigures,unverified} from './claims.mjs'
 import {questionNeeds,selectEvidence,statementFigures,figureLine,balanceLookup,cashLookup,missingChart,missingChartText,pastView,technicalLines,suppliedContext,tidy} from './evidence-route.mjs'
+import {financialReply,questionScope,readSelection,resolveSelection} from './financial-answer.mjs'
 import {whichEvent,eventQuestion,volumeReading,asksSpike,noSpike,refusals,coverage,headlineList,catalystLines,relevantParts,catalystRule} from './catalyst.mjs'
 import {companyContext,asksEps,epsLookup,depthStyle,finalReply,writtenFormat,writtenRule,writtenReply,reportFormat,reportParts,readGeneration,contextFor,sampleQuestion,sampleRows} from './inference.mjs'
 import chatIntent from './chat-route.js'
@@ -186,6 +187,14 @@ async function savedCompany(symbol){
  if(report)report={...report,qualitySplits:inputs.qualitySplits}
  const values=finance.valuation({...report,...inputs})
  return {symbol,report,values,facts:companyFacts(symbol,report,values)}
+}
+// The statements behind a financial question. Saved files only, so asking never reaches the network.
+async function savedStatements(symbol){
+ try{directory??=await data('tickers','',false)}catch{ /* Reported below as missing financials. */ }
+ const item=Object.values(directory||{}).find(i=>i.ticker===symbol),cik=item&&String(item.cik_str).padStart(10,'0')
+ if(!cik||!fs.existsSync(dir+cik+'.json'))return
+ const {qualitySplits,splitCoverage}=await valuationInputs(symbol,false)
+ return {...statements(await data(cik,'',false),symbol),qualitySplits,splitCoverage}
 }
 function savedFigures(companies,question,reason,screen,sent,limit=8){
  const groups=companies.map(c=>({symbol:c.symbol,lines:sent?(sent[c.symbol]||[]).map(figureLine):factLines([...screen.filter(f=>f.symbol===c.symbol),...c.facts],question,limit)})).filter(g=>g.lines.length)
@@ -412,6 +421,11 @@ export async function handle(request,flow){
   const r=resolveCompanies(text,{directory,selected,known:(Array.isArray(request.known)?request.known:[]).filter(t=>typeof t==='string').slice(0,200),history:[],supplied:drafted,chartOrigin:draftOrigin(request,drafted)}),needs=questionNeeds(topicText(text,r))
   return {targets:r.targets,unmatched:r.unmatched,ambiguous:r.ambiguous.map(c=>c.ticker),technical:needs.technical,account:needs.ledger||needs.personal||needs.paper,standalone:!!chatIntent(text)||!!contextFor(text,{selected},[]).definition}
  }
+ // Whether typed words still fit the attached financial period. No model is involved.
+ if(kind==='financialScope'){
+  const chosen=readSelection(request.financial),s=resolveSelection(chosen,await savedStatements(chosen.ticker)),text=String(question||'').slice(0,20000)
+  return {label:s.label,...questionScope(s,text,typeof request.supplied==='string'&&text.includes(request.supplied)?request.supplied:'',{directory,known:(Array.isArray(request.known)?request.known:[]).filter(t=>typeof t==='string').slice(0,200)})}
+ }
  if(kind)return research(kind,ticker,online,refresh)
  if(quote)return market(quote)
  if(status){
@@ -423,6 +437,15 @@ export async function handle(request,flow){
  }
  if(question){
   if(resources.paused)throw Error('Resume Grace in Performance to chat.')
+  // A question about one saved financial period has its own evidence. Charts, accounts, history and news are not read.
+  if(request.financial!==undefined){
+   const report=await savedStatements(readSelection(request.financial).ticker)
+   const chat=(body,limit)=>ollama('chat',{...body,model,stream:!!flow},limit&&flow?{...flow,signal:AbortSignal.any([flow.signal,limit])}:flow)
+   const reply=await financialReply(request,report,{directory,chat,signal:flow?.signal,emit:flow&&(e=>flow.emit(e))})
+   flow?.signal.throwIfAborted()
+   if(request.thread)storage().reply(request.epoch,request.thread,reply.context.symbols[0],reply.answer)
+   return reply
+  }
   const intent=chatIntent(question)
   // Text the dashboard drafted for this question. Anything else the user typed is an assumption.
   const supplied=typeof request.supplied==='string'&&request.supplied&&question.includes(request.supplied)?request.supplied:''
@@ -647,7 +670,7 @@ export async function handle(request,flow){
 export const dashboard=http.createServer(async(req,res)=>{
  if(req.headers.host!=='127.0.0.1:'+port)return res.writeHead(403).end()
  if(req.method==='GET'&&req.url==='/session'&&(req.headers.origin===origin||req.headers['sec-fetch-site']==='same-origin'))return connect(req,res)
- if(req.method==='GET'&&['/live-chat.js','/chat-context.js','/chat-route.js','/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/chart-levels.js','/chart-controls.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
+ if(req.method==='GET'&&['/live-chat.js','/chat-context.js','/chat-route.js','/welcome.js','/resources.js','/relationships.js','/media.js','/options.js','/dcf.js','/quality.js','/peers.js','/fundamentals.js','/discovery.js','/finance-plot.js','/financial-facts.js','/financials.js','/podcasts.js','/videos.js','/catchup.js','/patterns.js','/pattern-view.js','/chart-extras.js','/chart-levels.js','/chart-controls.js','/technicals.js','/charts.js','/wake.js','/voice.js','/mic-worklet.js','/paper.js','/workspace.js','/disclosures.js','/alerts.js','/signals.js','/history.js','/wallet.js','/panel.js','/grace.js','/desk.js','/desk.css'].includes(req.url))return res.writeHead(200,{'Content-Type':req.url.endsWith('.js')?'text/javascript; charset=utf-8':'text/css; charset=utf-8','Cache-Control':'no-store'}).end(fs.readFileSync(appFile(req.url.slice(1))))
  if(req.method==='GET'&&req.url==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(fs.readFileSync(appFile('index.html')))
  if(req.method!=='POST'||req.headers.origin!==origin)return res.writeHead(403).end()
  try{

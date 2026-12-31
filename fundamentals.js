@@ -81,7 +81,7 @@ function renderFundamentals(data,display,format,trace,refresh){
  root.replaceChildren()
  const head=element('div');head.className='line'
  head.append(element('h3','Latest valuation'),filingLink(v.price?'Yahoo · '+format(v.price,'price')+' · '+v.date:'Price unavailable','https://finance.yahoo.com/quote/'+data.ticker))
- const grid=element('div'),note=element('p'),ask=act('Ask Grace',()=>researchDraft(data.ticker,'Explain '+data.ticker+' '+chosen.name+' and its limitations. Saved valuation · '+chosen.label+' · '+chosen.status+' · '+chosen.why+' '+chosen.inputs))
+ const grid=element('div'),note=element('p'),ask=act('Ask Grace',()=>researchDraft(data.ticker,'Explain '+data.ticker+' '+chosen.name+' and its limitations. Saved valuation · '+chosen.label+' · '+chosen.status+' · '+chosen.why+' '+chosen.inputs,'',true))
  grid.className='valGrid'
  let chosen
  function select(m){
@@ -101,24 +101,53 @@ function renderFundamentals(data,display,format,trace,refresh){
  const info=element('details')
  info.append(element('summary','Sources and coverage'),element('p','SEC trailing year ending '+(v.end||'unavailable')+' · Market cap · '+v.capSource+'. '+splitNote(data)+' Estimates use ≈. '+(v.date&&Date.now()-Date.parse(v.date)>5*86400000?'Older price. Refresh before relying on these figures.':'')),filingLink('SEC financials',$('finSource').href),element('span','  '),filingLink('Nasdaq summary','https://www.nasdaq.com/market-activity/stocks/'+data.ticker.toLowerCase()))
  root.append(head,grid,note,ask,info)
- const ratios=element('details');ratios.append(element('summary','Liquidity, leverage, returns & efficiency'))
- const wrap=element('div'),t=element('table'),th=t.createTHead().insertRow()
- wrap.className='finNumbers'
- const dates=[...display].reverse()
- th.append(element('th','Ratio'),...dates.map(r=>element('th',(r.appended?'TTM · ':'')+r.end)))
- const hint=element('p','Select a ratio for its calculation. Returns and turnover require a full year and both opening and closing balances.')
- for(const check of ratioChecks){
-  const tr=t.insertRow()
-  tr.insertCell().append(act(check[0],()=>{hint.textContent=check[3]}))
-  for(const r of dates){
-   const b=act(ratioValue(data,r,check),()=>{
-    hint.textContent=r.end+' · '+check[3]+' · '+ratioValue(data,r,check)
-    for(const k of check.slice(1,3))if(r.d[k])hint.append(act('Inspect '+k,()=>trace(r,k,true)))
-   })
-   b.title=check[3];tr.insertCell().append(b)
+}
+// What each ratio says, which way is stronger, and one reason to be careful. None has a universal good level.
+const ratioNotes={
+ 'Current ratio':['How far short-term assets cover short-term bills.','Higher means more cover.','Inventory and receivables can be slow to turn into cash.'],
+ 'Cash ratio':['How far cash and short-term investments cover short-term bills.','Higher means more cover.','It ignores cash still coming in and undrawn credit.'],
+ 'LT debt / equity':['Long-term borrowing beside shareholders’ equity.','Lower means less long-term borrowing.','Buybacks and losses shrink equity. Short-term borrowing and leases are left out.'],
+ 'Interest coverage':['How many times operating income covers interest.','Higher means more room.','It uses accounting profit, not cash, and leaves out principal payments.'],
+ 'Cash conversion':['Operating cash generated for each dollar of net income.','Higher means more cash behind reported profit.','Payment timing can move it in one period. It means little when profit is near zero.'],
+ 'Return on equity':['Income earned on average shareholders’ equity.','Higher means more income per dollar of equity.','Debt and buybacks can lift it without a better business.'],
+ 'Return on assets':['Income earned on average total assets.','Higher means more income per dollar of assets.','Asset-heavy and asset-light companies are not comparable.'],
+ 'Asset turnover':['Revenue generated for each dollar of average assets.','Higher means assets are used more intensively.','Old, depreciated assets make it look better.'],
+ 'Gross margin':['Revenue left after the cost of sales.','Higher leaves more to cover other costs.','Companies classify costs differently.'],
+ 'Operating margin':['Revenue left after operating costs.','Higher means more profit from operations.','One-time charges can distort a single period.'],
+ 'Net margin':['Revenue left after every expense and tax.','Higher means more kept as profit.','Tax items and one-time gains can move it.'],
+ 'Free cash flow margin':['Revenue left as cash after capital spending.','Higher means more cash kept.','Cutting investment lifts it for a while.']
+}
+const ratioGroups=[['Short-term cover',['Current ratio','Cash ratio']],['Debt',['LT debt / equity','Interest coverage']],['Cash behind profit',['Cash conversion','Free cash flow margin']],['Margins',['Gross margin','Operating margin','Net margin']],['Returns and efficiency',['Return on equity','Return on assets','Asset turnover']]]
+const marginChecks={'Gross margin':['grossMargin','Gross profit ÷ revenue','gross'],'Operating margin':['operatingMargin','Operating income ÷ revenue','operating'],'Net margin':['netMargin','Net income ÷ revenue','net'],'Free cash flow margin':['fcfMargin','(Operating cash flow − capital spending) ÷ revenue','fcf']}
+function renderRatios(data,display,format,trace,pick){
+ const root=$('finRatios'),board=element('div'),wrap=element('div'),help=element('div'),detail=element('div'),t=element('table'),head=t.createTHead().insertRow(),dates=[...display].reverse()
+ const now=r=>r.interval===pick.interval&&r.end===pick.end
+ board.className='finRatioBoard';wrap.className='finNumbers';help.className='finRatioHelp';help.id='finRatioHelp';help.setAttribute('role','status');detail.className='finDetail';detail.hidden=true
+ head.append(element('th','Ratio'),...dates.map(r=>{const th=element('th',(r.interval==='ttm'?'TTM ':'')+r.end);if(now(r))th.className='finNow';return th}))
+ const read=(name,r)=>{const m=marginChecks[name],check=ratioChecks.find(c=>c[0]===name);return m?format(r.d[m[0]]?.v,m[0]):ratioValue(data,r,check)}
+ // One explanation area serves hover, keyboard focus and tap.
+ function explain(name,r){
+  const [what,direction,limit]=ratioNotes[name],m=marginChecks[name],check=ratioChecks.find(c=>c[0]===name),keys=m?[m[2],'revenue']:check.slice(1,3)
+  help.replaceChildren(element('strong',name+(r?' · '+(r.interval==='ttm'?'TTM ':'')+r.end+' · '+read(name,r):'')),element('p',what))
+  for(const [label,text] of [['Formula',m?m[1]:check[3]],['Direction',direction],['Watch for',limit]]){const p=element('p');p.append(element('b',label+' '),text);help.append(p)}
+  if(!r)return
+  for(const k of keys)help.append(r.d[k]?act(finNames[k]+' '+format(r.d[k].v,k),()=>{detail.hidden=false;trace(r,k,true,detail);detail.prepend(act('Close',()=>{detail.hidden=true}))}):element('small',finNames[k]+' is not available. '))
+  if(read(name,r)==='N/M')help.append(element('small','N/M means the denominator is zero or negative, so the ratio is not meaningful.'))
+  else if(check?.[4]&&read(name,r)==='—')help.append(element('small',r.interval==='quarter'?'Needs a full year. Choose Annual or Trailing 12 months.':'Needs both an opening and a closing balance.'))
+ }
+ for(const [group,list] of ratioGroups){
+  const tr=t.insertRow(),title=element('th',group);title.colSpan=dates.length+1;title.scope='rowgroup';tr.className='finGroup';tr.append(title)
+  for(const name of list){
+   const line=t.insertRow(),b=act(name,()=>explain(name));b.setAttribute('aria-describedby','finRatioHelp');b.onmouseenter=b.onfocus=()=>explain(name)
+   line.insertCell().append(b)
+   for(const r of dates){const td=line.insertCell(),v=act(read(name,r),()=>explain(name,r));v.title=name+' · '+r.end+' · show inputs';if(now(r))td.className='finNow';td.append(v)}
   }
  }
- wrap.append(t);ratios.append(hint,wrap);root.append(ratios)
+ const row=dates.find(now)||dates[0]
+ wrap.append(t);board.append(wrap,help);root.replaceChildren(board,detail);explain('Current ratio',row)
+}
+function renderSegments(data,format,refresh){
+ const root=$('finSegments');root.replaceChildren()
  const panel=element('div');panel.className='segmentPanel'
  root.append(panel)
  const report=data.segments

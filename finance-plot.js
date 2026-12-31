@@ -1,12 +1,12 @@
 function financialCSV(rows,keys,names){
  const quote=x=>'"'+String(x??'').replaceAll('"','""')+'"'
- return [['Period start','Period end','Interval',...keys.map(k=>names[k]+' ('+(k.endsWith('Margin')?'%':k==='eps'?'USD/share':k==='shares'?'shares':'USD')+')')],...rows.map(r=>[r.start,r.end,r.interval,...keys.map(k=>r.d[k]?.v)])].map(row=>row.map(quote).join(',')).join('\r\n')
+ return [['Period start','Period end','Interval',...keys.map(k=>names[k]+' ('+(k.endsWith('Margin')?'%':k==='eps'||k==='basicEPS'?'USD/share':k==='shares'?'shares':'USD')+')')],...rows.map(r=>[r.start,r.end,r.interval,...keys.map(k=>r.d[k]?.v)])].map(row=>row.map(quote).join(',')).join('\r\n')
 }
 function downloadFinancial(blob,name){
  const a=element('a'),url=URL.createObjectURL(blob)
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
-function paintFinance(canvas,{rows,keys,style,colors,format,names,hover=-1,pieIndex,exportTitle}){
+function paintFinance(canvas,{rows,keys,style,colors,format,names,hover=-1,mark=-1,pieIndex,exportTitle}){
  const w=exportTitle?1200:canvas.clientWidth,h=exportTitle?620:canvas.clientHeight
  if(w<1||h<1)return
  const ratio=exportTitle?2:Math.min(2,devicePixelRatio||1)
@@ -57,10 +57,12 @@ function paintFinance(canvas,{rows,keys,style,colors,format,names,hover=-1,pieIn
   line(left,y(v),right,y(v),z?'#7389a1':'#233346')
   label(format(z?0:v,keys[0]),left-9,y(v)+4,muted,'right',11)
  }
+ // The period chosen for analysis. Hovering never moves it.
+ if(mark>=0){const half=Math.min(64,Math.max(7,dx*.42));c.fillStyle='#6de4ba14';c.fillRect(x(mark)-half,top-10,half*2,bottom-top+10);c.fillStyle='#6de4ba';c.fillRect(x(mark)-half,bottom,half*2,2)}
  rows.forEach((r,i)=>{
-  if(i!==n-1&&(i%every!==0||n-1-i<every))return
+  if(i!==n-1&&i!==mark&&(i%every!==0||n-1-i<every))return
   const date=r.appended?'TTM':r.interval==='annual'?r.end.slice(0,4):r.end.slice(0,7)
-  label(date,x(i),bottom+23,i===hover?ink:muted,small&&i===n-1?'right':'center',11)
+  label(date,x(i),bottom+23,i===hover||i===mark?ink:muted,small&&i===n-1?'right':'center',11)
  })
  const barKeys=bars?keys.filter(k=>!split||k!=='cover'):[]
  const point=(i,k)=>({x:x(i),y:y(observed(i,k))})
@@ -130,3 +132,4 @@ function paintFinance(canvas,{rows,keys,style,colors,format,names,hover=-1,pieIn
   return hits.filter(p=>p.i===i).sort((a,b)=>distance(a)-distance(b))[0]?.k
  }}
 }
+if(typeof module!=='undefined')module.exports={financialCSV}

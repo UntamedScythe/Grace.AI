@@ -2,7 +2,11 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
-## Current plan after v1.1.2.7
+## Current plan after v1.1.3
+
+### v1.1.3 · Financials workspace and evidence-based answers (released)
+
+Financials has its own company and period selection, independent of the chart. See the [implementation brief](claude-v1.1.3.md). The next release is v1.1.4, covering cash flow and equity.
 
 ### v1.1.2.7 · Chart questions (released)
 
@@ -25,7 +29,7 @@ Follow the [implementation brief](claude-v1.1.2.5.md). Use Webull as a reference
 
 | Release | Planned work |
 | --- | --- |
-| v1.1.3 | Compact financial dashboard with distinct Overview, Statements, Ratios, Valuation and Grace Analysis views. Reduce repetition, synchronize periods and make small charts expandable. |
+| v1.1.3 | Five compact views with synchronized periods, expandable charts and optional analysis of the selected financial evidence. Reuse current metrics and valuation tools. |
 | v1.1.4 | Expand operating, investing and financing cash flows. Add a statement of changes in shareholders’ equity with issuance, repurchases, dividends and dilution where disclosed. |
 | v1.1.5 | Visualize corporate assets and disclosed investments. Separate aggregate balances from individual holdings and show incomplete coverage. |
 | v1.1.6 | Financial ratios and optional Learn mode with accessible explanations, formulas and industry context. |

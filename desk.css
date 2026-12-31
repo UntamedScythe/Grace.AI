@@ -407,28 +407,28 @@ body:has(#paper:target) a[href="#paper"]{color:var(--mint);border-bottom:2px sol
 #videoText{min-height:210px}
 
 
-#fund,#finPlots,#finTrace{scroll-margin-top:92px}
+#finPlots,#finTrace{scroll-margin-top:92px}
 #finDesk{padding-bottom:24px;margin-bottom:22px;border-bottom:1px solid var(--line)}
 #finName{font-size:22px}
 #finTicker{width:110px;text-transform:uppercase}
 #finStatus,#finDesk small{font-size:12px;color:#97afc5}
-#finStatus{margin:0 0 14px}
+#finStatus{margin:0}
 #finDesk button[aria-pressed=true]{background:#153a36;color:#86f0cc}
 #finFrames,#finTabs{display:flex;gap:5px;flex-wrap:wrap}
-#finRead{background:linear-gradient(100deg,#11332f,#12263c);color:#e6f7f5;font-weight:600;padding:12px 15px}
-#finTrace{font-size:13px;padding:10px 12px;background:#10202d;overflow-wrap:anywhere;margin:15px 0;max-height:190px;overflow:auto}
-#finTable{overflow:auto;margin:10px 0;max-height:490px}
+#finRead{color:#cfe0ef;font-size:14px;margin:10px 0 0}
+#finRead strong{color:#f1f7fd}
+#finTrace{font-size:13px;padding:10px 12px;background:#10202d;overflow-wrap:anywhere;margin:10px 0;max-height:240px;overflow:auto}
+#finTable{overflow:auto;margin:0;max-height:620px}
 #finTable :is(td,th){padding:5px 9px}
 #finTable :is(td,th):first-child{position:sticky;left:0;background:#101e2a;z-index:1}
 #finTable th{position:sticky;top:0;background:#172636;z-index:2}
 #finTable th:first-child{z-index:3}
 #finTable button{background:transparent;border:0;font-size:13px;padding:3px}
 #finTable button:hover{color:#74e9bf;text-decoration:underline}
-@media(max-width:880px){#finPlots{grid-template-columns:1fr}#finTable td:first-child button{max-width:135px;white-space:normal;text-align:left}}
+@media(max-width:880px){#finPlots,#finPerShare{grid-template-columns:minmax(0,1fr)}#finTable td:first-child button{max-width:135px;white-space:normal;text-align:left}}
 
 
-#finPlots{display:grid;gap:30px;margin:20px 0 36px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:1050px){#finPlots.compact{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}}
+#finPlots,#finPerShare{display:grid;gap:10px 26px;margin:0;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 #finFrames{align-items:center}
 #finAppend{padding-left:8px;font-size:13px}
 .finGraph{min-width:0;border-top:1px solid #284054;padding-top:15px}
@@ -441,7 +441,6 @@ body:has(#paper:target) a[href="#paper"]{color:var(--mint);border-bottom:2px sol
 .finTools>div button{color:#a6bad1}
 .finCanvas{position:relative;background:#0d1824}
 .finCanvas canvas{display:block;width:100%;height:clamp(255px,26vw,365px);touch-action:pan-y;cursor:crosshair}
-.compact .finCanvas canvas{height:260px}
 .finLegend{justify-content:center;padding:8px 0;gap:6px}
 #finDesk .finLegend button{background:none;color:#c6d7ec}
 .finLegend button:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink);margin-right:6px}
@@ -460,7 +459,7 @@ body:has(#paper:target) a[href="#paper"]{color:var(--mint);border-bottom:2px sol
 .finGraph:fullscreen,.finOverlay{background:#0a111b;padding:24px;overflow:auto}
 .finOverlay{position:fixed;inset:0;z-index:8}
 #finDesk .finGraph:is(:fullscreen,.finOverlay) canvas{height:56vh}
-@media(max-width:650px){#finGrid{display:none}.finTip{font-size:11px}.finTip div{gap:5px}.finGraph h3{font-size:18px}.finNumbers td:first-child{max-width:135px;white-space:normal}}
+@media(max-width:650px){.finTip{font-size:11px}.finTip div{gap:5px}.finGraph h3{font-size:18px}.finNumbers td:first-child{max-width:135px;white-space:normal}}
 
 
 #ideas{scroll-margin-top:84px}
@@ -751,3 +750,92 @@ header #fileStatus:empty{display:none}
 .zoneList article>div{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .zoneList p{margin:4px 0;color:#c4d4e4}
 @media(max-width:720px){#chartSettings{left:0;width:100%}.lineGrid{gap:5px 4px}}
+
+/* Financials. One header, five views and one selected period */
+#fund #finDesk{padding-top:0}
+#finHead{align-items:flex-start;gap:8px 20px;flex-wrap:wrap;margin-bottom:8px}
+#finHead h2{margin:0}
+#finForm{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+#finForm input{margin:0}
+#fund{scroll-margin-top:-18px}
+#finHead>div{flex:1 1 420px;min-width:0}
+#finFiled{display:flex;flex-wrap:wrap;gap:0 18px;align-items:baseline;margin:2px 0 0}
+#finDesk #finHealth{margin:0}
+#finHealth[open]{flex-basis:100%}
+#finBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-top:10px;border-top:1px solid var(--line)}
+#finBar label{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}
+#finBar select,#finBar input{margin:0;width:auto}
+#finAppend[hidden]{display:none}
+#finAsk{margin-left:auto}
+#finViews{display:flex;gap:4px 22px;margin:8px 0 14px;border-bottom:1px solid var(--line);overflow-x:auto}
+#finViews[hidden]{display:none}
+#finDesk #finViews button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 1px;font-size:14px;color:#a6bad1;white-space:nowrap}
+#finDesk #finViews button[aria-selected=true]{color:#f1f7fd;border-bottom-color:var(--mint)}
+#finDesk #finViews button:hover{color:#fff}
+#finDesk :is(button,select,input,summary,a,canvas):focus-visible{outline:2px solid #7fd3ff;outline-offset:2px}
+#finDesk #finViews button:focus-visible{outline-offset:-3px}
+#finAnswers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 30px;margin-bottom:14px}
+#finAnswers h3,#finTopics h3{font-size:15px;margin:0 0 3px;color:#f1f7fd}
+#finAnswers p{margin:0;font-size:13px;line-height:1.5;color:#bccddf}
+#finDesk .finLink{background:none;border:0;padding:3px 0;font-size:12px;color:#94caff}
+#finBoard{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,340px);gap:14px 30px;align-items:start}
+#finSnap table{width:100%;margin:0 0 10px;font-size:13px}
+#finSnap :is(td,th){padding:3px 0;text-align:right;font-weight:400;border-bottom:1px solid #1b2938;background:none}
+#finSnap :is(td,th):first-child{text-align:left;color:#bccddf;white-space:normal}
+#finSnap thead th{color:#90a5bc;font-size:12px;padding-bottom:5px}
+#finSnap thead th:first-child{color:#f1f7fd;font-weight:600;font-size:14px}
+#finSnap td button{background:none;border:0;padding:1px 0;font-size:13px;font-weight:600;color:#f1f7fd}
+#finSnap td button:hover{color:var(--mint);text-decoration:underline}
+#finSnap small{font-size:12px;line-height:1.45;display:block}
+.finGap{color:#e7be8d}
+.finDelta{color:#bccddf}
+.finKey:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--ink);margin-right:6px}
+.finGraph.mini{padding-top:8px}
+.finGraph.mini h3{font-size:14px;letter-spacing:0}
+.finGraph.mini>.line{margin-bottom:2px}
+.finGraph.mini:not(:fullscreen,.finOverlay) :is(.finExtras,.finGuide),.finGraph.mini:not(:fullscreen,.finOverlay) .finNumbers{display:none}
+.finGraph.mini:not(:fullscreen,.finOverlay) .finCanvas canvas{height:clamp(128px,18vh,215px)}
+.finGraph.mini:not(:fullscreen,.finOverlay) .finLegend{justify-content:flex-start;padding:0 0 4px;gap:2px 12px}
+.finGraph.mini:not(:fullscreen,.finOverlay) .finLegend button{padding:2px 0;font-size:12px}
+.finGraph.mini:not(:fullscreen,.finOverlay) .finSpare{display:none}
+.finLegend button b{margin-left:6px;color:#f1f7fd;font-weight:600}
+.finTools .finExtras{background:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:5px;border-radius:0}
+.finTools .finExtras button{background:#172738}
+.finTools .finModes{background:#101e2c;padding:3px;border-radius:7px;display:flex;gap:5px}
+.finTools .finModes button{background:none}
+.finDetail button:first-child{margin-left:8px}
+.finDetail div{margin:3px 0}
+#finMore{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+#finMore summary{font-size:14px;color:#cfe0ef}
+#finSheetBar{gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#finSheetBar select{margin:0;width:auto}
+#finWork{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);gap:16px 26px;align-items:start}
+#finDesk :is(#finTable,.finRatioBoard) .finNow{background:#12302f}
+#finTable th.finNow button{color:var(--mint);font-weight:700}
+#finTable th button{font-weight:600;white-space:nowrap}
+#finTable td:first-child button{white-space:normal;text-align:left}
+#finDesk #finTable td:first-child button[aria-pressed=true]{background:none;color:var(--mint)}
+#finDesk #finTable th button[aria-pressed=true]{background:none}
+.finRatioBoard{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,340px);gap:16px 26px;align-items:start}
+.finRatioBoard .finNumbers button{background:none;border:0}
+.finGroup th{padding-top:12px!important;color:#90a5bc;font-weight:600;text-align:left}
+.finRatioHelp{background:#10202d;padding:12px 14px;position:sticky;top:80px;min-height:230px}
+.finRatioHelp p{margin:7px 0;font-size:13px;line-height:1.5;color:#cfe0ef}
+.finRatioHelp b{color:#90a5bc;font-weight:600}
+.finRatioHelp button{margin:4px 6px 4px 0;font-size:12px}
+#finPriced{padding:9px 12px;border-left:3px solid #f5bd71;background:#17222e;color:#dbe6f1;margin:0 0 12px}
+#finTopics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 34px;margin-bottom:12px}
+#finTopics>div{border-top:1px solid var(--line);padding-top:10px}
+#finTopics ul{margin:4px 0 6px;padding-left:17px;color:#cfe0ef;font-size:14px;line-height:1.55}
+#finTopics small{display:block;line-height:1.5}
+#finDesk .finOffer{margin-top:9px;text-align:left;white-space:normal}
+#finOffline{display:block;margin-bottom:10px}
+#finPick{grid-column:1/-1;font-size:12px;color:#cfeee2;background:#12302f;border-radius:8px;padding:6px 10px}
+#finPick[hidden]{display:none}
+#finPick div{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+#finPick p{margin:6px 0;color:#ffe0b4;font-size:13px}
+#finPick button{font-size:12px;padding:4px 8px}
+#finPick p+div{justify-content:flex-start}
+@media(max-width:1150px){#finBoard,#finWork,.finRatioBoard{grid-template-columns:minmax(0,1fr)}#finSnap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px;align-items:start}#finSnap .finDetail{grid-column:1/-1}.finRatioHelp{position:static;min-height:0;order:-1}}
+@media(max-width:1350px){#fund{scroll-margin-top:22px}}
+@media(max-width:760px){#finAnswers,#finTopics,#finSnap,#finPlots,#finPerShare{grid-template-columns:minmax(0,1fr)}#finAsk{margin-left:0}#finViews{gap:4px 16px}}

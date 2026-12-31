@@ -60,7 +60,7 @@ export function metricsIn(text){
 const link=/^[\s:(|≈~=]*(?:(?:ratios?|multiples?|reading|level|range|figure|value|growth|now|currently|still|just|only|also|has|have|been|was|is|are|were|of|at|near|nearly|around|about|approximately|roughly|over|under|above|below|between|to|from|by|up|down|a|an|the|grew|rose|rises?|increased|gained|climbed|fell|falls?|declined|dropped|decreased|reached|hit|stands|sits|average[sd]?|totall?ed|came in|in)\b[\s:(≈~]*)*$/i
 const beside=/^\s*(?:(?:trailing|annual|quarterly|fiscal|diluted|basic|reported|year-over-year|yoy)\s+)*/i
 const filler=/^\s*(?:(?:in|of|for|trailing|annual|quarterly|fiscal|total|diluted|basic|reported|year-over-year|yoy|the|an?)\s+)*/i
-function figuresIn(raw,mentions=[],all=false){
+export function figuresIn(raw,mentions=[],all=false){
  let text=raw;for(const m of mentions)text=text.slice(0,m.start)+' '.repeat(m.end-m.start)+text.slice(m.end)
  const metrics=metricsIn(text)
  for(const re of harmless)text=blank(text,re)
@@ -469,7 +469,7 @@ function periodOf(text,f,list){
 // ---- Quarters for revenue, earnings, cash flow, margins and other figures measured over a period
 const bareQuarter=new RegExp('\\b'+quarterName+'\\b(?! (?:in a row|running|straight))','gi')
 // Dated periods, plus a quarter named without its year.
-function periodsIn(text){
+export function periodsIn(text){
  const out=calendar(text)
  for(const m of text.matchAll(bareQuarter)){
   const start=m.index,end=start+m[0].length

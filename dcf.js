@@ -146,7 +146,7 @@ function renderDCF(data,names,format,trace){
    root.append(sensitivity)
   }
   $('dcfAsk').disabled=false
-  $('dcfAsk').onclick=()=>researchDraft(data.ticker,'Challenge my illustrative equity DCF for '+data.ticker+'. SEC '+(row?.end||'period unavailable')+', reported FCF/share '+money(source.reported)+', modeled starting FCF/share '+money(cash)+' and reference price '+money(price)+(manual('price')?' override':' Yahoo '+(quote.date||'unavailable'))+'. Assumptions (% except years) '+JSON.stringify(cfg)+'. OCF less capex, flat shares and zero net borrowing. '+results.join('; ')+'. '+reverse.textContent+' '+notice.textContent+' Explain fragile assumptions, dilution risk, and what would need to change. Do not infer a fair value from nonpositive cash flow.')
+  $('dcfAsk').onclick=()=>researchDraft(data.ticker,'Challenge my illustrative equity DCF for '+data.ticker+'. SEC '+(row?.end||'period unavailable')+', reported FCF/share '+money(source.reported)+', modeled starting FCF/share '+money(cash)+' and reference price '+money(price)+(manual('price')?' override':' Yahoo '+(quote.date||'unavailable'))+'. Assumptions (% except years) '+JSON.stringify(cfg)+'. OCF less capex, flat shares and zero net borrowing. '+results.join('; ')+'. '+reverse.textContent+' '+notice.textContent+' Explain fragile assumptions, dilution risk, and what would need to change. Do not infer a fair value from nonpositive cash flow.','',true)
  }
  for(const k of [...fields,'cash','price'])input(k).oninput=()=>{$('dcfSaved').textContent='Editing · '+data.ticker;update()}
  $('dcfReset').onclick=()=>{prefs.removeItem('grace.'+key);populate(dcfDefaults);$('dcfSaved').textContent='Illustrative rates';update()}

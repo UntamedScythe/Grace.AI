@@ -133,7 +133,7 @@ function drawPeers(group,root){
  tools.append(metric,act('Ask Grace',()=>{
   const fmt=v=>Number.isFinite(v)?Number(v.toFixed(2)):v??null
   const rows=group.map(x=>{const r=latest(x);return [x.ticker,x.industry?.sic,r.end,r.date,...keys.map(k=>fmt(r[k]))]})
-  researchDraft(target.ticker,'Compare growth, profitability, valuation and the strongest counterargument for '+target.ticker+'. Annual 10-K snapshots, first available close after filing, split corrected. These prices are historical. Flag missing data and differing dates. Columns: ticker, SIC, fiscal end, price date, '+Object.values(peerMetrics).join(', ')+'. '+JSON.stringify(rows)+' '+guide.textContent)
+  researchDraft(target.ticker,'Compare growth, profitability, valuation and the strongest counterargument for '+target.ticker+'. Annual 10-K snapshots, first available close after filing, split corrected. These prices are historical. Flag missing data and differing dates. Columns: ticker, SIC, fiscal end, price date, '+Object.values(peerMetrics).join(', ')+'. '+JSON.stringify(rows)+' '+guide.textContent,'',true)
  }),act('CSV',()=>{
   const rows=group.flatMap(x=>x.history.map(r=>[x.ticker,x.industry?.sic,r.end,r.filed,r.accn,r.date,r.price,r.factor,...keys.map(k=>r[k])]))
   const csv=[['Ticker','SIC','Fiscal end','Filed','SEC accession','Price date','Historical USD','Split factor',...Object.values(peerMetrics)],...rows].map(r=>r.join(',')).join('\r\n')

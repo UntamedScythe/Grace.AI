@@ -81,7 +81,8 @@ function recentSales(data,now=Date.now()){
   now>=Date.parse(r.filed)&&now>=Date.parse(r.date)&&now-Date.parse(r.date)<90*86400000&&/^https:\/\/www\.sec\.gov\/Archives\//.test(r.url))
 }
 
-function renderQuality(data,names,format,trace){
+// `pick` opens the same fiscal or trailing year when it is scored here. `ask` sends a question about the period on show.
+function renderQuality(data,names,format,trace,pick,ask){
  const desk=$('qualityDesk'),root=$('qualityContent'),years=$('qualityYears')
  const periods=data.annual.slice(-5).map(row=>({row,interval:'annual'}))
  const tail=data.ttm.at(-1)
@@ -158,10 +159,14 @@ function renderQuality(data,names,format,trace){
   rules.append(element('p','FY covers a fiscal year. TTM covers the trailing twelve months. A change of 1 pp means one percentage point. N/M means a ratio is not meaningful. These are screening thresholds chosen for Grace. They are not calibrated to returns or tailored to financial institutions and other specialized sectors. Compare periods with similar coverage. The latest comparable SEC figures can include restatements. TTM uses a trailing year and compares it with preceding nonoverlapping years. Share checks use available split records only.'))
   root.append(rules)
   $('qualityAsk').onclick=()=>{
+   if(ask){ask({interval:r.interval,end:r.end},'Review the quality of these earnings. '+(total?'Checks flagged here are '+[...r.reviews,...r.concerns].slice(0,4).map(t=>t.label.toLowerCase()).join(', ')+'. ':'')+'What should I verify in the filing?');return}
    const summary=r.groups.flatMap(g=>g.tests.map(t=>t.label+' '+t.value+' '+(t.grade===null?'unscored':t.grade+'/2')))
    const warnings=r.reviews.map(t=>t.label+' '+t.value)
-   researchDraft(data.ticker,'Review '+data.ticker+' earnings quality for '+label(r)+' from SEC statements. Screening score '+score+' with '+r.covered+'/12 checks. Prioritize concrete weaknesses, counterevidence and what to verify in filings. Distinguish missing figures from deterioration. No claims of fraud or motive. '+summary.join('; ')+'. Other flags '+(warnings.join('; ')||'none observed')+'. Coverage gaps '+gaps.join(', ')+(latest?' · Limited saved Form 4 sample, recent sell rows '+sales.length:''))
+   researchDraft(data.ticker,'Review '+data.ticker+' earnings quality for '+label(r)+' from SEC statements. Screening score '+score+' with '+r.covered+'/12 checks. Prioritize concrete weaknesses, counterevidence and what to verify in filings. Distinguish missing figures from deterioration. No claims of fraud or motive. '+summary.join('; ')+'. Other flags '+(warnings.join('; ')||'none observed')+'. Coverage gaps '+gaps.join(', ')+(latest?' · Limited saved Form 4 sample, recent sell rows '+sales.length:''),'',true)
   }
  }
- select(reports.length-1)
+ const same=reports.findIndex(r=>r.interval===pick?.interval&&r.end===pick.end)
+ select(same<0?reports.length-1:same)
+ // A quarter is not scored, so the period on show is named instead of passed off as the one selected.
+ if(pick&&same<0)root.prepend(element('small','Earnings quality needs a full year. This shows '+label(reports.at(-1))+', not the period selected above.'))
 }

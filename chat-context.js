@@ -8,6 +8,43 @@ function draftInfo(question){
  if(!draftedText||!question.includes(draftedText))return {}
  return {supplied:draftedText,...(draftedFrame&&isSymbol(draftedTicker)&&{chartOrigin:{ticker:draftedTicker,frame:draftedFrame}})}
 }
+// One saved financial period attached to the draft. The request names it and the server finds the figures.
+// Any draft written over it by a chart, a voice command or another tool detaches it.
+let financialPick=null
+function attachedPeriod(){
+ if(financialPick&&(draftedText||$('q').value!==financialPick.last))financialPick=null
+ return financialPick
+}
+const periodTitle=f=>f.ticker+' '+finPeriodName(f.interval,f.end)
+function draftFinancial(financial,text=''){
+ const q=$('q'),held=attachedPeriod()
+ if(q.value.trim()&&q.value!==held?.text&&!confirm('Replace your unsent chat draft?'))return
+ draftedText=draftedTicker=draftedFrame=''
+ // The question names its own company and period, so it still reads correctly if the attachment is removed.
+ q.value=text?(periodTitle(financial)+': '+text).slice(0,q.maxLength):''
+ financialPick={financial,text:q.value,last:q.value}
+ location.hash='desk';panel('Chat');$('chatState').textContent='Review the question, then send. The chart stays on '+selected+'.';showAlignment();q.focus()
+}
+function showAttached(issue){
+ const pick=attachedPeriod(),box=$('finPick')
+ if(!pick){box.hidden=true;box.replaceChildren();return}
+ const f=pick.financial,line=element('div'),remove=act('Remove',()=>{financialPick=null;showAlignment();$('q').focus()})
+ remove.type='button';remove.setAttribute('aria-label','Remove the attached financial period')
+ line.append(element('span','Financials · '+periodTitle(f)+(f.compare?', compared with '+f.compare:'')),remove)
+ box.replaceChildren(line);box.classList.toggle('asked',!!issue);box.hidden=false
+ if(!issue)return
+ const text=element('p',issue.text),row=element('div');text.setAttribute('role','alert')
+ for(const o of issue.options||[]){
+  const b=act('Use '+o.label,()=>{
+   // The comparison period belongs to the old choice. The server pairs the new one.
+   const {compare,...rest}=f,next={...rest,interval:o.interval,end:o.end},q=$('q')
+   if(q.value.includes(periodTitle(f)))q.value=q.value.replace(periodTitle(f),periodTitle(next))
+   financialPick={financial:next,text:q.value,last:q.value};showAlignment();$('chatState').textContent='Period changed. Review the question, then send.';q.focus()
+  });b.type='button';row.append(b)
+ }
+ const plain=act('Ask without these figures',()=>{financialPick=null;showAlignment();$('chatState').textContent='The attached period was removed.';$('q').focus()});plain.type='button';row.append(plain)
+ box.append(text,row);row.querySelector('button').focus()
+}
 function alignment(){
  const drafted=draftHolds(),said=historyLog.filter(m=>m.role==='user').at(-1)?.topic
  const subject=drafted?draftedTicker:isSymbol(said)?said:''
@@ -17,8 +54,9 @@ function alignment(){
 }
 function rememberChoice(value){chatChoice={key:alignment().key,value}}
 function showAlignment(asked=false){
- const a=alignment(),box=$('chatNotice'),open=a.split&&!a.choice
- $('q').placeholder=a.choice==='stay'?'Ask about '+a.subject+'…':'Ask about this chart…'
+ const a=alignment(),box=$('chatNotice'),pick=attachedPeriod(),open=a.split&&!a.choice&&!pick
+ showAttached()
+ $('q').placeholder=pick?'Ask about '+periodTitle(pick.financial)+'…':a.choice==='stay'?'Ask about '+a.subject+'…':'Ask about this chart…'
  if(!open){box.hidden=true;box.dataset.key='';box.replaceChildren();return a}
  if(box.dataset.key!==a.key){
   const choice=(label,fn)=>{const b=act(label,()=>{if(chatBusy){$('chatState').textContent='Wait for the current reply.';return}fn()});b.type='button';return b}
@@ -89,12 +127,28 @@ function captureTurn(question,{topic,subjects},review,spoken){
  const rowsNow=review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic&&own?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)}
  return {question,topic,at:new Date(),request:structuredClone({question,...draftInfo(question),...(subjects.length&&{subjects}),...($('online').checked&&{online:true}),depth:$('depth').value,spoken,topic,rows:rowsNow,history:review?[]:historyLog.slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})}
 }
+// Send a question about the attached period. Nothing from the chart, accounts or earlier messages goes with it.
+async function sendFinancial(pick,question){
+ const {financial,text}=pick,supplied=text&&question.includes(text.trim())?text.trim():'',body={question,financial,...(supplied&&{supplied})}
+ let scope
+ chatBusy=true
+ try{scope=await api({kind:'financialScope',...body,known:[...symbols]})}
+ catch(e){voiceChatFailure();$('chatState').textContent=e.message;return}
+ finally{chatBusy=false}
+ if(attachedPeriod()!==pick||$('q').value.trim()!==question){$('chatState').textContent='The draft changed. Check it, then send again.';return}
+ if(scope.issue){$('chatState').textContent='Your draft is not sent.';showAttached(scope);return}
+ const turn={question,topic:financial.ticker,at:new Date(),request:structuredClone({...body,topic:financial.ticker,depth:$('depth').value})}
+ if($('draftDialog').open)$('collapseDraft').click()
+ financialPick=null;$('q').value='';bubble('You · '+turn.topic,question)
+ await runTurn(turn)
+}
 async function sendDraft(){
  if(gamingPaused){$('chatState').textContent='Resume Grace in Performance to chat.';return}
  const question=$('q').value.trim()
  if(!question||chatBusy)return
  panel('Chat')
- const intent=chatIntent(question),a=alignment()
+ const intent=chatIntent(question),a=alignment(),pick=attachedPeriod()
+ if(pick&&!intent)return sendFinancial(pick,question)
  let review=intent?null:reviewForQuestion(question),about={topic:a.split?a.subject:selected,subjects:[]}
  // With one company there is nothing to settle, so the screen is copied before anything can change.
  if(!intent&&a.split){
@@ -152,6 +206,7 @@ function replyTools(msg,turn,{answer,instant,context,extra}){
   for(const e of context.evidence){
    const item=element('li',e.symbol+' · '+e.text)
    if(e.source){item.append(' · ');if(/^https:\/\//.test(e.url||'')){const a=element('a',e.source+' ↗');a.href=e.url;a.target='_blank';a.rel='noopener noreferrer';item.append(a)}else item.append(e.source)}
+   for(const s of e.more||[])if(/^https:\/\//.test(s.url||'')){const a=element('a',s.source+' ↗');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';item.append(', ',a)}
    list.append(item)
   }
   const show=act('Show evidence',()=>{list.hidden=!list.hidden;show.textContent=list.hidden?'Show evidence':'Hide evidence';show.setAttribute('aria-expanded',!list.hidden)})
@@ -176,6 +231,9 @@ function replyTools(msg,turn,{answer,instant,context,extra}){
   if(context.depth!=='deep')once('Deeper analysis','Deeper analysis',{depth:'deep'})
   if(turn.request.rows?.mode!=='Devil’s advocate')once('Challenge this','Challenge',{challenge:answer.slice(0,1400)})
  }
+ if(context?.retry)once('Try again',Object.keys(extra).length?(extra.depth==='deep'?'Deeper analysis':'Challenge'):'New attempt',extra)
+ const f=context?.financial
+ if(f)row.append(act('Open figures',()=>openFinancial(f)),act('Ask about this period',()=>draftFinancial(f)))
  const target=context?.symbols?.[0]
  if(context?.kind==='company'&&context.symbols.length===1&&!turn.request.rows?.review&&!isCoin(target))row.append(act('Compare peers',()=>{
   const q=$('q'),peers=savedJSON('peers.'+target,[]).filter(t=>isSymbol(t)&&t!==target).slice(0,2)
@@ -189,7 +247,8 @@ function replyTools(msg,turn,{answer,instant,context,extra}){
 function initChatContext(){
  $('depth').value=['quick','deep'].includes(prefs.graceDepth)?prefs.graceDepth:'analyst'
  $('depth').onchange=()=>{prefs.graceDepth=$('depth').value}
- $('q').addEventListener('input',()=>showAlignment())
+ // Typing edits the question and keeps its period. Checking it first drops a period that another tool already replaced.
+ $('q').addEventListener('input',()=>{if(financialPick)financialPick.last=$('q').value;showAlignment()})
  $('chat').onsubmit=e=>{e.preventDefault();return sendDraft()}
  showAlignment()
 }
