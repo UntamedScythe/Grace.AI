@@ -43,7 +43,7 @@ globalThis.fetch=async(url,o)=>{
  const r=replies[Math.min(calls.length,replies.length)-1],reply={done_reason:r.done||'stop',done:true,message:{content:r.text??(body.format?JSON.stringify({answer:r[0],points:r.slice(1)}):r.join('\n'))}}
  return body.stream?new Response(JSON.stringify(reply)+'\n'):Response.json(reply)
 }
-const ask=async(question,list=[['No figure is needed.']],extra={},flow)=>{calls=[];replies=list;const {answer}=await handle({question,rows:rows(),...extra},flow);return {answer,sent:calls.at(-1)?.messages.at(-1).content.split('\nMy question:')[0]||'',calls:calls.length}}
+const ask=async(question,list=[['No figure is needed.']],extra={},flow)=>{calls=[];replies=list;const {answer,context}=await handle({question,rows:rows(),statements:false,...extra},flow);return {answer,context,sent:calls.at(-1)?.messages.at(-1).content.split('\nMy question:')[0]||'',calls:calls.length}}
 try{
  // The named company replaces the open one, including its context.
  let r=await ask('Why is Other Widgets valued like this?')
@@ -89,7 +89,12 @@ try{
   const {answer}=await ask(question,[Array.isArray(list)?list:[list]],{rows:{selected:ticker,companies:[]},...extra}),kept=answer.replace(/\n+(?:• )?/g,'\n')===[list].flat().join('\n')
   assert(kept||answer.startsWith('I left out my draft'),question+' => '+answer.slice(0,160))
   assert.equal(kept,wanted,ticker+' | '+question+' | '+list+' => '+answer.slice(0,160))
+  // The route a user takes. A question about a filed figure gets the checked statement reply, and the wrong sentence never comes through there either.
+  const real=await ask(question,[Array.isArray(list)?list:[list]],{rows:{selected:ticker,companies:[]},statements:true,...extra})
+  if(real.context?.kind==='financial')routed++
+  if(!wanted)assert(!real.answer.replace(/\n+(?:• )?/g,'\n').includes([list].flat().join('\n')),question+' => '+real.answer)
  }
+ let routed=0
  const flows=['Revenue was $75 million','Free cash flow was $15 million','Diluted EPS was $3.00','Operating margin was 20%','Revenue grew 25%','Operating income was $15 million','Equity was $250 million']
  for(const amount of ['€75 million','£75 million','75 million EUR','GBP 75 million','CAD$75 million','¥75 million','USD 75 million','75 million USD','$75 million']){
   await period('DECX','What was revenue in Q1 2026?', 'Revenue was '+amount+'.',amount.includes('USD')||amount.startsWith('$'))
@@ -130,6 +135,7 @@ try{
  for(const [quarter,wanted] of [['Q3 2026',false],['Q1 2026',true]])await period('DECX','And free cash flow?','Free cash flow was $15 million.',wanted,{history:[{role:'user',content:'[DECX] What was revenue in '+quarter+'?'},{role:'assistant',content:'[DECX] It is not in the saved filings.'}]})
  // Text the dashboard drafted is not a request for one period.
  {const draft='Explain Revenue for DECX at 2025-12-31 (annual). Compare Q3 2025.';await period('DECX',draft,'Revenue was $280 million.',true,{supplied:draft})}
+ assert(routed>10,'Questions about one filed figure take the statement route. '+routed)
  // The dashboard says which text it drafted. A mismatch is treated as the user's own words.
  const supplied='Review DEMO records. {"enterpriseValue":"$123 billion"}'
  r=await ask(supplied,[['The supplied data shows an enterprise value of $123 billion.']],{supplied});assert(r.calls===1&&/supplied data/i.test(calls[0].messages[0].content))

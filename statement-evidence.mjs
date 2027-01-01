@@ -6,6 +6,8 @@ import {relationships,overview,subjects} from './forensic.mjs'
 import {lessonsFor,matchLessons} from './academy.mjs'
 const {finNames,finAmount,finChange,finObservations,finLimit}=finance
 
+// "Better or worse?" offers both directions.
+const choice=q=>/\b(?:better|stronger|improv\w+|pick\w* up|good)\b[^?]{0,12}\bor\b[^?]{0,16}\b(?:worse|weaker|declin\w+|deteriorat\w+|bad)\b|\b(?:worse|weaker|bad)\b[^?]{0,12}\bor\b[^?]{0,16}\b(?:better|stronger|improv\w+|good)\b/i.test(q)
 const nameOf=k=>finNames[k].replace(' + ',' and ').replace(' & ',' and ')
 const oneOf=l=>l.length<2?l[0]||'':l.slice(0,-1).join(', ')+' or '+l.at(-1)
 // "Receivables were" and "almost unchanged" instead of "receivables was" and "rose 0.0 percentage points".
@@ -84,17 +86,29 @@ export function wrongPremises(s,question,{spans,moves}){
  return Object.assign(out,{right:out.length?undefined:right[0]})
 }
 const numbers=text=>figuresIn(text,[],true).filter(f=>f.kind!=='number'||/×/.test(text)).map(f=>f.kind+Math.abs(f.value).toPrecision(4))
+// "Is inventory growing faster than sales?" The two changes settle it. Nothing is said when either has no usable percentage.
+export function paceOf(s,question,spans){
+ const m=question.match(/^\W*(?:(?:and|so|but) )?(?:is|are|was|were|has|have|did|does|do)\b[^?]*?\b(?:(faster|quicker|more quickly|outpac\w+|outgr\w+|outstrip\w*|ahead of)|(slower|more slowly|lag\w*|behind))\b/i);if(!m||/\b(?:fall\w*|fell|declin\w*|drop\w*|shrink\w*|not|n['’]t)\b/i.test(question))return ''
+ const keys=[...new Set(spans(question).slice().sort((a,b)=>a.start-b.start).map(x=>x.key))];if(keys.length!==2||keys.some(k=>!finNames[k]||k.endsWith('Margin')))return ''
+ const [a,b]=keys.map(s.compare);if(![a,b].every(c=>c.was>0&&c.now>=0&&Number.isFinite(c.pct)))return ''
+ const plural=c=>/s$/.test(nameOf(c.key))&&!/^gross/i.test(nameOf(c.key)),move=c=>!c.change?'did not change':(c.change>0?'rose ':'fell ')+Math.abs(c.pct).toFixed(1)+'%',name=c=>nameOf(c.key),low=t=>t[0].toLowerCase()+t.slice(1),[top,rest]=a.pct>=b.pct?[a,b]:[b,a]
+ if(top.pct.toFixed(1)===rest.pct.toFixed(1))return name(a)+' and '+low(name(b))+' moved at the same pace. Each '+move(a)+'.'
+ // A figure that shrinks is not growing faster, even beside one that shrinks more.
+ if(top.change<=0)return 'Neither grew. '+name(a)+' '+move(a)+' and '+low(name(b))+' '+move(b)+'.'
+ return name(top)+' grew faster. '+(plural(top)?'They ':'It ')+move(top)+' while '+low(name(rest))+' '+move(rest)+'.'
+}
+export const cashMoves=/\b(?:burn\w*|bleed\w*|drain\w*|us(?:e|es|ed|ing)|generat\w*|produc\w*|bring\w* in|throw\w* off|churn\w* out)\b[^?]{0,14}\bcash\b(?! flow)|\bcash\b(?! flow)[^?]{0,16}\b(?:burn\w*|us(?:e|es|ed|ing)|generat\w*|produc\w*|mak(?:e|es|ing)|throw\w* off|churn\w* out|bring\w* in)\b/i
 // `only` is the one figure a question names, and `covers` tells whether a text speaks of what was asked.
 // `lines` are numbered for the model. `opening` is the direct answer when code already knows it. `must` lines appear whatever the model picks.
-export function gather(s,{question='',focus,depth='analyst',challenge=false,spans,moves,reading=''}){
+export function gather(s,{question='',topic='',focus,depth='analyst',challenge=false,spans,moves,reading=''}){
  // "What share of revenue became operating profit?" asks for the margin.
  const ratio=/\b(?:share|percent(?:age)?|portion|part|proportion|much) of (?:its |the |every dollar of )?(?:revenue|sales)\b/i.test(question)?Object.keys(finNames).filter(k=>k.endsWith('Margin')&&spans(question).some(m=>m.key===k.replace('Margin',''))):[]
  // Cash that is used or generated is a flow. The balance is what is left.
- const flow=/\b(?:burn\w*|us(?:e|es|ed|ing)|generat\w*|produc\w*|bring\w* in)\b[^?]{0,14}\bcash\b(?! flow)|\bcash\b(?! flow)[^?]{0,16}\b(?:burn\w*|us(?:e|es|ed|ing)|generat\w*|produc\w*)\b/i.test(question)?['ocf',...(/\b(?:generat|produc|bring)/i.test(question)&&s.compare('fcf').now!==undefined?['fcf']:[])]:[]
+ const flow=cashMoves.test(question)?['ocf',...(/\b(?:generat|produc|bring|throw|churn|mak(?:e|es|ing)\b)/i.test(question)&&s.compare('fcf').now!==undefined?['fcf']:[])]:[]
  const asked=ratio.length?ratio:[...new Set([...flow,...spans(question).flatMap(m=>finNames[m.key]?[m.key]:every(m.key,s))])].filter(k=>!(flow.length&&k==='cash'&&!/\b(?:left|remain\w*|has|have|hold\w*|balance)\b/i.test(question))),gone=asked.filter(k=>s.compare(k).now===undefined),here=asked.filter(k=>!gone.includes(k))
  const found=relationships(s.report,s.interval,s.row),all=overview(found),topics=outside.filter(([,re])=>re.test(question)),wrong=wrongPremises(s,question,{spans,moves})
- const signs=/\b(?:risk\w*|concern\w*|worr\w*|warning signs?|red flags?|fishy|suspicious|unusual|odd|strange|manipulat\w+|quality|trust|look at twice|repeatable|question)\b/i.test(question),broad=signs||challenge||!asked.length||['overview','downside'].includes(focus)&&asked.length>1
- const lessons=lessonsFor(question,{found:broad?all.watch.map(r=>r.id):[],limit:depth==='deep'?2:1}),linked=lessons.flatMap(l=>l.relations)
+ const signs=/\b(?:scar(?:e|es|ed|y|ing)|alarm\w*|frighten\w*|risk\w*|concern\w*|worr\w*|warning signs?|red flags?|fishy|suspicious|unusual|odd|strange|manipulat\w+|quality|trust|reliab\w*|look at twice|repeatable|question|weak(?:ness|nesses|est|\s+(?:spots?|points?))|wrong with|hid(?:e|ing) (?:any|some)thing)\b/i.test(question),applied=!!topic&&/\b(?:happen\w*|apply|applies|the case|true|going on|here|this company)\b/i.test(question),broad=signs||challenge||!asked.length&&!applied||['overview','downside'].includes(focus)&&asked.length>1
+ const lessons=lessonsFor(topic||question,{found:broad?all.watch.map(r=>r.id):[],limit:depth==='deep'?2:1}),linked=lessons.flatMap(l=>l.relations)
  const pool=[],put=(score,raw,more={})=>{const text=polish(raw||'');if(text&&!pool.some(p=>p.text===text))pool.push({score:score-pool.length*.01,text,...more})}
  const lookup=/^\W*(?:what (?:was|is|were|are)|how (?:much|large|big|high|many)|by how much)\b/i.test(question)
  // "How much did revenue grow?" asks for the change instead.
@@ -141,18 +155,33 @@ export function gather(s,{question='',focus,depth='analyst',challenge=false,span
  const lines=chosen.map((p,i)=>({id:'F'+(i+1),...p}))
  // ---- The direct answer, when the filing already settles it
  let opening=''
+ // "Is it growing?" is answered with sales, the one figure that shows it. Whether that is growth in a wider sense is left open.
+ const sized=/\b(?:is|are|has|have) (?:it|they|this(?: one)?|the (?:company|business|firm))\b[^?]{0,20}\b(?:growing|shrinking|expanding|grown|shrunk)\b/i.test(question)&&here.length===1&&here[0]==='revenue'&&Number.isFinite(s.compare('revenue').change)
+ const pace=paceOf(s,question,spans)||(sized?state(s.compare('revenue')):'')||(!here.length&&!challenge&&/\b(?:better|worse|best|worst|good|bad|strong|weak|decent|rough) (?:last )?(?:year|quarter)\b|\b(?:year|quarter)\b[^?]{0,12}\b(?:go|gone|went) (?:well|badly|wrong)\b|\b(?:overall|big|whole|general) picture\b/i.test(question)?['revenue','net','fcf'].map(s.compare).filter(c=>c.change).map(c=>state(c)).join(' '):'')
  if(wrong.length)opening=wrong.slice(0,2).map((w,i)=>(i?'':w.asked?'No. ':w.kind==='direction'?'The filing shows the opposite. ':'The filing gives a different figure. ')+state(s.compare(w.key))).join(' ')
  else if(gone.length&&(gone.length===asked.length||gone.length&&!topics.length&&asked.length<3))opening=gone.slice(0,2).map(k=>k==='debt'?'No long-term debt figure is available, which does not establish that there is none.':s.compare(k).why).join(' ')
  else if(topics.length)opening=topics[0][2]
  else if(wrong.right)opening='Yes. '+state(s.compare(wrong.right))
+ // Settled by the direction of the one figure asked about. Less debt or cost is not called better here.
+ else if(here.length===1&&choice(question)&&/^(?:revenue|gross|operating|net|eps|ocf|fcf|grossMargin|operatingMargin|netMargin)$/.test(here[0])&&Number.isFinite(s.compare(here[0]).change))opening=({'1':'Better. ','-1':'Worse. ','0':'Unchanged. '})[Math.sign(s.compare(here[0]).change)]+state(s.compare(here[0]))
+ else if(pace)opening=pace
  else if(signs&&!all.watch.length&&!here.length)opening=all.text
+ // "Is that happening here?" after a lesson. A sign is not proof, and its absence is not a clean bill.
+ else if(applied&&linked.length){
+  const items=linked.map(id=>found.items.find(r=>r.id===id)).filter(Boolean),sign=items.find(watch)
+  if(items.length)opening=sign?'The filings cannot prove it, but one sign to check is there. '+sign.text:'The figures on file show no sign of it. That does not rule it out, because the notes explain the policy.'
+ }
+ else if(applied&&lessons.length&&!asked.length)opening='The statements alone cannot settle that. '+lessons[0].limits[0]
  // What to say first when the model's own sentence cannot stay and nothing above settled the question.
  // "What contradicts the good news?" asks for the other side, so the good news does not come first.
  const contra=/\b(?:contradict\w*|cuts? against|undermin\w*|counter\w*|offset\w*|other side)\b/i.test(question)&&lines.find(l=>l.relation?.tone==='watch')
- const top=lines[0],lead=contra?contra.text:top?.leads?top.text:signs&&found.items.length?all.text:here.length?here.slice(0,/\bprofitability\b/i.test(question)?3:2).map(told1).join(' '):top?.relation&&top.score>=68&&linked.includes(top.relation.id)?top.text:reading
+ const top=lines[0],lead=contra?contra.text:top?.leads?top.text:signs&&found.items.length&&(all.watch.length||here.length!==1)?all.text:here.length?here.slice(0,/\bprofitability\b/i.test(question)?3:2).map(told1).join(' '):top?.relation&&top.score>=68&&linked.includes(top.relation.id)?top.text:reading
  const shown=wrong.length?topics[0]:topics[1]
  const watched=lines.find(l=>l.relation?.tone==='watch')?.relation
  return {lines,opening,lead,only:asked.length===1?here[0]:undefined,covers:text=>{const named=new Set(spans(text).map(m=>m.key));return !signs&&(here.length?named.has('profitability')||here.slice(0,2).every(k=>named.has(k)):named.size>1)},signs,wrong,gone,topics:topics.map(t=>t[0]),lessons,found,overview:all,
-  limitation:used=>{const r=used.find(l=>l.relation?.tone==='watch')?.relation||(signs?watched:undefined);return shown?shown[2]:r?'On '+subjects[r.id]+', possible explanations include '+oneOf(r.explanations.slice(0,3))+'. The statements do not show which.':finLimit(s.report,s.interval,s.row,focus)},
+  limitation:used=>{
+   // "Did receivables outgrow sales?" needs both changes. The one that is not on file is named.
+   const lost=/\b(?:outgr\w+|faster|slower|grow\w*|grew|rise|rose|rising|fall\w*|fell|chang\w*|increas\w*|decreas\w*|up|down|than|compar\w*)\b/i.test(question)&&here.map(s.compare).find(c=>c.now!==undefined&&!Number.isFinite(c.was)&&c.why);if(lost&&!shown)return lost.why
+   const r=used.find(l=>l.relation?.tone==='watch')?.relation||(signs?watched:undefined);return shown?shown[2]:r?'On '+subjects[r.id]+', possible explanations include '+oneOf(r.explanations.slice(0,3))+'. The statements do not show which.':finLimit(s.report,s.interval,s.row,focus)},
   next:used=>{const r=used.find(l=>l.relation&&l.relation.tone!=='steady')?.relation,need=topics[0]?.[3]||r?.needs[0]||(lessons[0]&&signs?lessons[0].needs[0]:'');return need?need[0].toUpperCase()+need.slice(1)+'.':''}}
 }

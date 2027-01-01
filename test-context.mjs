@@ -51,7 +51,7 @@ globalThis.fetch=async(url,o)=>{
 }
 const ask=async(question,list=[['No figure is needed.']],extra={})=>{
  calls=[];network=[];replies=list
- const result=await handle({question,rows:rows(),history:[],...extra}),content=calls.at(-1)?.messages.at(-1).content||''
+ const result=await handle({question,rows:rows(),history:[],statements:false,...extra}),content=calls.at(-1)?.messages.at(-1).content||''
  return {...result,calls:calls.length,sent:content.split('\nMy question:')[0],system:calls.at(-1)?.messages[0].content||'',all:JSON.stringify(calls.at(-1)?.messages||[])}
 }
 const chartData=/sampledCloses|"patterns"|"marks"|89\.25|Hidden bearish|"rsi"/,personal=/4321\.09|"portfolio"|61\.23/,paper=/13579\.24|"simulation"|70\.11/
@@ -289,6 +289,17 @@ for(const fine of ['Resistance is 88.10, the highest price on the chart.','The R
  assert(!/fiscal year ended|TTM ended|Revenue ·|2025-09-30/.test(r.sent),'Only the requested period. '+r.sent)
  assert.equal(r.answer,'Operating cash flow was $60 million in Q1 2026.');assert.deepEqual(r.context.symbols,['OTHR'])
  assert(!/chart/i.test(r.context.label)&&r.context.evidence.every(e=>e.symbol==='OTHR')&&r.context.evidence.some(e=>/2026-03-31/.test(e.text)&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/2\//.test(e.url)),JSON.stringify(r.context))
+
+ // The same quarter by the route a user takes. Only that quarter and the same one a year earlier are sent, with nothing from the chart, the account or another company.
+ r=await ask('What was OTHR operating cash flow in Q1?',[['Operating cash flow was $60 million in Q1 2026.']],{statements:true})
+ assert(/Period: quarter ended 2026-03-31, compared with quarter ended 2025-03-31/.test(r.sent)&&/Operating cash flow \$60\.00 million/.test(r.sent)&&!/DEMO/.test(r.all)&&!chartData.test(r.sent)&&!personal.test(r.sent)&&!paper.test(r.sent),r.sent)
+ assert(!/fiscal year ended|trailing|TTM ended|Revenue|2025-09-30|2025-12-31/.test(r.sent),r.sent)
+ assert.match(r.answer,/^Operating cash flow was \$60\.00 million, up \$12\.00 million \(25\.0%\) from a year earlier\./);assert.match(r.answer,/quarter ended 2026-03-31, compared with 2025-03-31/)
+ assert.deepEqual(r.context.symbols,['OTHR']);assert(!/chart/i.test(r.context.label)&&r.context.evidence.every(e=>e.symbol==='OTHR')&&r.context.evidence.some(e=>/2026-03-31/.test(e.text)&&/^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/2\//.test(e.url)))
+ // The filings give no reason, so a guess from the model stays out of the reply.
+ r=await ask('Why did DEMO revenue growth slow?',[['Revenue growth slowed because the prior year included a large order.']],{statements:true});assert(!/large order/.test(r.answer)&&/do not give the business reason/.test(r.answer)&&/\$280\.00 million/.test(r.answer),r.answer)
+ for(const wrong of ['Inventory was $460 million.','Inventory was $66.00 million.'])assert(!(await ask('How does DEMO inventory compare with its sales?',[[wrong]],{statements:true})).answer.includes(wrong))
+ for(const depth of depths)for(const [q,wrong] of [['What was DEMO revenue in Q3 2027?','Revenue was $75 million.'],['What was DEMO revenue in Q1 2026 in euros?','Revenue was €75 million.'],['What was DEMO operating cash flow in Q1 2026?','OTHR operating cash flow was $20.00 million.']]){r=await ask(q,[[wrong]],{statements:true,depth});assert(!r.answer.startsWith(wrong.slice(0,-1))&&!r.answer.includes('€75')&&!/OTHR/.test(r.answer),q+' '+r.answer)}
 
  // Scenario 7. Balances have a date, flows have a period and gaps stay visible.
  r=await ask('What are DEMO’s inventory, total liabilities and changes in equity?')

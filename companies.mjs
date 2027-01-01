@@ -1,5 +1,5 @@
 // Decide which company a question is about before any context is built. Never guess.
-import {maskFigures} from './claims.mjs'
+import {maskFigures,splitSentences} from './claims.mjs'
 const words=s=>new Set(s.split(' '))
 // Everyday words that are never a symbol in lower case. Capitals or a $ sign still work.
 const ordinary=words('about above actual after again against ago air also amid amp annual another anybody anyone anything app apps area arm army art ask asset assets auto autos average away baby back balance ball band bands bank banks base basic beat because been before beta between bid bill bills bit blue board boat body bold bond bonds book both box brand break broad bubble budget build bull bulls bear bears business call calls came car card care cars case cat caution change cheaper china chip chips clean clear close cloud coal code coin coins cold commodities commodity company companies copper corn cover crude crypto current currency cut cuts daily dash data day days deal debt deep defense dip dips dividend dividends dog doing done double down drop dump early earn earnings easy edge editor eight either else emerging end energy enough entry estate euro even ever everybody everyone everything exit exposure eye face fact fair fall far farm fast fat fear fed feel few file find fine fire fit five fix food foreign form forward four free fresh friend front fuel full fun funds future futures game gain gains gas gave general gets gift give given goes gone got grab great green ground group grow growing guess guy half hand hard has have health healthcare hear heat help her here him his home homes hot house housing hour huge human idea ideas inflation index inside interest international into its itself job jobs jump junk just kind king kids know land large last late later law lead least leave left lend less let lets level leverage line link list little live load loan lose loss losses lot lots loud love luck made main major make makes many map margins markets me mind mine minus miss money month months moon more most mostly move moves much my name names near need net never news next nine none nor not note nothing number numbers odd offer office oil okay ones online only options order orders other others our ours oversold overbought over owe own page pair paper part party pass path pay peak peer penny people per percent pet phone pick piece pin plan plus point policy pool poor pop portfolio position positions post power preferred premium present press pretty price prices private pro property protection public pull pump pure push put puts quick quit quote rally ran rate rates raw read ready real really recession record red refund rent rest retail retirement return returns revenue ride rise road rock role roll room round rule run runs safety sale sales same save savings say school score screen sea season second sector sectors seem seen seven share shares shell ship shop shorts shot should show side sign signal signals silver simple since single site six size skin sky sleep slow small smart soft software solar solid some somebody someone something soon spare speed spend spike split spot spread spring stable staples star start state stay steel step still stop store strike such summer sun sunk super support sure swap swing system take talk tax taxes team tell ten term terms test text thanks that their them then there these they thing things think third this those three through tie time times tip today together tomorrow tonight took tool total tour town toy track trade trades trading travel tree trend trends trip try turn twice two type uranium us use used utilities valuation values vehicle version view volatility vote wait walk wall want war warm watch water way week well went were wheat when where which while white who whole wide wife wild wind wine winter wise wood words world worry worse worst worthy write wrong yes yesterday yet yield yields young your yours zero zone covered naked weekly weeklies monthly spreads stuff winners losers strength weakness breakout breakouts fractional semis semi semiconductor semiconductors chipmakers airlines automakers retailers homebuilders premarket whenever everywhere lithium nickel platinum palladium wheat soybeans cannabis biotech pharma telecom insurers lenders brokers robotics quantum ecommerce gaming railroads aerospace agriculture fertilizer timber nuclear renewables hydrogen batteries vehicles trucks restaurants hotels casinos cruise cruises travel apparel luxury beverages tobacco snacks medical hospitals vaccines genetics momentum innovation hardware internet wireless satellite satellites space drilling pipelines plastics chemicals packaging machinery tools construction cement lumber mortgages mortgage credit payments fintech blockchain stablecoins impact insight catalyst genius vision theta gamma anyway maybe man dude bro buddy cool sweet perfect awesome yep nope yeah wow yo sup hello hey hi bye ugh haha hmm summary risks refresh settings outlook grown expected anticipated projected reported planned needed usual normal historical competitors competitor rivals rival others industry analysts consensus inflation forecast forecasts estimate estimates guidance tariffs margins savings wait waiting whatever apps etf etfs ipo ipos lol pls plz thx tho btw imo tbh ive im dont doesnt isnt cant wont ur r')
@@ -79,7 +79,7 @@ export function findCompanies(text,{directory,selected,known=[],strict=false}={}
  // Every pattern reads the words next to a position, so a short window is enough.
  const before=i=>text.slice(Math.max(0,i-80),i),after=i=>text.slice(i,i+120)
  const asked=i=>/\b(?:of|for|about)\s+$/i.test(before(i)),measured=i=>new RegExp('^(?:[’\']s)?\\s+'+metric,'i').test(after(i))
- const listed=i=>/(?:^|\b(?:of|for|about|on|is|does|did|are|and|or|vs\.?|versus|with|than|compare|analyze|between)|,)\s*$/i.test(before(i))
+ const listed=i=>/(?:^|\b(?:of|for|about|on|is|does|did|are|has|have|had|was|were|will|would|can|could|should|and|or|vs\.?|versus|with|than|compare|analyze|between)|,)\s*$/i.test(before(i))
  const add=(symbol,start,end)=>{if(!taken(start,end))out.push({symbol,start,end})}
  for(const m of text.matchAll(/\$([A-Za-z][A-Za-z0-9.-]{0,9})\b/g)){
   const symbol=m[1].toUpperCase().replace('.','-')
@@ -115,7 +115,7 @@ export function findCompanies(text,{directory,selected,known=[],strict=false}={}
   }
   const hit=full||partial,end=hit?.end??start+tokens[i][0].replace(/[’']s$/,'').length,clear=asked(start)||measured(end)
   const common=everyday.has(first)||places.has(first)
-  if(hit&&(full&&!common&&!filler.test(first)||(full||!common)&&clear&&!(common&&!asked(start)&&/^\s+price/i.test(after(end)))||partial&&!common&&(start>0&&listed(start)||/^\s+(?:vs\.?|versus)\s/i.test(after(end))))){
+  if(hit&&(full&&!common&&!filler.test(first)||(full||!common)&&clear&&!(common&&!asked(start)&&/^\s+price/i.test(after(end)))||partial&&!common&&(start>0&&(listed(start)||/\b(?:to|at|from|by|in|into|like|against)\s*$/i.test(before(start)))||/^\s+(?:vs\.?|versus)\s/i.test(after(end))))){
    const list=issuers(hit.list),mine=hit.list.find(x=>x.ticker===selected)||hit.list.find(x=>x.cik===tickers.get(selected)?.cik_str)
    const chosen=mine?.cik===tickers.get(selected)?.cik_str&&mine?selected:list.length===1?list[0].ticker:hit.list.find(x=>known.includes(x.ticker))?.ticker
    if(chosen)add(chosen,start,end)
@@ -243,6 +243,11 @@ export function resolveCompanies(question,{directory,selected,known=[],history=[
  // Index funds are usually a yardstick, not the subject.
  const targets=companies.length||/\b(?:portfolio|simulat\w*|paper|benchmark\w*|compar\w*)\b/i.test(request)?companies:named
  const result={targets,unmatched:scan.unmatched,ambiguous:scan.options.filter((x,i,a)=>a.findIndex(y=>y.ticker===x.ticker)===i),lookup:(at<0?'':supplied+' ')+text.replace(/^(?:and|(?:what|how) about)\s+/i,'')}
+ // "Is that better than OTHR?" compares OTHR with the company under discussion.
+ if(at<0&&result.targets.length===1&&!result.unmatched.length&&!result.ambiguous.length&&/\b(?:that|it|this|they|its|their)\b[^?]{0,40}\b(?:than|versus|vs|against|compar\w+ (?:to|with))\b|\bcompar\w+ (?:it|this|that|them) (?:to|with|against)\b|^\W*(?:(?:and|so|but|how about|what about) )?(?:(?:when )?compared (?:to|with)|versus|vs\.?|against|next to)\b/i.test(request)){
+  const i=history.findLastIndex(m=>m.role==='user'),last=history[i],prior=last&&(!topicOf(last)||topicOf(last)===selected)?resolveCompanies(bare(last),{directory,selected,known,history:history.slice(0,i)}).targets:[],other=prior.length?prior.find(t=>t!==result.targets[0]):selected
+  if(other&&other!==result.targets[0])return {...result,targets:[other,result.targets[0]],inherited:true}
+ }
  if(result.targets.length||result.unmatched.length||result.ambiguous.length)return result
  // "othr pe" or "other widgets eps": only the company remains once metric words are removed.
  if(finance.test(question)){
@@ -255,11 +260,15 @@ export function resolveCompanies(question,{directory,selected,known=[],history=[
    if(target)return {...result,targets:[target],lookup:question.toLowerCase().replace(name,target)}
   }
  }
+ // "Which one has more debt?" is about the companies the user just compared.
+ const pair=/\bwhich (?:one|of (?:them|these|those|the two)|company|stock|business)\b|\b(?:both|either) (?:of them|companies|stocks)\b|\bthe two(?: companies| stocks)?\b|\bwho\b[^?]{0,30}\b(?:more|less|most|least|better|worse|higher|lower|bigger|smaller|stronger|weaker|safer|cheaper)\b/i.test(question)
  // A pronoun refers to the company the user just named, if the chart has not changed since.
- if(/\b(?:its|it|they|their|them|that (?:stock|company|one)|(?:what|how) about|same)\b|^and\b/i.test(question)&&!/\bthis (?:stock|company|chart)\b/i.test(question)){
+ if(pair||/\b(?:its|it|they|their|them|that|those|(?:what|how) about|same)\b|^and\b|^\W*(?:but |so )?(?:why|how come|how so)(?: (?:not|so|is that))?\W*$/i.test(question)&&!/\bthis (?:stock|company|chart)\b|\b(?:chart|stock|company|one)\b[^?]{0,12}\bopen\b|\bopen (?:chart|stock|company)\b/i.test(question)){
   const at=history.findLastIndex(m=>m.role==='user'),last=history[at]
   if(last&&(!topicOf(last)||topicOf(last)===selected)){
    const prior=resolveCompanies(bare(last),{directory,selected,known,history:history.slice(0,at)})
+   const two=prior.targets.length>1?prior.targets:prior.ambiguous.map(c=>c.ticker)
+   if(pair&&two.length>1)return {...result,targets:two.slice(0,3),inherited:true}
    if(prior.targets.length===1)return {...result,targets:prior.targets,inherited:true}
    if(prior.targets.length>1)return {...result,ambiguous:prior.targets.slice(0,3).map(ticker=>({ticker,title:''}))}
   }
@@ -284,6 +293,8 @@ export function scopeRows(rows,targets,question){
 }
 // Another company's turns stay out of a question about the open one. Untagged and imported turns have no company to compare.
 export const ownHistory=(history,symbol)=>history.filter(m=>{const topic=topicOf(m);return !topic||!/^[A-Z][A-Z0-9-]*$/.test(topic)||topic===symbol})
+// Small models copy a masked figure into the next answer, so a prompt leaves such sentences out whole.
+export const withoutFigures=text=>String(text).split('\n').map(line=>splitSentences(line).filter(s=>!maskFigures(s).includes('[figure]')).join(' ')).filter(line=>line.trim()).join('\n')
 // Prior replies are never evidence. Keep their topic without the numbers.
 export function scopeHistory(history,targets){
  return history.filter(m=>!targets.length||targets.includes(topicOf(m))||targets.some(t=>new RegExp('(?<![\\w-])'+t+'(?![\\w-])').test(bare(m))))

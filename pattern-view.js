@@ -456,7 +456,7 @@ function paintAutoFib({y,top,base,width,line}){
  const [left,right]=levelSpan(look,ax,bx,width)
  ctx.save();ctx.beginPath();ctx.rect(0,top-1,width,base-top+2);ctx.clip()
  if(patternPrefs.pocket!==false){
-  const a=y(swingPrice(swing,61.8)),b=y(swingPrice(swing,65))
+  const [b,a]=pocketPrices(from,to).map(y)
   ctx.fillStyle='#ffba3824';ctx.fillRect(left,a,right-left,b-a)
  }
  const recent=patternData.recent

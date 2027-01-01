@@ -38,7 +38,7 @@ async function evaluate(expression){
  }
 const previous=process.argv.includes('--previous')
 try{
- await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.3":"1.1.3.1")+"'"))
+ await until(()=>evaluate("!!vaultEpoch && $('dbError').hidden && document.querySelector('header small').textContent==='"+(previous?"1.1.3.1":"1.1.3.2")+"'"))
  if(process.argv.includes('--fresh')){
   await until(()=>evaluate("$('welcomeBox').open && !$('setupModel').disabled"))
   assert(await evaluate("!$('online').checked && !prefs['grace.profile'] && !prefs['grace.note.MP'] && !$('setupExport').disabled"))

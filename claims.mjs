@@ -181,7 +181,7 @@ const kindOf=id=>multiples.includes(id)?'multiple':percents.includes(id)?'percen
 // Text written by people or publishers is a lead. It never proves a company figure. Review material mixes both.
 const origins={headlines:'press',event:'user',observations:'press',thesis:'user',profile:'user',pastDecisions:'user',review:'review'}
 // Grace's paper account and the user's own ledger are different accounts. Every amount keeps the account it came from.
-const paperAccount=/\b(?:(?<!\b(?:commercial|white|position|research) )paper(?! (?:loss|gain|profit|products?|compan|mills?|and packag))|simulat(?:ed|ion)|practice(?= (?:account|trad|portfolio|cash|balance))|virtual|pretend)(?:[- ](?:trad(?:ing|es?)|cash|money|accounts?|portfolio|ledger|balances?|positions?|holdings|simulation)\b)*|\bgrace['’]s (?:own )?(?:accounts?|cash|portfolio|positions?|trades?|holdings|balance)\b/gi
+const paperAccount=/\b(?:(?<!\b(?:commercial|white|position|research) )paper(?! (?:loss|gain|profit|products?|compan|mills?|and packag))|simulat(?:ed|ion)|practice(?= (?:account|trad|portfolio|cash|balance))|virtual\b|pretend\b)(?:[- ](?:trad(?:ing|es?)|cash|money|accounts?|portfolio|ledger|balances?|positions?|holdings|simulation)\b)*|\bgrace['’]s (?:own )?(?:accounts?|cash|portfolio|positions?|trades?|holdings|balance)\b/gi
 const ownLedger=/\b(?:manual|brokerage|personal|actual|real(?:[- ]money)?)(?: (?:accounts?|portfolio|ledger|cash(?! flow)|money|holdings?|positions?|balances?|investments?))+\b|\b(?:my|our) (?:real|actual|own|manual|personal)\b|\bledger\b/gi
 const possessive=/\b(?:my|our|your)(?: [\w’'-]+){0,2}? (?:accounts?|portfolio|cash|money|balances?|holdings?|positions?|shares|stake|investments?|average|entry|cost basis)\b/gi
 const holder=/\b(?:you|i|we)(?:['’]ve| (?:currently |still |also |only |now )?(?:have|hold|own))\b/gi
@@ -861,6 +861,35 @@ function failures(sentence,ctx,carried){
 }
 // Returns the reply without unsupported points, or null when its conclusion or most of its figures fail.
 // `refuse` rejects a sentence for a reason other than its figures, such as an unsupported cause.
+// "Margins worsened from -85% to -63%" has both figures right and the direction wrong. Only a stated pair is judged.
+export const wrongWay=sentence=>turned(sentence)||misplaced(sentence)
+// "56.75 is below 55.65" and "$48 million, up from $54 million" quote real figures and get the comparison wrong.
+const sized=(n,u)=>parseFloat(n.replace(/[\s$,]/g,''))*({thousand:1e3,k:1e3,million:1e6,m:1e6,billion:1e9,b:1e9,trillion:1e12}[(u||'').toLowerCase()]||1)
+function misplaced(sentence){
+ const text=String(sentence).replaceAll('**','').replace(/−/g,'-').replace(/\b\d{4}-\d\d-\d\d\b|\b(?:FY ?)?(?:19|20)\d\d\b(?!\.\d)(?:['’]s)?/g,' ').replace(/\b\d+[- ](?:day|week|month|year|hour|minute|quarter|period)s?\b|\b(?:[SE]?MA|RSI)[ -]?\d+\b/gi,' line ').replace(/\(\s*\)/g,' ')
+ if(/\b(?:loss|losses|deficit|burn\w*|if|would|unless)\b/i.test(text))return false
+ const num='(-?\\s?\\$?-?\\d[\\d,]*(?:\\.\\d+)?)\\s?(%|×|x\\b|thousand\\b|million\\b|billion\\b|trillion\\b|[KMB]\\b)?',bad=(a,au,b,bu,more)=>{const x=sized(a,au),y=sized(b,bu),kind=u=>/^[%×x]$/i.test(u||'')?u:'';return [x,y].every(Number.isFinite)&&kind(au)===kind(bu)&&!!(kind(au)||!au)===!!(kind(bu)||!bu)&&a.includes('$')===b.includes('$')&&x!==y&&(more?x<y:x>y)}
+ // The first figure needs a verb, a bracket or a comma after it. "Is $5 above $100" gives a distance.
+ for(const m of text.matchAll(new RegExp('(?<![\\w.,$-])'+num+'(?:\\s*\\)\\s*(?:is|was|are|were|remains?|stands?|sits?|trades?|closed|stays?)?|\\s*(?:is|was|are|were|remains?|stands?|sits?|trades?|closed|stays?)|\\s*,)\\s+(?:(?:still|now|well|just|slightly|currently|also|much|far|a little) )*(above|below|higher than|lower than|greater than|less than|more than)\\b((?:(?!\\b(?:by|half|twice|times|but|and|while)\\b)[^.;,\\d$-]){0,45}?)'+num+'([^.;,]{0,12}(?:but|and) (?:(?:still|also|well|just) )*(above|below)\\b((?:(?!\\b(?:by|half|twice|times)\\b)[^.;,\\d$-]){0,45}?)'+num+')?','gi'))){
+  const up=w=>/^(?:above|higher|greater|more)/i.test(w);if(bad(m[1],m[2],m[5],m[6],up(m[3]))||m[8]&&bad(m[1],m[2],m[10],m[11],up(m[8])))return true
+ }
+ for(const m of text.matchAll(new RegExp('(?<![\\w.,$-])'+num+'[^.;\\d$-]{0,20}?\\b(up|down) from (?:an? |the |about |around )*'+num,'gi')))if(bad(m[1],m[2],m[4],m[5],/up/i.test(m[3])))return true
+ return false
+}
+// "Declining revenue" beside a filed rise, or "negative free cash flow" beside a positive one. The latest fiscal year decides, so a sentence about another period is left alone.
+export function againstFacts(sentence,facts){
+ const text=String(sentence).replaceAll('**','');if(/\b(?:19|20)\d\d\b|\bquarter\w*|\b(?:if|could|would|may|might|should|not|risk|n['’]t|was|were|had|earlier|previous\w*|growth)\b/i.test(text.match(/[^.;,]*\b(?:revenues?|sales|cash flows?|fcf)\b[^.;,]*/i)?.[0]||''))return false
+ const latest=id=>{const all=facts.filter(f=>f.metric===id&&f.period==='fiscal year'&&f.newest!==false);return new Set(all.map(f=>f.symbol)).size===1?all[0].value:undefined},growth=latest('revenueGrowth'),fcf=latest('fcf'),down='declining|falling|shrinking|decreasing|dropping',up='growing|rising|increasing|expanding'
+ const says=words=>new RegExp('\\b(?:'+words+') (?:revenues?|sales)\\b|\\b(?:revenues?|sales) (?:is|are|has been|have been|keeps?) (?:still |now |steadily )?(?:'+words+')\\b','i').test(text)
+ return growth>0&&says(down)||growth<0&&says(up)||fcf>0&&/\bnegative (?:free cash flows?|fcf)\b|\b(?:free cash flow|fcf) (?:is|remains|stays) negative\b/i.test(text)||fcf<0&&/\bpositive (?:free cash flows?|fcf)\b|\b(?:free cash flow|fcf) (?:is|remains|stays) positive\b/i.test(text)||false
+}
+function turned(sentence){
+ const text=String(sentence).replaceAll('**','').replace(/−/g,'-'),num='(-?\\s?\\$?\\s?-?\\d[\\d,]*(?:\\.\\d+)?)\\s?(%|thousand|million|billion|[KMB]\\b)?',m=text.match(new RegExp('\\b(?:(worsen\\w*|deteriorat\\w*)|(improv\\w*)|(fell|falls?|fallen|dropp?\\w*|declin\\w*|decreas\\w*|slid|shr[aiu]nk\\w*)|(rose|risen?|rises|grew|grown?|increas\\w*|climb\\w*|jump\\w*))\\b[^.;,]{0,25}?\\bfrom '+num+'(?: ?\\([^)]{0,20}\\)| in \\d{4})?,? to '+num,'i'));if(!m)return false
+ const [,worse,better,down,up]=m,read=(n,u)=>parseFloat(n.replace(/[\s$,]/g,''))*({thousand:1e3,k:1e3,million:1e6,m:1e6,billion:1e9,b:1e9}[(u||'').toLowerCase()]||1),a=read(m[5],m[6]),b=read(m[7],m[8]);if(![a,b].every(Number.isFinite)||(m[6]==='%')!==(m[8]==='%')||a===b)return false
+ // A loss that worsens from $5 to $9 million is written without a sign, so those words are judged only on two negative figures.
+ if(down||up)return a<0&&b<0&&/\b(?:loss|deficit|burn)\w*\b/i.test(text)?false:down?b>a:b<a
+ return a<0&&b<0&&(worse?b>a:b<a)
+}
 export function checkReply(text,{facts,targets=[],mentions=()=>[],loose=false,opening=true,asked={periods:[]},refuse=()=>false}){
  const ctx={facts,targets,mentions,loose,asked,accounts:[...new Set(facts.map(f=>f.account).filter(Boolean))],account:undefined,spoken:()=>spoken,prior:()=>prior,several:targets.length>1,quarterly:/\bquarter(?:ly)?\b|\bQ[1-4]\b|\bthree months\b/i.test(text),
   // A heading or an earlier sentence can set the year, as in "In 2020 it looked cheap. Its P/E was 20×."

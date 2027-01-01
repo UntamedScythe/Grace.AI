@@ -7,8 +7,9 @@ import {questionNeeds} from './evidence-route.mjs'
 import {refusals} from './catalyst.mjs'
 import {finalReply} from './inference.mjs'
 import {valuationQuestion} from './finance-skills.mjs'
-import {gather} from './statement-evidence.mjs'
-import {brief} from './academy.mjs'
+import {gather,cashMoves} from './statement-evidence.mjs'
+import {companyView,writeView,basis,yearsAsked,premisesIn} from './company-views.mjs'
+import {brief,matchLessons} from './academy.mjs'
 const {finNames,finBalances,finIntervals,finPeriodName,finAmount,finPrior,finCompare,finDelta,finReadings,finObservations,finLimit,finFocus,finRatio}=finance
 
 // ---- The selection
@@ -136,6 +137,27 @@ export function questionScope(s,question,supplied,{directory,known=[]}={}){
  if(s.interval!=='annual'&&/\b(?:annual(?:ly)?|full[- ]year|fiscal year|yearly)\b/i.test(spans))return wrong('The attached figures are for '+s.label+', not a fiscal year.',sameEnd('annual'),suggest(s,'annual',s.report.annual.filter(r=>r.end<=s.row.end).at(-1)))
  return {}
 }
+// The saved period an ordinary question is about. Without a date it is the latest fiscal year. Nothing is returned when the words name a period that is not on file.
+// "Was that an improvement?" is about the year the question before it named. Words about later or about now are not.
+const later=/\b(?:since|after|afterwards?|later|now|today|current(?:ly)?|latest|recent(?:ly)?|lately|still|these days|next|19\d\d|20\d\d|quarter\w*|Q[1-4]|ttm|trailing|months?)\b/i
+export const periodQuestion=(question,earlier='')=>earlier&&!later.test(question)?earlier:question
+export function fitPeriod(report,question){
+ // "Since 2023" counts back from the latest year, and "next quarter" is not a filed one.
+ question=question.replace(/\b(?:next|coming|upcoming|following)\s+(?:few\s+|two\s+|three\s+)?(?:quarter|year)s?\b/gi,' ')
+ const latest=report.annual.at(-1),from=question.match(/\bsince\s+(?:the end of\s+)?(?:fiscal\s+(?:year\s+)?|FY ?)?(20\d\d)\b/i);if(from&&latest&&Number(latest.end.slice(0,4))>Number(from[1]))return {ticker:report.ticker,interval:'annual',end:latest.end,focus:'overview'}
+ const {periods,quoteDates=[]}=askedPeriods(question),dates=[...periods,...quoteDates],quarterly=/\b(?:quarter(?:ly|s|['’]s)?|Q[1-4]|three months)\b/i.test(question)&&!/\bfour quarters\b/i.test(question),trailing=/\bttm\b|\btrailing\b|\b(?:twelve|12) months\b/i.test(question)
+ const kinds=trailing?['ttm']:quarterly?['quarter']:dates.length?['annual','quarter','ttm']:['annual','ttm','quarter'],pick=(interval,row)=>({ticker:report.ticker,interval,end:row.end,focus:'overview'})
+ for(const interval of kinds){
+  const rows=report[interval];if(!rows.length)continue
+  if(!dates.length)return pick(interval,rows.at(-1))
+  for(const row of [...rows].reverse()){
+   const s={interval,report},prior=finPrior(report,interval,row)
+   if(dates.some(p=>names(s,row,p))&&dates.every(p=>!wholeYear(s,p,question)&&(names(s,row,p)||names(s,prior,p))))return pick(interval,row)
+  }
+ }
+ // "Since 2022" counts back from the latest year.
+ const last=report.annual.at(-1);if(last&&yearsAsked(question,{row:last})&&dates.every(p=>p.size==='year'))return pick('annual',last)
+}
 const topics=[['downside',/\b(?:risk\w*|downside|undermine\w*|wrong|concern\w*|weak\w*|worr\w*|threat\w*|challenge\w*)\b/i],['liquidity',/\b(?:liquid\w*|flexib\w*|solven\w*|debt|borrow\w*|leverage|balance sheet|afford|cash position|runway)\b/i],['conversion',/\b(?:cash|fcf|capex|capital (?:spending|expenditures?)|conver(?:t\w*|sion)|working capital)\b/i],['margins',/\b(?:margins?|profitab\w*|efficien\w*)\b/i],['growth',/\b(?:grow\w*|sales|revenue|expand\w*)\b/i]]
 // A question the user typed picks its own figures. A drafted one keeps the focus it was made for.
 const focusOf=(s,question,supplied)=>{const own=supplied&&question.includes(supplied)?question.replace(supplied,' '):question;const hit=topics.filter(([,re])=>re.test(own)).map(([k])=>k),only=hit.filter(k=>k!=='growth')
@@ -146,8 +168,9 @@ const focusOf=(s,question,supplied)=>{const own=supplied&&question.includes(supp
 const link=(report,ref)=>/^\d{10}-\d\d-\d{6}$/.test(ref?.accn||'')?'https://www.sec.gov/Archives/edgar/data/'+Number(report.cik)+'/'+ref.accn.replaceAll('-','')+'/'+ref.accn+'-index.html':undefined
 const keysFor=focus=>finNames[focus]?[...new Set([focus,...(finFocus[finBalances.includes(focus)?'liquidity':/^(?:ocf|capex|fcf|fcfMargin)$/.test(focus)?'conversion':focus.endsWith('Margin')?'margins':'growth'])])]:finFocus[focus]
 const line=c=>c.name.replace(' + ',' and ').replace(' & ',' and ')+' '+finAmount(c.now,c.key)+(Number.isFinite(c.was)?' (a year earlier '+finAmount(c.was,c.key)+', change '+finDelta(c)+')':'')
-export function selectionEvidence(s,focus,also=[]){
- return [...new Set([...keysFor(focus),...also.filter(k=>finNames[k])])].map(s.compare).filter(c=>c.now!==undefined).map(c=>{
+export const selectionEvidence=(s,focus,also=[])=>evidenceFor(s,[...keysFor(focus),...also])
+function evidenceFor(s,keys){
+ return [...new Set(keys.filter(k=>finNames[k]))].map(s.compare).filter(c=>c.now!==undefined).map(c=>{
   const refs=[...new Set([...c.ids,...(c.priorIds||[])])].map(i=>s.report.refs[i]),sources=[...new Map(refs.map(r=>[r.accn,{source:'SEC '+r.form+' · filed '+r.filed,...(link(s.report,r)&&{url:link(s.report,r)})}])).values()]
   return {symbol:s.ticker,text:c.name+' · '+(c.point?'at '+c.end:finPeriodName(s.interval,c.end))+' · '+finAmount(c.now,c.key)+(Number.isFinite(c.was)?' · '+finAmount(c.was,c.key)+' '+(c.point?'at ':'for the period ended ')+c.priorEnd+' · change '+finDelta(c):' · '+c.why)+' · '+(c.note||'Reported by the company'),...sources[0],...(sources.length>1&&{more:sources.slice(1,6)})}
  })
@@ -173,7 +196,15 @@ const phrases=[
 // "Operating and net margins" names two margins.
 const shared=[[/\b(gross|operating|net|free cash flow|fcf)(?=(?:\s*,?\s*(?:and|&|or|,)\s*(?:the\s+)?(?:gross|operating|net|free cash flow|fcf))+\s+margins?\b)/gi,w=>({gross:'grossMargin',operating:'operatingMargin',net:'netMargin'})[w]||'fcfMargin'],[/\boperating(?=\s*(?:,|and|&|or)\s*free cash flows?\b)/gi,()=>'ocf'],[/\boperating(?=\s*(?:and|&)\s*net (?:income|loss)\b)/gi,()=>'operating']]
 const blankFigures=text=>{let out=text;for(const f of figuresIn(text,[],true))out=out.slice(0,f.start)+' '.repeat(f.end-f.start)+out.slice(f.end);return out}
-function metricSpans(text){
+// Casual names for one figure, used only to understand a question. The checks on a reply keep to the full names.
+const casual=[['net',/\b(?:did|does|do|has|have|had|was|were|much|what|it|they|company|business)\b[^?]{0,30}\bearn(?:s|ed|ing)?\b(?!\s+(?:interest|on|from|back|out|call|per|a share|each|for)\b)/i],['eps',/\b(?:earn\w*|made|makes?|profits?|income)\b[^?]{0,14}\b(?:per|a|each|for each|for every) share\b/i],['interest',/\binterest (?:burden|costs?|bill|payments?|charges?)\b|\b(?:pay\w*|paid|spend\w*|spent|costs?|much)\b[^?]{0,12}\b(?:in|on|of)? ?interest\b(?! rates?)/i],['research',/\b(?:research|r ?& ?d)\b(?: and development)?(?: (?:spending|spend|budget|costs?|bill|expenses?))?/i],['buybacks',/\b(?:buy|buys|buying|bought)\b(?: \w+){0,3} back\b[^?]{0,16}\b(?:stock|shares?)\b|\b(?:buy|buys|buying|bought) back\b[^?]{0,12}\b(?:stock|shares?)\b|\b(?:buy|buys|buying|bought)\b[^?]{0,20}\b(?:stock|shares?) back\b|\brepurchas\w*\b/i],['netMargin',/\b(?:each|every|per|a|one)\b(?: \w+){0,2} dollar\b(?: of (?:sales|revenue))?[^?]{0,20}\b(?:left|keeps?|kept|remains?|profit)\b|\b(?:keeps?|left|remains?|profit)\b[^?]{0,16}\b(?:each|every|per|a|one)\b(?: \w+){0,2} dollar\b(?: of (?:sales|revenue))?/i],['net',/\bbottom[- ]line\b|\b(?:closer|nearer|near|path|way|track)\b[^?]{0,20}\b(?:mak\w+ money|profitab\w*|(?:a )?profit|break\w* even)\b/i],['fcf',/\b(?:beyond|within) (?:its|their) means\b|\bspend\w* more than (?:it|they) (?:earns?|makes?|brings? in|takes? in)\b/i],['revenue',/\btop[- ]line\b/i],['capex',/\b(?:spend\w*|spent|invest\w*|pay\w*|paid)\b[^?]{0,20}\b(?:on|in|for) (?:new |its |more |better )*(?:equipment|machin\w+|factor(?:y|ies)|plants?|facilities|buildings?|property)\b|\bcapital (?:projects?|investments?)\b/i],['inventory',/(?<!\b(?:key|price|support|resistance|chart) )\bstock levels\b/i],['receivables',/\bcustomers?\b[^?]{0,30}\b(?:pay|pays|paying|paid|owe|owes|late)\b|\b(?:collect\w*|paid) (?:cash |money )?(?:from (?:its |their )?customers|by (?:its |their )?customers)\b/i],['comp',/\bpay\w* (?:its |their |the )?(?:staff|employees|workers|people|team) (?:in|with) (?:stock|shares|equity)\b|\b(?:stock|shares) (?:given|handed|paid|granted) (?:out )?to (?:staff|employees|workers)\b/i],['revenue',/\b(?:is|are|has|have) (?:it|they|this(?: one)?|the (?:company|business|firm))\b[^?]{0,20}\b(?:growing|shrinking|expanding|grown|shrunk)\b/i],['inventory',/\b(?:unsold|stock of|stocks of|piles? of) (?:goods|products|stock|units|items)\b/i],['comp',/\b(?:stock|share)[- ]comp\b|\bSBC\b/i],['shares',/\bdilut(?:e|es|ed|ing)\b(?! (?:eps|earnings))/i],['debt',/\b(?:who|which)\b[^?]{0,20}\bowes?\b|\b(?:it|they|company|business)\b[^?]{0,20}\bowe\b|\bhow much (?:is|are) \w+ owed\b|\bborrow(?:ing|ings|ed|s)?\b|\bleverage[d]?\b(?! ratio)|\bindebted\w*\b/i],['grossMargin',/^\W*(?:the )?gross\b(?! (?:profit|margin))/i],['operatingMargin',/^\W*(?:the )?(?:(?:gross|net) (?:or|and|vs\.?|versus) )?operating\W*$/i]]
+// "Why is cash slower than profit?" compares two flows, not a flow with a balance.
+const flows=/\bcash\b[^?]{0,30}\b(?:com(?:e|es|ing) in|slower|faster|behind|follow\w*|keep\w* up|match\w*|lag\w*)\b|\b(?:turn\w*|convert\w*|show\w* up) (?:in|into|as)\b[^?]{0,12}\bcash\b|\bbacked (?:up )?by\b[^?]{0,10}\bcash\b/i
+// The figures a follow-up inherits. Everyday names count unless the question before it was about a lesson.
+export const carriedSpans=text=>{const own=metricSpans(text),list=own.length||matchLessons(text).length?own:askedSpans(text);return cashMoves.test(text)?list.map(m=>m.key==='cash'?{...m,key:'ocf'}:m):list}
+export const askedSpans=text=>{const list=namedSpans(text);return list.some(m=>m.key==='net')&&flows.test(text)?list.map(m=>m.key==='cash'?{...m,key:'ocf'}:m):list}
+const namedSpans=text=>{const every=metricSpans(text),paid=text.match(casual.find(([k,re])=>k==='comp'&&re.test(text))?.[1]||/$^/),apart=['eps','interest','research','netMargin','buybacks'].flatMap(key=>{const m=text.match(casual.find(([k])=>k===key)[1]);return m?[m]:[]}),own=[paid,...apart].filter(Boolean).reduce((list,m)=>list.filter(o=>o.start<m.index||o.end>m.index+m[0].length),every),said=casual.flatMap(([key,re])=>{const m=text.match(re);return m?[{key,start:m.index,end:m.index+m[0].length}]:[]});return own.length?[...own,...said.filter(x=>['inventory','comp','receivables','eps','interest','research','netMargin','buybacks'].includes(x.key)&&!own.some(o=>o.key===x.key))].sort((a,b)=>a.start-b.start):said}
+export function metricSpans(text){
  const out=[]
  for(const [re,key] of shared)for(const m of text.matchAll(re))if(!out.some(x=>m.index<x.end&&m.index+m[0].length>x.start))out.push({key:key(m[0].toLowerCase()),start:m.index,end:m.index+m[0].length})
  for(const [key,re] of phrases)for(const m of text.matchAll(re)){const start=m.index,end=start+m[0].length;if(!out.some(x=>start<x.end&&end>x.start))out.push({key,start,end,loss:/\bloss/i.test(m[0]),profit:key!=='gross'&&/\bprofits?$/i.test(m[0])})}
@@ -262,6 +293,8 @@ const nameSpans=(text,s)=>{const full=String(s.company||'').replace(/[.,]/g,''),
 // Returns the reason a sentence cannot stay, or nothing.
 export function checkSentence(sentence,s,ctx={}){
  const text=sentence.replaceAll('**','').replace(/−/g,'-').replace(/^\s*[•*-]\s+/,'')
+ // Amounts in an earlier question are masked before a model sees them. A draft that repeats the mask says nothing.
+ if(/\[figure\]/i.test(text))return 'unsupported'
  const mentions=findCompanies(text,{directory:ctx.directory,selected:s.ticker,known:[s.ticker],strict:true}).found
  if(mentions.some(m=>m.symbol!==s.ticker))return 'company'
  // Periods
@@ -739,20 +772,36 @@ const write=p=>[ending(p.conclusion),p.observations.map(o=>'• '+ending(o)).joi
 // The amounts in a text, without their sign. A line that only repeats amounts already shown adds nothing.
 const amounts=t=>figuresIn(t,[],true).filter(f=>f.kind!=='number'||/×/.test(t)).map(f=>({v:Math.abs(f.value),step:f.step}))
 const repeats=(line,shown,part=1)=>{const mine=amounts(line),theirs=amounts(shown);return shown.includes(line)||mine.length>0&&mine.filter(a=>theirs.some(b=>Math.abs(a.v-b.v)<=Math.max(a.step,b.step)*.51)).length>=mine.length*part}
-export async function financialReply(request,report,{directory,chat,signal,emit}){
+// `auto` is an ordinary question. Grace chose the period, so a question that needs more than it holds goes back to the caller. `earlier` is the question a short follow-up leans on.
+export async function financialReply(request,report,{directory,chat,signal,emit,auto=false,earlier=''}){
  const s=resolveSelection(readSelection(request.financial),report),question=String(request.question),supplied=typeof request.supplied==='string'&&request.supplied&&question.includes(request.supplied)?request.supplied:''
  const depth=Object.hasOwn(plans,request.depth)?request.depth:'analyst',plan=plans[depth],challenge=typeof request.challenge==='string'?maskFigures(request.challenge.slice(0,700)):'',focus=challenge?'downside':focusOf(s,question,supplied)
  const about={kind:'financial',symbols:[s.ticker],depth,label:s.label+(s.prior?' against '+s.prior.end:' · no comparison saved')+' · SEC figures',financial:{ticker:s.ticker,interval:s.interval,end:s.end,focus:s.focus,...(s.prior&&{compare:s.prior.end})}}
- const scope=questionScope(s,question,supplied,{directory})
+ const scope=auto?{}:questionScope(s,question,supplied,{directory})
  if(scope.issue)return {answer:scope.text+' Change the period or remove the attached figures, then ask again.',instant:true,context:{...about,evidence:[]}}
  // The label in front of a drafted question is not part of what was asked.
  const asked=(supplied?question.replace(supplied,supplied.replace(/^[^:]{0,80}: /,'')):question).replace(s.label+':',' ').trim()
+ // A question that the filing settles by arithmetic needs no model.
+ // "Is it making money?" beside an attached period is a plain question, and the model answers it from checked lines.
+ const plain=!auto&&/^\W*(?:is|are|was|were|does|do|did|has)\b/i.test(asked)&&premisesIn(asked).length===1,found=!challenge&&!supplied&&companyView(s,asked,{depth,spans:auto?askedSpans:metricSpans}),view=plain&&found?.id==='premises'?undefined:found
+ if(view){
+  const keys=[...(view.keys||[]),...view.lines.flatMap(l=>l.keys||[])],far=view.base&&view.base!==s.prior,evidence=[...(far?evidenceFor({...s,compare:k=>finCompare(report,s.interval,s.row,k,view.base)},keys):[]),...evidenceFor(s,keys)]
+  return {answer:writeView(s,view,{auto}),instant:true,direct:true,context:{...about,view:view.id,more:depth!=='deep',evidence,...(far&&{label:s.label+' against '+view.base.end+' · SEC figures'})}}
+ }
+ // "Last year" is the latest fiscal year on file, and "last quarter" the latest quarter. The basis line names its date.
+ if(auto&&['period','valuation'].includes(questionScope(s,question.replace(/\b(?:(?:in|over|during) )?(?:the )?last (?:fiscal |full )?(?:year|quarter)\b/gi,' '),'',{directory}).issue))return
+ const spans=q=>{const own=(auto&&q===asked?askedSpans:metricSpans)(q);return own.length||q!==asked||!earlier?own:carriedSpans(earlier).map(m=>({...m,start:-1,end:-1}))}
  const own=[...new Set([...keysFor(focus),...(challenge?keysFor(finFocus[s.focus]||finNames[s.focus]?s.focus:'overview'):[])])],figures=own.map(s.compare),have=figures.filter(c=>c.now!==undefined),gaps=figures.filter(c=>c.why).map(c=>c.why)
- const filed=filedReading(s,focus,depth),facts=gather(s,{question:asked,focus,depth,challenge:!!challenge,spans:metricSpans,moves:moveWords,reading:filed.conclusion}),{lines,opening,lead}=facts,byId=Object.fromEntries(lines.map(l=>[l.id,l]))
+ const filed=filedReading(s,focus,depth),facts=gather(s,{question:asked,topic:earlier&&!metricSpans(asked).length?earlier+' '+asked:'',focus,depth,challenge:!!challenge,spans,moves:moveWords,reading:filed.conclusion}),{lines,opening,lead}=facts,byId=Object.fromEntries(lines.map(l=>[l.id,l]))
  const evidence=used=>[...new Map([...selectionEvidence(s,focus,used),...(challenge?selectionEvidence(s,s.focus):[])].map(e=>[e.text,e])).values()]
  const context=(used,more)=>({...about,evidence:evidence(used.flatMap(l=>l.keys||[])),...(facts.lessons.length&&{lessons:facts.lessons.map(l=>l.id)}),...more})
+ // A question about a reason is told that the statements hold none, whatever else is missing.
+ const reasoned=t=>/^\W*(?:why|how come|what (?:caused|drove|explains|is behind))\b/i.test(asked)&&!/business reason|do not show which|cause\b/i.test(t)?t+' The statements do not give the business reason.':t
  // Fills the space under a conclusion. The user asked for the first kind of line, the model chose the second and code ranked the rest.
  function compose(conclusion,picked,extra=[]){
+  // A checked line that begins with the conclusion and says more takes its place.
+  const fuller=lines.find(l=>l.text.startsWith(conclusion.replace(/\.$/,'')+','))
+  if(fuller)conclusion=fuller.text
   const used=[],shown=[conclusion]
   for(const l of [...lines.filter(l=>l.must),...picked,...lines]){
    if(used.length>=plan.shown||used.includes(l)||!l.must&&!picked.includes(l)&&used.length>=(facts.signs&&l.relation?.tone==='watch'?3:2))continue
@@ -764,10 +813,11 @@ export async function financialReply(request,report,{directory,chat,signal,emit}
   // A line can end with the sentence the reply opened with. Once is enough.
   const once=t=>{const all=splitSentences(t);while(all.length>1&&splitSentences(conclusion).some(x=>same(x)===same(all.at(-1))))all.pop();return all.join(' ')}
   const bullets=[...extra.filter(t=>!shown.some(x=>repeats(t,x))),...used.map(l=>once(l.text))].slice(0,plan.shown)
-  return {used,parts:{conclusion,observations:bullets,limitation:facts.limitation(used),next:depth==='quick'?'':facts.next(used)}}
+  return {used,parts:{conclusion,observations:bullets,limitation:reasoned(facts.limitation(used)),next:depth==='quick'?'':facts.next(used)}}
  }
- if(!have.length&&!lines.length){const {parts,used}=compose(opening||filed.conclusion,[]);return {answer:write(parts),instant:true,context:context(used)}}
- const prompt=['Company: '+s.ticker+', '+s.company,'Period: '+finPeriodName(s.interval,s.end)+(s.prior?', compared with '+finPeriodName(s.interval,s.prior.end):', with no earlier period to compare'),'Figures:\n'+have.map(c=>'- '+line(c)).join('\n'),'Checked lines:\n'+lines.map(l=>l.id+' '+l.text).join('\n'),gaps.length&&'Not available:\n'+[...new Set(gaps)].slice(0,4).map(g=>'- '+g).join('\n'),facts.lessons.length&&'Background, not about this company: '+facts.lessons.map(brief).join(' '),challenge&&'Earlier answer to challenge, not evidence: '+challenge,opening&&'Already told the reader: '+opening,'Question: '+asked].filter(Boolean).join('\n')
+ const written=p=>write(p)+(auto?'\n\n'+basis(s,undefined,{auto}):'')
+ if(!have.length&&!lines.length){const {parts,used}=compose(opening||filed.conclusion,[]);return {answer:written(parts),instant:true,context:context(used)}}
+ const prompt=['Company: '+s.ticker+', '+s.company,'Period: '+finPeriodName(s.interval,s.end)+(s.prior?', compared with '+finPeriodName(s.interval,s.prior.end):', with no earlier period to compare'),'Figures:\n'+have.map(c=>'- '+line(c)).join('\n'),'Checked lines:\n'+lines.map(l=>l.id+' '+l.text).join('\n'),gaps.length&&'Not available:\n'+[...new Set(gaps)].slice(0,4).map(g=>'- '+g).join('\n'),facts.lessons.length&&'Background, not about this company: '+facts.lessons.map(brief).join(' '),challenge&&'Earlier answer to challenge, not evidence: '+challenge,opening&&'Already told the reader: '+opening,earlier&&'Question before it: '+maskFigures(earlier.slice(0,300)),'Question: '+asked].filter(Boolean).join('\n')
  const system='You are Grace, a candid investment research partner. The figures and checked lines come from SEC filings and are correct. '+(challenge?'Give the strongest evidence against the earlier answer. ':'')+(opening?'The reader already has the direct answer. "conclusion" adds the one filed fact that matters most next to it. ':'"conclusion" answers the question in your own plain words. If the question assumes something these figures contradict, say what they show. ')+'Say which named figure rose, fell or is above or below another. Copy any amount exactly, with its name. Say "a year earlier" for the comparison. A margin change is in percentage points. Debt here is long-term debt only. Never give a reason for a change, a judgement of health, strength or risk, a forecast or advice. Return JSON only. '+plan.ask
  const ask=(extra='',limit)=>chat({think:false,format:shape(lines.map(l=>l.id),plan),options:{num_ctx:4096,num_predict:plan.tokens},messages:[{role:'system',content:system+extra},{role:'user',content:prompt}]},limit)
  const {refuse}=refusals(null,{})
@@ -812,5 +862,5 @@ export async function financialReply(request,report,{directory,chat,signal,emit}
  const {parts,used}=compose(conclusion,picked,extra);if(ready&&draft.counter&&!repeats(draft.counter,[conclusion,...parts.observations].join(' ')))parts.counterpoint=draft.counter
  const parted=ready&&draft.part&&(leads||adds),replaced=ready&&draft.failed&&!opening&&!parted
  const note=offline?'The local model did not answer, so this is a plain reading of the filed figures.':!ready?'The model did not finish a clear answer, so this is a plain reading of the filed figures.':replaced?picked.length||extra.length?'I replaced the model’s conclusion because it '+(reasons[draft.failed]||'could not be checked')+'. The first line is a plain reading of the filed figures.':'I left out the model’s draft because it '+(reasons[draft.failed]||'could not be checked')+'. This is a plain reading of the filed figures.':parted?'I left out part of the model’s conclusion because it '+(reasons[draft.failed]||'could not be checked')+'.':draft.lost?'I replaced a line that I could not check against the filing.':draft.dropped?'I left out a line that I could not check against the filing.':''
- return {answer:write(parts)+(note?'\n\n'+note:''),context:context(used,{...((offline||!ready||replaced)&&{retry:true})}),...(opening&&{direct:true})}
+ return {answer:written(parts)+(note?'\n\n'+note:''),context:context(used,{...((offline||!ready||replaced)&&{retry:true})}),...(opening&&{direct:true})}
 }

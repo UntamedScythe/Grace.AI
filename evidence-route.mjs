@@ -1,12 +1,15 @@
 // Decide which saved evidence a question needs, and describe what was sent. No model call is involved.
 import {accountDates,accountsAsked,amount,balance,balancePeriods,fiscalOf,followUp,inPeriod,labels,lastClose,metricsIn,paperCheck,pickFacts,relativeYear,snapshotCovers,snapshotDay,splitSentences,undatedText} from './claims.mjs'
 import {valuationQuestion} from './finance-skills.mjs'
+import {pocketWords} from './chart-answer.mjs'
 
-const chartWords=/\b(?:rsi|macd|divergences?|fib(?:onacci)?s?|retracements?|resistance|charts?|candle\w*|moving averages?|[se]ma ?\d*|\d+[- ]day average|breakouts?|overbought|oversold|bollinger|vwap|technicals?|price action|trend ?lines?|golden cross|death cross|ichimoku|stochastic|uptrend|downtrend|support (?:levels?|zones?|areas?|lines?)|support and)\b/i
+// chart-answer.mjs answers the golden pocket. Both files share its words, so such a question is never sent to the filings.
+const chartTerms=/\b(?:rsi|macd|divergences?|fib(?:onacci)?s?|retracements?|resistance|charts?|candle\w*|moving averages?|[se]ma ?\d*|\d+[- ]day average|breakouts?|overbought|oversold|bollinger|vwap|technicals?|price action|trend ?lines?|golden cross|death cross|ichimoku|stochastic|uptrend|downtrend|support (?:levels?|zones?|areas?|lines?)|support and)\b/i
+export const chartWords=new RegExp(chartTerms.source+'|'+pocketWords.source,'i')
 // These words describe a chart only when the question is not about financial statements, as in "debt levels" or "the revenue trend".
 const looseChart=/\b(?:setups?|patterns?|support|momentum|trend\w*|levels?|signals?|indicators?|drawings?|invalidat\w*|stretched|extended)\b/i
-const statementWords=/\b(?:revenues?|sales|income|profits?|profitab\w*|margins?|cash flows?|fcf|ocf|capex|capital (?:spending|expenditures?)|balance sheets?|inventor(?:y|ies)|liabilit(?:y|ies)|equity|assets?|debt|receivables?|payables?|earnings|eps|dividends?|buybacks?|repurchases?|fundamentals?|financials?|statements?|shares outstanding|dilution|book value|working capital|solvency|liquidity|r&d|growth|grow(?:s|ing|n)?|cagr)\b/i
-const valueWords=/\b(?:cheap(?:er)?|expensive|over-?valued|under-?valued|valued|fair value|multiples?|ev\/\w+|enterprise value|dcf)\b/i
+const statementWords=/\b(?:revenues?|sales|income|profits?|profitab\w*|margins?|cash flows?|fcf|ocf|capex|capital (?:spending|expenditures?)|balance sheets?|inventor(?:y|ies)|liabilit(?:y|ies)|equity|assets?|debt|owe[sd]?|owing|borrow\w*|receivables?|payables?|earnings|eps|dividends?|buybacks?|repurchases?|fundamentals?|financials?|statements?|shares outstanding|dilution|book value|working capital|solvency|liquidity|r&d|growth|grow(?:s|ing|n)?|cagr)\b/i
+const valueWords=/\b(?:cheap(?:er)?|expensive|over-?valued|under-?valued|valued|fair value|multiples|(?:earnings|sales|book|valuation|price|cash flow|p\/?e|ev|a|the|its|this|that|low|high|fair|current) multiple(?! \w+ (?:divergences?|signals?|patterns?|times))|ev\/\w+|enterprise value|dcf)\b/i
 const paperWords=/\b(?:simulat\w*|paper(?! (?:loss|gain|profit))|practice (?:account|trad\w*)|your (?:trades|account|cash|positions?|portfolio|holdings))\b/i
 const ledgerWords='(?:portfolio|positions?|holdings?|allocations?|cost basis|ledger|account|cash|balance|gains?|loss(?:es)?|returns?|shares|stocks?|investments?|entry|average|p&l|exposure|trades?|money)'
 const mineWords=[new RegExp('\\b(?:my|our) (?:\\w+ ){0,3}'+ledgerWords+'\\b','i'),/\b(?:do|did|am|are|can|should|could|have) (?:i|we)\b[^.?!]*\b(?:own|have|hold|bought|sold|sell|buy|add|trim|cash|invested|exposed)\b/i,/\b(?:i|we)(?:['’](?:ve|m|d))? (?:own|hold|have|bought|sold|paid|invested)\b/i]
@@ -17,8 +20,13 @@ const volumeWords=/\b(?:volume|rvol)\b/i
 const priceMove=/\b(?:stock|shares?|price|it|this|market)\b[^?]*\b(?:f[ae]ll\w*|drop\w*|down|up|r[io]s(?:e|ing)|rall\w+|jump\w*|spik\w+|mov(?:e|ed|ing)|surg\w+|crash\w*|sell(?:ing)?[- ]?off|plung\w*|slid\w*)\b/i
 
 // The user's most recent question can carry the topic of a short follow-up.
+// Bills to pay are not bills before Congress.
+// "The bottom line" is profit and "stock levels" are goods. Neither is about a chart.
+export const everyday=q=>String(q).replace(/\b(who|which(?: (?:of )?(?:the |these |those )?\w+)?)\s+owes?\b/gi,'$1 has debt').replace(/\bbottom[- ]line\b/gi,'net income').replace(/\btop[- ]line\b/gi,'revenue').replace(/\b(r ?& ?d|research|interest|tax|wage|pay) bills?\b/gi,'$1 cost').replace(/\b(?<!\b(?:key|price|support|resistance|chart) )stock levels\b(?![^?]*\b(?:support|resistance|chart|price)\b)/gi,'inventory')
+export const owedBills=q=>everyday(q).replace(/\b(pay|cover|meet|afford|settle|with)(\w*)\s+((?:its|their|the|all|any|these|those)\s+)*bills\b/gi,'$1$2 what is owed')
 export function questionNeeds(question,{past=[],reply='',named=false}={}){
- const q=question
+ // A pretend shop is an example. Pretend money is the paper account.
+ const q=owedBills(question).replace(/\bpretend\b(?! (?:accounts?|money|cash|portfolio|trad\w*|positions?|holdings|balance))/gi,'made-up')
  // "My paper account" is Grace's account. The user's own ledger is added only when the question names it as well.
  const accounts=accountsAsked(q),paper=accounts.includes('paper')||paperWords.test(q)&&!accounts.includes('own'),own=accounts.includes('own')||!paper&&mineWords.some(re=>re.test(q)),company=/\b(?:company|its|their)\b/i.test(q)
  const personal=own||!paper&&ledgerOnly.test(q)
@@ -26,7 +34,7 @@ export function questionNeeds(question,{past=[],reply='',named=false}={}){
  const valuation=valuationQuestion(q)||valueWords.test(q)
  const statements=statementWords.test(paper||personal?q.replace(/\bbalance\b(?! sheet)/gi,' '):q)||cash
  const technical=chartWords.test(q)||!statements&&!valuation&&looseChart.test(q)
- const volume=volumeWords.test(q),catalyst=eventWords.test(q)||eventAny.test(q)
+ const volume=volumeWords.test(q),told=q.replace(/\baccounting polic(?:y|ies)\b/gi,' '),catalyst=eventWords.test(told)||eventAny.test(told)
  const cause=!(statements&&!volume)&&(/\bwhat (?:caused|drove|moved|triggered)\b/i.test(q)||/\b(?:why|what happened)\b/i.test(q)&&(volume||priceMove.test(q)))
  const needs={technical,statements,valuation,personal,paper,catalyst,volume,cause}
  // A decision draws on everything known about the company and the user's own position.
@@ -132,6 +140,7 @@ export function selectEvidence(rows,needs,question,symbols=[],view=null){
 const quarterTag=f=>f.period==='point'&&f.close?' · fiscal year-end':f.fiscal?.quarter&&(f.period==='quarter'||f.period==='point')?' · fiscal Q'+f.fiscal.quarter:''
 const nameOf=(p,sheet)=>p.quarter?'Q'+p.quarter+(p.year?' '+p.year:''):p.size==='year'?(p.byCalendar?'calendar year':'fiscal year')+(sheet?'-end ':' ')+p.year:p.size==='close'?'the fiscal year ended '+p.to:p.size==='day'?p.to:p.size==='month'?p.from.slice(0,7):'the period ended '+p.to
 export function statementFigures(figures,question,asked,needs){
+ question=everyday(question)
  const ids=new Set(metricsIn(question).flatMap(m=>m.ids)),sheet=[...ids].every(known),periods=sheet?asked.balances||balancePeriods(asked,question):asked.periods
  if(!periods.length||!ids.size)return {facts:[...new Set([...pickFacts(figures,question,16,3),...(needs.general?pickFacts(figures,''):[])])]}
  const wanted=figures.filter(f=>ids.has(f.metric)&&f.text)

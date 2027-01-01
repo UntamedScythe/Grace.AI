@@ -125,7 +125,9 @@ async function settleSubject(question,review){
 function captureTurn(question,{topic,subjects},review,spoken){
  const memories=contextGrace(question),own=topic===selected
  const rowsNow=review?{review,profile:memories.profile,mode:memories.mode,...(review.scope===topic&&own?{selected:topic,chart:contextPanel(),company:rows.find(r=>r.ticker===topic),pastDecisions:memories.pastDecisions.filter(d=>d.ticker===topic)}:{})}:{...memories,alerts:alertContext(),portfolio:walletContext(),simulation:paperContext(),...contextPanel(),selected,priceCoverage:allBars[selected]?.health,latestDaily:series.at(-1),limits,companies:[...rows].sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,10),quotes:quotes.filter(r=>!r.error).sort((a,b)=>Number(b.ticker===selected)-Number(a.ticker===selected)).slice(0,8).map(chatQuote)}
- return {question,topic,at:new Date(),request:structuredClone({question,...draftInfo(question),...(subjects.length&&{subjects}),...($('online').checked&&{online:true}),depth:$('depth').value,spoken,topic,rows:rowsNow,history:review?[]:historyLog.slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)}))})}
+ return {question,topic,at:new Date(),request:structuredClone({question,...draftInfo(question),...(subjects.length&&{subjects}),...($('online').checked&&{online:true}),depth:$('depth').value,spoken,topic,rows:rowsNow,history:review?[]:historyLog.slice(-6).map(m=>({role:m.role,content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,1400)})),
+  // Your own earlier questions, only to see which company they were about.
+  ...(!review&&{asked:historyLog.filter(m=>m.role==='user').slice(-40).map(m=>({role:'user',content:'['+(m.topic||'Earlier')+'] '+m.content.slice(0,400)}))})})}
 }
 // Send a question about the attached period. Nothing from the chart, accounts or earlier messages goes with it.
 async function sendFinancial(pick,question){
@@ -227,7 +229,7 @@ function replyTools(msg,turn,{answer,instant,context,extra}){
    b.disabled=true;runTurn(turn,{title,extra})
   });row.append(b)
  }
- if(context&&!instant&&!extra.challenge){
+ if(context&&(!instant||context.more)&&!extra.challenge){
   if(context.depth!=='deep')once('Deeper analysis','Deeper analysis',{depth:'deep'})
   if(turn.request.rows?.mode!=='Devil’s advocate')once('Challenge this','Challenge',{challenge:answer.slice(0,1400)})
  }
@@ -235,7 +237,7 @@ function replyTools(msg,turn,{answer,instant,context,extra}){
  const f=context?.financial
  if(f)row.append(act('Open figures',()=>openFinancial(f)),act('Ask about this period',()=>draftFinancial(f)))
  const target=context?.symbols?.[0]
- if(context?.kind==='company'&&context.symbols.length===1&&!turn.request.rows?.review&&!isCoin(target))row.append(act('Compare peers',()=>{
+ if((context?.kind==='company'||context?.kind==='financial'&&!turn.request.financial)&&context.symbols.length===1&&!turn.request.rows?.review&&!isCoin(target))row.append(act('Compare peers',()=>{
   const q=$('q'),peers=savedJSON('peers.'+target,[]).filter(t=>isSymbol(t)&&t!==target).slice(0,2)
   if(q.value.trim()){$('chatState').textContent='Send or clear your draft first.';q.focus();return}
   q.value='Compare '+target+' with '+(peers.length?peers.join(' and ')+' on growth, profitability and valuation.':'')

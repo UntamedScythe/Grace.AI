@@ -105,3 +105,4 @@ function levelZones(bars,dist){
  const last=bars.at(-1).c
  return [true,false].map(below=>pivots.filter(v=>(v.price<=last)===below).sort((a,b)=>b.n-a.n||Math.abs(a.price-last)-Math.abs(b.price-last))[0]).filter(Boolean)
 }
+if(typeof module!=='undefined')module.exports={technicals,candleKey,groupCandles}

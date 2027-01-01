@@ -15,7 +15,7 @@ export const sources={
 }
 const lesson=(id,category,title,more)=>({id,subject:'Accounting',category,title,shows:'',asks:[],evidence:[],relations:[],formulas:[],steps:[],reading:[],signs:[],ordinary:[],counter:'',limits:[],needs:[],sources:['standard'],cases:[],wrong:[],over:[],...more})
 export const module={
- id:'accounting-1',version:'1.0.0',subject:'Accounting',title:'Reading accounts critically',reviewed:'2026-12-31',review:'2027-12-31',sources,
+ id:'accounting-1',version:'1.1.0',subject:'Accounting',title:'Reading accounts critically',reviewed:'2026-12-31',review:'2027-12-31',sources,
  lessons:[
  lesson('revenue-recognition','Revenue','When a sale counts as revenue',{
   asks:[/\brevenue recognition\b/i,/\bwhen (?:is|does|can|should)[^?]{0,30}\b(?:revenue|sales?)\b[^?]{0,25}\b(?:recogni[sz]ed?|recorded|booked|counted?|earned)\b/i,/\b(?:recogni[sz]e|record|book)s?\b[^?]{0,20}\brevenue\b/i],
@@ -30,7 +30,7 @@ export const module={
   limits:['Statement totals do not show the terms of any contract.'],needs:['the revenue recognition policy note','contract assets, contract liabilities and deferred revenue'],
   confidence:'The timing rule is settled accounting. Whether one company applies it well needs the notes.',sources:['revenue','guide','shenanigans'],cases:['quality-warning'],wrong:[/\brevenue\b[^.]{0,40}\bwhen (?:the )?cash (?:is|arrives|comes)\b/i]}),
  lesson('premature-revenue','Revenue','Revenue recorded too soon',{
-  asks:[/\b(?:prematur\w+|too (?:early|soon)|ahead of time|pull(?:ed|ing)? forward|channel stuffing|bill[- ]and[- ]hold)\b/i,/\b(?:early|accelerat\w+) (?:revenue|sales)\b/i],
+  asks:[/\b(?:aggressiv\w+|inflat\w+|pad(?:s|ded|ding)?)\b[^?]{0,30}\b(?:revenue|sales)\b|\b(?:revenue|sales)\b[^?]{0,30}\baggressiv\w+/i,/\b(?:prematur\w+|too (?:early|soon)|ahead of time|pull(?:ed|ing)? forward|channel stuffing|bill[- ]and[- ]hold)\b/i,/\b(?:early|accelerat\w+) (?:revenue|sales)\b/i,/\b(?:book|record|count|recogni[sz])\w*\b[^?]{0,20}\b(?:sales?|revenue)\b[^?]{0,15}\bbefore\b|\b(?:sales?|revenue)\b[^?]{0,15}\b(?:booked|recorded|counted|recogni[sz]ed)\b[^?]{0,15}\bbefore\b/i],
   evidence:['revenue','receivables','ocf'],relations:['receivables','accruals'],over:['revenue-recognition'],
   explain:'Recording a sale before the work is done moves next year’s revenue into this year. Profit improves at once, but the cash does not, so receivables usually swell.',
   formulas:[['Receivables beyond sales growth','receivables now − receivables a year earlier × (1 + revenue growth)','excess']],
@@ -39,6 +39,7 @@ export const module={
   signs:['Receivables and unbilled amounts outgrow sales.','A strong final quarter is followed by a weak first quarter.'],
   ordinary:['more sales late in the period','longer terms for large customers','an acquisition near year end'],
   counter:'A fictional heater maker ships most orders in December. Receivables jump every year end and are collected by March.',
+  example:'A fictional heater maker earns $100 million of revenue and customers owe it $20 million. Next year it books $15 million for heaters that ship in January. Revenue shows $125 million instead of $110 million, and receivables reach $37 million instead of $22 million. Growth looks like 25%, not 10%, and no extra cash came in. The same jump is ordinary if the heaters really shipped in December. Shipping dates, the receivables note and cash collected in the next quarter tell the two apart.',
   limits:['Receivables growth cannot prove that a sale was recorded early.'],needs:['receivables aging','contract assets or unbilled receivables','sales by quarter'],
   confidence:'Supported only when receivables, cash flow and a disclosed change in terms point the same way.',sources:['revenue','shenanigans'],cases:['warning-pattern','quality-warning'],wrong:[/\b(?:early|soon)\b[^.]{0,60}\b(?:raises?|improves?|increases?) (?:operating )?cash flow\b/i]}),
  lesson('revenue-quality','Revenue','How dependable revenue is',{
@@ -127,7 +128,7 @@ export const module={
   ordinary:['fast growth that needs more stock and credit','a large payment made just before year end'],
   counter:'A fictional winery ages its bottles for three years. It can earn a profit and still use cash while the cellar fills.',
   limits:['One year of weak cash flow does not prove that profit is wrong.'],needs:['the working capital lines of the cash flow statement','non-cash gains and stock compensation'],
-  confidence:'The ratio is arithmetic. A judgment on earnings quality needs several years.',sources:['guide','shenanigans'],cases:['cash-conversion','explain-accrual','premise-concept','premise-cash'],wrong:[/\b(?:net income|profit)s?\b[^.]{0,30}\b(?:is|equals?) (?:the )?(?:actual )?cash\b/i]}),
+  confidence:'The ratio is arithmetic. A judgment on earnings quality needs several years.',sources:['guide','shenanigans'],cases:['cash-conversion','explain-accrual','premise-concept','premise-cash'],wrong:[/\b(?:net income|profit)s?\b[^.]{0,30}\b(?:is|equals?) (?:the )?(?:actual )?cash\b/i,/\bcash\b[^.]{0,30}\b(?:slower|lower|less|below|behind|lags?)\b[^.]{0,90}\bdepreciation\b/i]}),
  lesson('free-cash','Cash flow','When free cash flow weakens',{
   shows:'capital',
   asks:[/\b(?:free cash flow|fcf)\b[^?]{0,40}\b(?:fall\w*|fell|declin\w*|deteriorat\w*|weak\w*|shrink\w*|negative|down|why|made of|rose|doubled)\b/i,/\b(?:why|what|break down)\b[^?]{0,40}\b(?:free cash flow|fcf)\b/i,/\bcapital spending\b/i],
@@ -237,7 +238,7 @@ export const module={
   limits:['Statement totals do not show estimates. They are described in the notes.'],needs:['critical accounting estimates','the disclosed effect of each change','the allowance for doubtful accounts'],
   confidence:'The filed effect of a change is a fact. Its motive is not something the filing gives.',sources:['materiality','shenanigans'],cases:['missing-aging'],wrong:[]}),
  lesson('cross-checks','Method','Following a discrepancy between statements',{
-  asks:[/\b(?:contradict\w*|inconsisten\w*|discrepan\w*|disagree\w*|cuts? against|for and against|conflict\w*)\b/i,/\b(?:investigat\w+|dig (?:in|deeper)|reconcil\w+|double[- ]check)\b/i,/\bstatements? (?:connect|fit|link)\w*\b/i],
+  asks:[/\b(?:contradict\w*|inconsisten\w*|discrepan\w*|disagree\w*(?![^?]*\b(?:worth|valu\w+)\b)|cuts? against|for and against|conflict\w*)\b/i,/\b(?:investigat\w+|dig (?:in|deeper)|reconcil\w+|double[- ]check)\b/i,/\bstatements? (?:connect|fit|link)\w*\b/i],
   evidence:['net','ocf','receivables','inventory','assets'],relations:['accruals','below','capital','receivables','inventory','payables'],
   explain:'The three statements describe one business, so each figure leaves a trace in another. A sale appears in revenue and then in cash or receivables, and a cost appears in expense or in an asset.',
   steps:['Write down which two figures disagree and by how much.','Name the balance that has to hold the difference.','Compare its movement with earlier years of the same company.','Read the note for that balance before drawing a conclusion.'],
@@ -257,6 +258,6 @@ export const module={
   ordinary:['a year of heavy investment','a temporary build-up of working capital'],
   counter:'A fictional crane maker trades on a low P/E while it fills an order book. Cash returns when the cranes ship.',
   limits:['A multiple alone cannot show whether a share is cheap.'],needs:['several years of free cash flow','one-time items inside earnings'],
-  confidence:'The ratio is arithmetic. What the market expects is not in the filings.',sources:['guide','standard'],cases:['value-pe-cash'],wrong:[]})
+  confidence:'The ratio is arithmetic. What the market expects is not in the filings.',sources:['guide','standard'],cases:['value-pe-cash'],wrong:[/^\W*(?:yes\b[^.?]*?|is an? |does an? )\b(?:low|cheap)\b[^.?]{0,40}\b(?:p\/?e|price[- ]to[- ]earnings|multiple)\b[^.?]{0,40}\b(?:bargain|cheap|good buy)\b/i]})
  ]
 }

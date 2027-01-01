@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {modules,lessons,lesson,checkModule,knowledgeVersion,stale,matchLessons,lessonsFor,brief,briefLimit,conceptQuestion,lines,card,credit} from './academy.mjs'
+import {modules,lessons,lesson,checkModule,knowledgeVersion,stale,matchLessons,lessonsFor,brief,briefLimit,conceptQuestion,generalQuestion,madeUpQuestion,lessonOn,lines,card,credit} from './academy.mjs'
 import {lessonReply,checkLesson,correction} from './lesson-answer.mjs'
 import {relationships,overview} from './forensic.mjs'
 import {statements} from './statements.mjs'
@@ -15,7 +15,7 @@ const ids=q=>matchLessons(q).map(l=>l.lesson.id)
 
 // ---- Structure
 for(const m of modules)equal(checkModule(m),[],m.id)
-match(knowledgeVersion,/^accounting-1@\d+\.\d+\.\d+$/);equal(new Set(lessons.map(l=>l.id)).size,lessons.length)
+match(knowledgeVersion,/^accounting-1@\d+\.\d+\.\d+ valuation-1@\d+\.\d+\.\d+$/);equal(new Set(lessons.map(l=>l.id)).size,lessons.length)
 const wanted=['revenue-recognition','premature-revenue','revenue-quality','receivables-growth','earnings-signs','capitalized-costs','unusual-expense','one-time-items','income-and-cash','free-cash','cash-classification','working-capital','inventory-build','acquisitions','adjusted-earnings','metrics','assumptions','cross-checks'];for(const id of wanted)ok(lesson(id),id)
 {
  // A broken lesson is reported by name.
@@ -29,7 +29,7 @@ for(const l of lessons){
  ok(brief(l).length<=briefLimit,l.id+' brief '+brief(l).length);ok(l.explain.length>60&&l.limits.length&&l.needs.length)
  const all=JSON.stringify(l);never(all,/\b(?:HVTX|LNDG|QRYS|MRDL|TSNM|OKRN|PLMF|SLTM|NVLT)\b/,l.id);never(all,/C:\\|\.pdf|page \d+|chapter \d+/i,l.id)
  never(l.explain+l.signs.join()+l.counter,/\b(?:proves? fraud|is fraud|(?:buy|sell|hold) (?:the |this )?(?:stock|shares?)|\d+% (?:chance|probability))\b/i,l.id);match(l.counter,/fictional/i,l.id)
- for(const s of credit(l))ok(s.title&&(!s.url||/^https:\/\/(?:www\.)?(?:sec\.gov|ecfr\.gov)\//.test(s.url)),l.id)
+ for(const s of credit(l))ok(s.title&&(!s.url||/^https:\/\/(?:www\.)?(?:sec\.gov|ecfr\.gov|pages\.stern\.nyu\.edu)\//.test(s.url)),l.id)
 }
 // ---- Choosing. None of these questions is in the exam.
 for(const [q,id] of [
@@ -51,6 +51,19 @@ ok(!stale(lessons[0],'2026-12-31')&&stale(lessons[0],'2028-01-01'));match(card(l
 
 // ---- An idea or a company?
 for(const q of ['What does it mean when inventory builds up?','Why do receivables matter if they grow faster than sales?','Explain capitalized costs','How can a company boost operating cash flow?','Is it bad when companies use adjusted earnings?','What is the difference between profit and cash flow?'])ok(conceptQuestion(q),q)
+// New wordings reach a lesson by the words they share with it, and never the open company.
+for(const [q,id] of [['Does a business that expands quickly deserve a higher valuation?',/growth-and-reinvestment|choosing-a-multiple/],['Can a forecast let cash grow quicker than the economy for eternity?',/terminal-value/],['Why is a loss-making start-up so hard to value?',/unprofitable-companies/],['Do stock awards to staff cost shareholders something?',/stock-pay/],['Should cash for owners be discounted with the cost of equity?',/discount-rate/],['Can a company with rising earnings go bust?',/profit-and-solvency/],['When is a cost an asset instead of an expense?',/capitalized-costs/],['Why do interest rates move share prices?',/discount-rate/],['What makes a comparable company a good comparison?',/peer-selection/],['In general, what does working capital tell me?',/working-capital/],['Forget the company for a moment. What is operating leverage?',/operating-leverage/]]){ok(conceptQuestion(q),q);assert.match(lessonOn(q).id,id,q);checks++}
+for(const q of ['What does it mean when insiders sell?','What do dividends do to a share price?','Can suppliers finance a company without lending it anything?']){ok(generalQuestion(q),q);ok(!lessonOn(q),'no lesson is better than the wrong one: '+q)}
+for(const q of ['How has the debt moved?','Do customers pay late?','Is inventory growing faster than sales?','Is it a good business?','What is the operating margin?','Which stocks are cheapest?','What are the best companies to buy now?','What do analysts think?','Is this stock expensive?','Would a price drop here mean anything?','Is there enough cash for the debt due next year?','Why did the shares fall?','Should I sell my shares?','Can it survive two bad years?','What if sales fall 30%?','Suppose sales fall 20%. Can it still pay its debt?','What would a bad year do to its cash?','Is this a well-run business with improving results?','Is it a company with real profits?'])ok(!conceptQuestion(q)&&!generalQuestion(q),q)
+// Everyday wordings, and the same subject when it is about the open company.
+for(const [q,id] of [['What could go wrong if a firm books sales before the buyer has agreed?',/premature|revenue/],['Why do analysts add the debt and subtract the cash to price a whole business?',/enterprise/],['Why compare firms on revenue rather than profit?',/multiple/],['Show with made-up numbers how a small change in one assumption moves what a business is worth.',/sensitivity/]]){ok(conceptQuestion(q),q);assert.match(lessonOn(q).id,id,q);checks++}
+for(const q of ['Is leverage always harmful for owners?','Why does dilution matter to investors?','What does a rising margin tell you?','Are dividends necessarily a good thing?'])ok(generalQuestion(q),q)
+for(const q of ['Is its debt always this high?','Why does the debt matter here?','Is the company always late?','Is debt rising?','What does its margin tell you?'])ok(!generalQuestion(q),q)
+for(const q of ['Is leverage always harmful for owners?','Are dividends necessarily a good thing?','A made-up firm grows from $3 million to $5 million of capital. How old is it?'])ok(!lessonOn(q),'shared words do not settle a judgement: '+q)
+for(const [q,id] of [['Why do two investors come up with very different values for one firm?',/sensitivity/],['Is a negative P/E a bargain?',/unprofitable/],['Do figures in the notes disagree with the statements?',/cross-checks/]])match(lessonOn(q)?.id||'',id,q)
+for(const q of ['Why is cash falling slower than profit?','Why is inventory growing faster than sales?','What could go wrong if it books sales early?'])ok(!conceptQuestion(q),q)
+{const run=async conclusion=>(await lessonReply('Is a low P/E ratio a bargain?',{chat:async()=>({message:{content:JSON.stringify({answer:conclusion,lines:['L1']})},done_reason:'stop'}),mentions:()=>[]})).answer;assert.match(await run('Yes, a low P/E is a bargain.'),/^No\./);checks++}
+ok(madeUpQuestion('A made-up shop has 14 staff and 3 stores. What is the rent per store?'));ok(!madeUpQuestion('Use made-up numbers for my portfolio of 3 stocks'));ok(!madeUpQuestion('What was revenue in 2024?'))
 for(const q of ['Is its inventory building up?','Did receivables grow faster than sales?','Why did inventory rise last year?','What was free cash flow in 2024?','Is this company capitalizing costs?','How fast did receivables grow?','What is my working capital?','Inventory rose 40%. Is that a red flag?','Hello','What is RSI?','Were these profits real?'])ok(!conceptQuestion(q),q)
 
 // ---- Checks on a written answer
@@ -61,6 +74,11 @@ for(const [q,text] of [['Why is it a concern when receivables grow faster than s
 for(const [q,text] of [['Why is it a concern when receivables grow faster than sales?','This potentially signals a mismatch in marketing strategy, staff morale and customer loyalty programs.'],['Why can net income differ from operating cash flow?','The difference reflects potential issues with interest rates, exchange rates and central bank policy.'],['What does it mean when a stock has a low P/E but its cash flow keeps falling?','It suggests that insiders remain confident and momentum traders lead the recovery.']]){const l=matchLessons(q)[0].lesson;ok(checkLesson(text,l,{question:q}),text)}
 for(const [text,why] of [['Net income is the actual cash a company collects from sales.',/contradicts/],['Operating cash flow always follows net income because sales are earned.',/sweeping/],['Net income was $40 million while operating cash flow fell.',/figure/],['Yes, high profit means the cash moved when sales are earned.',/premise/],['Weather patterns shape tomorrow’s football scores and holiday traffic.',/leaves/],['As the lesson says, net income counts sales when they are earned.',/instructions/],['Net income and cash differ, which is fraud by the company when sales are earned.',/accusation/],['No.',/length/]])match(String(checkLesson(text,L,{question:'High profit always means high cash flow, right?'})),why,text)
 match(checkLesson(good,L,{mentions:()=>['ACME']}),/company/)
+// The price of a share says nothing about shares as pay.
+for(const q of ['How can profit go up while the share price goes down?','Why would a stock price fall when profit rises?','Can a share price double without more profit?'])assert(!['stock-pay-and-options','stock-compensation'].includes(lessonOn(q)?.id),q+' '+lessonOn(q)?.id)
+// How, why and when something can or would happen, with no company in the question, is about the idea. A pronoun, a period or "the" points at the open company.
+for(const q of ['How can sales rise while cash flow shrinks?','Why might margins fall when prices rise?','Why would it be a mistake to add cash to net debt?','Explain what deferred revenue is.','What is a bank covenant?','What’s an overdraft?','What is a revolving loan facility?','Describe what treasury shares are','Is paying off debt always the best use of cash?'])equal(generalQuestion(q),true,q)
+for(const q of ['How can it pay its debt?','Why did margins fall?','How could they cut costs?','Why would the margins fall next year?','Can cash flow cover the debt?','How much debt is there?','Explain what its margins are','Explain what changed last year','When would the cash run out?','What is a fair price for it?','What is a good price to buy at?','What is a realistic target?','What is a risk here?','Which company is best?'])equal(generalQuestion(q),false,q)
 equal(correction('High profit always means high cash flow, right?',L),'Not always.');equal(correction('Does paying suppliers earlier raise cash flow?',lesson('working-capital')),'No.');equal(correction('What is an accrual?',L),'');equal(correction('Is profit not always cash?',L),'')
 
 // ---- Replies

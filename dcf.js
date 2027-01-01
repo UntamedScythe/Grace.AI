@@ -152,3 +152,5 @@ function renderDCF(data,names,format,trace){
  $('dcfReset').onclick=()=>{prefs.removeItem('grace.'+key);populate(dcfDefaults);$('dcfSaved').textContent='Illustrative rates';update()}
  update()
 }
+// The page loads this as a plain script. Node reads the arithmetic for lessons and tests.
+if(typeof module!=='undefined')module.exports={cashValue,impliedGrowth,dcfInputs,dcfDefaults}

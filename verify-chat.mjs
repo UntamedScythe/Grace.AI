@@ -37,7 +37,8 @@ globalThis.fetch=async(url,o)=>{
   const body=JSON.parse(o.body);sent.push(body)
   if(gate)await Promise.race([gate,new Promise((_,no)=>o.signal.addEventListener('abort',()=>no(o.signal.reason)))])
   const r=answers.length>1?answers.shift():answers[0]||['No figure is needed.'],keys=Object.keys(body.format?.properties||{})
-  const content=!body.format?r.join('\n'):keys.includes('points')?JSON.stringify({answer:r[0],points:r.slice(1)}):JSON.stringify(Object.fromEntries(keys.map((k,i)=>[k,keys.length===1?r.join(' '):r[i]??'Nothing further is supplied for the '+k+' field.'])))
+  // Filed statements are answered with one conclusion and the numbers of checked lines.
+  const content=!body.format?r.join('\n'):keys.includes('observations')?JSON.stringify({conclusion:r[0],observations:['F1','F2']}):keys.includes('points')?JSON.stringify({answer:r[0],points:r.slice(1)}):JSON.stringify(Object.fromEntries(keys.map((k,i)=>[k,keys.length===1?r.join(' '):r[i]??'Nothing further is supplied for the '+k+' field.'])))
   return new Response(JSON.stringify({done:true,done_reason:'stop',message:{content}})+'\n')
  }
  if(!url.startsWith('http://127.0.0.1:')){outside++;throw Error('Offline test')}
@@ -103,7 +104,9 @@ try{
   assert.equal(await notice(),'');assert.equal(await get("$('q').value"),draft)
   await send();assert.equal(sent.length,1,name);assert.deepEqual((await stored()).at(-1).slice(0,2),['assistant','DEMO'])
   assert(!/OTHR|sampledCloses/.test(payload()),name+' '+payload().slice(0,300))
-  assert.equal(await notice(),'','No second prompt after a choice');await send('Is it growing?');assert(sent.length===2&&!/OTHR/.test(payload()))
+  assert.equal(await notice(),'','No second prompt after a choice');await send('Is it growing?');assert(sent.length>1&&sent.length<4&&sent.slice(1).every(b=>!/OTHR/.test(JSON.stringify(b.messages))),name+' '+sent.length)
+   // The filed statements answer it, and the unrelated stub sentence is not shown.
+   assert.match(await last(),/\$280\.00 million/);assert(!/Risk is moderate/.test(await last()))
   await show('DEMO');await show('OTHR')
   await begin();const old=await get('currentThread');await click('Switch conversation');await until(()=>get("!chatBusy&&currentThread!=="+JSON.stringify(old)))
   assert.equal(await get("$('q').value"),draft,name);assert.equal(await notice(),'')
@@ -132,17 +135,21 @@ try{
  // Scenario 11. Actions on a reply keep its company, evidence and question after the chart changes.
  await fresh();await show('DEMO');answers=[['Revenue was $75 million in Q1 2026.','The margin is not described.']];sent=[]
  await send('What was revenue in Q1 2026?');await shot('2-reply');const original=payload(),label=await get("$('messages').querySelector('.given').textContent")
- assert.match(label,/^Context supplied · DEMO SEC figures/);assert(!/chart/i.test(label))
+ assert.match(label,/^Context supplied · DEMO quarter ended 2026-03-31 against 2025-03-31 · SEC figures/);assert(!/chart/i.test(label))
  await show('OTHR');sent=[]
  await click('Show evidence');assert.equal(sent.length,0);assert.match(await get("$('messages').querySelector('.evidence').innerText"),/Revenue · quarter ended 2026-03-31 · \$75\.00 million.*SEC 10-Q/)
  assert(await get("$('messages').querySelector('.evidence a').href.startsWith('https://www.sec.gov/')"));await shot('3-evidence')
- answers=[['Revenue was $75 million in Q1 2026.','Revenue is dated.','Growth is not described.','Demand could slow.','No peer data is supplied.']]
+ answers=[['Revenue rose 25.0% to $75.00 million, while net income rose 71.4% to $12.00 million.']]
  const turns=(await stored()).length
- await click('Deeper analysis');await idle();assert.equal(sent.length,1);assert.equal(payload(),original,'The original evidence is reused');assert.match(await last(),/Deeper analysis[\s\S]*Counterevidence/);await shot('4-deeper')
+ await click('Deeper analysis');await idle();assert.equal(sent.length,1);assert.equal(payload(),original,'The original evidence is reused');assert.match(await last(),/Deeper analysis[\s\S]*rose 25\.0% to \$75\.00 million[\s\S]*DEMO, quarter ended 2026-03-31/);await shot('4-deeper')
  const after=await stored();assert.equal(after.length,turns+1);assert.deepEqual(after.at(-1).slice(0,2),['assistant','DEMO']);assert.equal(after.filter(m=>m[0]==='user').length,1)
  assert.equal(await get("$('depth').value"),'analyst');assert.equal(await get("[...$('messages').querySelectorAll('button')].filter(b=>b.textContent==='Deeper analysis'&&!b.disabled).length"),0,'It expands once')
- answers=[['The case against it is that growth may not last.']];sent=[];await click('Challenge this');await idle();assert.equal(sent.length,1);assert(/Devil’s advocate/.test(sent[0].messages.at(-1).content)&&/Challenge the earlier answer/.test(sent[0].messages[0].content));assert.equal(await get("$('mode').value"),'Analyst')
+ answers=[['Revenue rose 25.0% to $75.00 million.']];sent=[];await click('Challenge this');await idle();assert.equal(sent.length,1);assert(/strongest evidence against the earlier answer/.test(sent[0].messages[0].content));assert.match(await last(),/DEMO, quarter ended 2026-03-31/);assert.equal(await get("$('mode').value"),'Analyst')
  sent=[];await click('Compare peers');assert.equal(sent.length,0);assert.match(await get("$('q').value"),/^Compare DEMO with/);await run("$('q').value=''")
+ // A question the statements do not settle keeps the ordinary format, with its own deeper and challenging replies.
+ await fresh();await show('DEMO');answers=[['Risk is moderate.','Revenue is dated.','Growth is not described.','Demand could slow.','No peer data is supplied.']];sent=[]
+ await send('How risky does it look?');sent=[];await click('Deeper analysis');await idle();assert.equal(sent.length,1);assert.match(await last(),/Deeper analysis[\s\S]*Counterevidence/)
+ answers=[['The case against it is that growth may not last.']];sent=[];await click('Challenge this');await idle();assert.equal(sent.length,1);assert(/Devil’s advocate/.test(sent[0].messages.at(-1).content)&&/Challenge the earlier answer/.test(sent[0].messages[0].content));assert.equal(await get("$('mode').value"),'Analyst')
  // Balances answer from filings, so there is nothing for a model to expand.
  await show('DEMO');sent=[];await send('What is inventory?');assert.equal(sent.length,0);assert.match(await last(),/\$46\.00 million/);assert(!/Deeper analysis|Challenge this/.test(await last()))
  // A chart that is not open is offered, not assumed.

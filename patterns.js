@@ -1,7 +1,10 @@
 // A drawn Fibonacci's levels. The chart, alerts, pattern checks and Ask Grace all use this list.
 const fibRatios={Fibonacci:[0,.236,.382,.5,.618,.786,1],Extension:[1,1.272,1.618,2,2.618]}
+const retracePrice=(from,to,r)=>to.p+r*(from.p-to.p)
+// The golden pocket lies between the 61.8% and 65% retracements. The lower price comes first, whichever way the swing runs.
+const pocketPrices=(from,to)=>[.618,.65].map(r=>retracePrice(from,to,r)).sort((a,b)=>a-b)
 function markLevels(m){
- return (fibRatios[m.type]||[]).map(r=>({r,pct:String(+(100*r).toFixed(1)),price:m.type==='Fibonacci'?m.b.p+r*(m.a.p-m.b.p):m.a.p+r*(m.b.p-m.a.p)})).filter(l=>m.style?.levels?.[l.pct]?.show!==false)
+ return (fibRatios[m.type]||[]).map(r=>({r,pct:String(+(100*r).toFixed(1)),price:m.type==='Fibonacci'?retracePrice(m.a,m.b,r):m.a.p+r*(m.b.p-m.a.p)})).filter(l=>m.style?.levels?.[l.pct]?.show!==false)
 }
 // All indices refer to the input series. "known" is the earliest confirming bar.
 function patternEngine(){
@@ -171,3 +174,4 @@ function patternEngine(){
  return {shapes,pivot,divergence,averageEvents,major,fib,analyze,notices}
 }
 const patternMath=patternEngine()
+if(typeof module!=='undefined')module.exports={markLevels,pocketPrices,patternMath}

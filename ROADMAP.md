@@ -2,11 +2,21 @@
 
 Grace supports a Windows desktop preview and a browser launcher. Each release should keep user data portable, preserve the distinction between real and hypothetical investments, and stop Grace’s work when her last tab closes.
 
-## Current plan · v1.1.3.1
+## Current plan · v1.1.3.2
 
-### v1.1.3.1 · Intelligence evaluation, education framework, forensic accounting pilot and response quality (in review)
+### v1.1.3.2 · Ask Grace conversations and valuation education (released)
 
-- **Exam.** Fictional companies with worked answers measure what a local model wrote and what the reader finally saw. A held-out set stays out of development. Both sets of 1.1.3.1 are used up, so 1.1.3.2 needs new questions. See AGENTS.md for the optional command.
+See the [implementation brief](claude-v1.1.3.2.md) and [release notes](CHANGELOG.md). Future evaluations need new conversations because the original sets informed the fixes.
+
+- **Answer the latest question.** Recognize follow-ups and topic changes. Bring the relevant saved statements into ordinary chat without requiring a visit to Financials. Preserve explicit company, period and chart selections. Distinguish a missing comparison from a missing figure.
+- **Useful checked replies.** Keep supported explanations when part of a draft fails. Answer the question directly, identify missing evidence and distinguish facts from scenarios. Keep filing report validation as a separate reliability task below.
+- **Chart questions.** Calculate Golden Pocket bounds from the selected drawing or unambiguous active swing. Retrieve the requested timeframes when available and explain conflicts. Tracking, alerts and new drawing tools remain separate.
+- **Finance Academy.** Use Aswath Damodaran’s *The Little Book of Valuation* as a development reference for original lessons on valuation, reinvestment, dilution, peer comparisons and uncertainty. Ship through the ordinary updater. Advanced valuation tooling stays in v1.1.7.
+- **Evaluation.** Compare knowledge, application and multi-turn conversation separately. Use fictional versions of reported failures plus new unseen questions. Measure unsupported claims, useful answers, continuity, fallback rate and latency across local model sizes.
+
+### v1.1.3.1 · Intelligence evaluation, education framework, forensic accounting pilot and response quality (released)
+
+- **Exam.** Fictional companies with worked answers measure what a local model wrote and what the reader finally saw. All v1.1.3.1 sets are now regression cases. Use new questions for independent evaluation. See AGENTS.md for the optional command.
 - **Grace Finance Academy.** Versioned lessons ship with ordinary app updates and are the same on every PC. The first module covers accounting and earnings quality.
 - **Forensic observations.** Code compares receivables, inventory, payables, profit, cash flow and spending with the company's own earlier periods. It lists ordinary explanations and missing evidence, and it never scores fraud.
 - **Replies.** The model picks checked lines by number instead of copying amounts. Code settles wrong premises and missing figures first.
@@ -37,11 +47,10 @@ Follow the [implementation brief](claude-v1.1.2.5.md). Use Webull as a reference
 
 | Release | Planned work |
 | --- | --- |
-| v1.1.3.1 | Intelligence evaluation, education framework, forensic accounting pilot and response quality. |
-| v1.1.3.2 | Expanded accounting education and financial manipulation warning signs. |
-| v1.1.3.3 | Growth investing, value investing and business quality education. |
-| v1.1.3.4 | Investment psychology and risk education. |
-| v1.1.3.5 | Technical analysis education and validation. |
+| v1.1.3.3 | Growth investing and business quality education with Peter Lynch and Philip Fisher. |
+| v1.1.3.4 | Value investing, psychology and risk with Benjamin Graham and Howard Marks. |
+| v1.1.3.5 | Technical analysis education and validation with John Murphy. |
+| v1.1.3.6 | Integrated investment examinations covering financial statements, valuation, charts and conflicting evidence. |
 | v1.1.4 | Expanded cash flow and shareholders’ equity. |
 | v1.1.5 | Corporate investments and asset breakdowns. |
 | v1.1.6 | Advanced ratios and educational explanations. |
@@ -49,6 +58,8 @@ Follow the [implementation brief](claude-v1.1.2.5.md). Use Webull as a reference
 | v1.1.8 | Options education and risk assessment. |
 | v1.2.0 | Integrated specialist perspectives and intelligence examinations. |
 | v1.3.0 | Grace Intelligence architecture. |
+
+Schedule dashboard and chart usability work between education releases. Continue expanding accounting education and financial manipulation warning signs as a separate follow-up.
 
 ### Planned improvements · Company view, charts and paper trading
 
@@ -77,6 +88,26 @@ These items are planned separately from v1.1.3.1. Release numbers are open.
 - Keep Grace’s independent paper strategy running alongside user-directed orders. Aim for about **2–4 independent trades per market day** when qualifying setups exist. Allow fewer or none when evidence is weak, data is stale or risk limits intervene. Track user orders separately, check shared cash and holdings, and prevent duplicate or conflicting fills. Keep all execution simulated.
 - For each decision, save who initiated it, the evidence available then and a short explanation in sentences. Explain why Grace acted or waited, the main risk and what would change her view. For a user idea, record whether Grace would have taken it herself and why.
 - Review both sets of decisions side by side using the same time horizons and realistic fill assumptions. Compare outcomes with the original reasoning and a benchmark, distinguish good reasoning from a lucky result, and suggest lessons for user review. Keep personal trading history local. Strategy changes require explicit approval.
+
+### Planned improvements · Filing reports, Journal and Golden Pocket alerts
+
+#### Analyze filings reliability
+
+- Reproduce the SentinelOne (S) first attempt and retry with fictional fixtures. Reject planning text, repeated instructions, punctuation-only sections and ticker-only conclusions before showing or saving a report. Preserve the last valid report. Retry once, then show a clear explanation and only verified evidence if the retry fails.
+- Require a conclusion that answers the question. Keep cash flow distinct from revenue, ARR, margin and cash on hand. Label each figure with its period and source. When evidence is missing, name the gap. Test both attempts, including incomplete reports that still parse as JSON.
+
+#### Journal and stock Notes
+
+- Add a top-level **Journal** tab for writing dated opinions about any stock and browsing entries by ticker, date and type. Keep existing company theses and saved notes accessible. Keep entries local and separate from transactions and shared Academy lessons.
+- Add **Notes** beside Ask Grace and Research. Show the selected stock’s notes immediately when it opens. Saving a note adds it to Journal automatically. Use one entry across both views so edits and deletions stay in sync and switching tickers never misfiles a draft.
+- Automatically mark the user’s own claims in stock chat as **My claim** in Journal. Keep the original wording, ticker, timestamp, link to the message and any stated target, timeframe or condition. Exclude Grace’s words, quoted text, generated chart prompts, questions and hypotheticals. Ask for clarification if the ticker is ambiguous. Allow correction, dismissal and undo.
+- Let users revisit claims alongside later evidence and record what they learned. Link testable predictions to the existing decision review. Leave opinions and claims without measurable criteria unscored.
+
+#### Golden Pocket tracking and alerts
+
+- Turn the existing shaded 61.8%–65% Fibonacci retracement into a per-stock watch zone for automatic and manually drawn swings. Offer **Track Golden Pocket** from the chart and Alerts. Show the price range, distance, timeframe, direction and swing anchors.
+- Offer alerts on entry, candle close inside, exit and re-entry. Track each selected swing independently. Avoid duplicate notifications while price stays inside. Distinguish delayed or stale data and anchor recalculation from an actual price crossing.
+- Let Grace explain why the zone might merit an entry review, what evidence supports or contradicts it and what would invalidate the setup. Offer a Journal entry to track the outcome. A touch alone never triggers a trade or counts as a confirmed buy signal.
 
 ### Shared knowledge
 
